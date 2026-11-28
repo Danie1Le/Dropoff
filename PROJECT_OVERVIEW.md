@@ -4,7 +4,7 @@
 
 ## Summary
 
-Dropoff is a backend for a three-sided delivery marketplace: customers place orders, merchants prepare them, and couriers deliver them. It starts as a modular monolith (one Spring Boot app) and splits into a small set of services that communicate through REST APIs and events, with real-time dispatch and live order tracking.
+Dropoff is a backend for a three-sided delivery marketplace: customers place orders, merchants prepare them, and couriers deliver them. It starts as a modular monolith (one Spring Boot app) and splits into a small set of services that communicate through REST APIs and events, with real-time dispatch and live order tracking. A React web app, served by nginx, lets a customer order and watch the courier move on a map.
 
 The goal is a portfolio project that shows production-style backend engineering:
 
@@ -38,7 +38,7 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 ### Stand-out features
 
 - **Event-driven flow:** services publish and consume Kafka events such as `OrderPlaced`, `OrderReady`, `CourierAssigned`, and `OrderDelivered`.
-- **Live tracking:** WebSocket updates for order status and courier location.
+- **Live tracking:** WebSocket updates for order status and courier location, shown on a map in the web app.
 - **Idempotency:** retry-safe order creation using idempotency keys.
 - **Failure handling:** reassign an order if its offer is declined or goes unanswered, or its courier goes offline before pickup, and retry consumers with a dead-letter topic.
 - **Load testing:** k6 scripts that simulate high order volume, with results in the README.
@@ -47,12 +47,12 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 
 ### Stretch goals
 
-- ETA estimation based on distance and merchant prep time.
-- Batching multiple orders for one courier.
-- Surge or dynamic delivery fee.
-- One service rewritten in Kotlin.
-- A simple frontend map view (React and Leaflet).
-- A free hosted deploy, either on an Oracle Always Free VM via GitHub Actions or on the Render free tier.
+- [ ] ETA estimation based on distance and merchant prep time.
+- [ ] Batching multiple orders for one courier.
+- [ ] Surge or dynamic delivery fee.
+- [ ] One service rewritten in Kotlin.
+- [x] A simple frontend map view (React and Leaflet): the web app in `web/`, built in M9.
+- [ ] A free hosted deploy, either on an Oracle Always Free VM via GitHub Actions or on the Render free tier.
 
 ---
 
@@ -79,6 +79,14 @@ Entry-level backend and software engineering roles at delivery and marketplace c
         Prometheus ──scrapes──▶ all services ──▶ Grafana
 ```
 
+The web app reaches the services through nginx, from one origin (`docs/adr/0009-web-frontend-same-origin-proxy.md`):
+
+```
+  Browser ──HTTP / WebSocket──▶ nginx :8080 ──┬──▶ merchant-service   /api/merchant/v1
+  (React + Leaflet)             (serves the   ├──▶ order-service      /api/order/v1, /ws
+                                 built app)   └──▶ dispatch-service   /api/dispatch/v1
+```
+
 ### Services
 
 | Service | Responsibility | Storage |
@@ -86,6 +94,7 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 | merchant-service | Merchants, menus, items, availability | PostgreSQL |
 | order-service | Order creation, status lifecycle, idempotency, WebSocket updates | PostgreSQL |
 | dispatch-service | Courier status and location, dispatch to the nearest available courier, reassignment | Redis (geo) and PostgreSQL |
+| web (nginx) | Serves the React app in `web/` and proxies the three APIs and `/ws` from one origin | none |
 
 > Decision: start as a single Spring Boot app with clear packages per domain, then split it into services once the core works (see `docs/adr/0001-modular-monolith-first.md`).
 
@@ -102,7 +111,8 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 | Cache / Geo | Redis (`GEOADD` / `GEOSEARCH`) |
 | Messaging | Kafka in KRaft mode (Spring in-app events until the service split) |
 | API docs | springdoc-openapi (Swagger UI) |
-| Testing | JUnit 5, Mockito, Testcontainers 2 |
+| Web app | React, TypeScript, Vite, Tailwind, React Router, TanStack Query, Leaflet, STOMP over WebSocket, served by nginx |
+| Testing | JUnit 5, Mockito, Testcontainers 2; Vitest, React Testing Library, MSW and Playwright for the web app |
 | Load testing | k6 |
 | Containers | Docker and Docker Compose |
 | CI/CD | GitHub Actions (test, build, publish images to GHCR) |
