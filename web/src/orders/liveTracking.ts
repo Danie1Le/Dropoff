@@ -117,17 +117,17 @@ export interface StatusWords {
 }
 
 /**
- * The current status in words (DESIGN.md, Copy voice), more precise than the status alone: Ready says whether a
- * courier is on the way yet (a courier location has arrived), and a cancellation by the system says the merchant did
- * not accept in time.
+ * The current status in words, on `statusText`'s wording (DESIGN.md, Copy voice): a Ready order's courier is on the way
+ * once a courier location has arrived (or the loaded order already names its courier), and a cancellation by the
+ * system says the merchant did not accept in time.
  */
 export function describeStatus(tracking: Tracking): StatusWords | undefined {
   const current = tracking.steps.at(-1);
   if (!current) return undefined;
   if (current.status === 'READY') {
-    return tracking.courier
-      ? { label: 'Courier on the way to the merchant', note: 'Courier on the way to the merchant' }
-      : { label: statusText('READY'), note: 'Finding a courier' };
+    const courierOnTheWay = tracking.courier !== undefined || tracking.order?.courierId != null;
+    const label = statusText('READY', courierOnTheWay);
+    return { label, note: courierOnTheWay ? label : 'Finding a courier' };
   }
   if (current.status === 'CANCELLED' && current.actor === 'SYSTEM') {
     return { label: 'Cancelled: the merchant did not accept in time', note: 'The merchant did not accept in time.' };
