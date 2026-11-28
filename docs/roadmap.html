@@ -262,7 +262,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 <!-- ROADMAP -->
 <section id="roadmap">
   <h2>Roadmap</h2>
-  <p class="lede">Planning first, then nine build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
+  <p class="lede">Planning first, then ten build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
   <div class="track" id="track"></div>
   <div class="toolbar">
     <button class="btn" id="reset" type="button">Reset my checkmarks</button>
@@ -475,7 +475,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 </section>
 
 <footer>
-  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2026-11-08. Update the arrays at the bottom of this file when tickets close or tasks land.
+  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2026-11-27. Update the arrays at the bottom of this file when tickets close or tasks land.
 </footer>
 </div>
 
@@ -508,6 +508,7 @@ const TICKETS = [
   { n: 36, title: 'Image publishing: GHCR tags, CI trigger, size targets', type: 'grilling', state: 'closed', blockedBy: [31], gist: 'Dockerfile per service, layered, non-root, <300 MB (amended in M6-3: jlink Temurin 21 on Alpine, since the full eclipse-temurin:21-jre-alpine measured 305-315 MB); sha-*/main on main, semver/latest on v*; PRs build only; amd64.' },
   { n: 37, title: 'README and demo content', type: 'grilling', state: 'closed', blockedBy: [33, 34, 35], gist: '15-section README with Mermaid diagram; <30 s GIF via simulator watch + Grafana; screenshots.' },
   { n: 38, title: 'Write docs/PLAN.md', type: 'task', state: 'closed', blockedBy: [31, 32, 33, 34, 35, 36, 37], gist: 'docs/PLAN.md written: M0–M8 as about 42 PRs with scope, tests and decisions; three gate passes, the last with no blocking holes.' },
+  { n: 153, title: 'Web frontend decisions', type: 'grilling', state: 'closed', gist: 'React + TypeScript in web/, served same-origin by nginx with service-prefixed paths (ADR-0009); customer-side v1 with live tracking on a Leaflet map; Vitest, Playwright, a required web CI job; no backend changes.' },
   { n: 42, title: 'Gate findings: holes in the first PLAN.md draft', type: 'grilling', state: 'closed', gist: 'Dispatch-owned dispatch_orders; OrderPickedUp reaches dispatch; M5 in 6 working steps; all event payloads, error codes, response and STOMP shapes, courier rules and outbox settings defined.' },
 ];
 
@@ -618,6 +619,16 @@ const MILESTONES = [
     { t: 'Screenshots: Swagger UI, Grafana dashboard, k6 summary (docs/media)', done: true },
     { t: 'Known gaps noted: no auth, no payments', done: true },
   ]},
+  { id: 'M9', name: 'Web frontend', gh: 10, needs: [153], goal: 'A browser app to place an order and watch it move live on a map, served from the same origin as the APIs.', items: [
+    { t: 'Scaffold web/: Vite + React + TypeScript (strict), Tailwind, React Router, TanStack Query, generated OpenAPI types, Vitest + MSW', done: false },
+    { t: 'nginx container in the demo profile on 127.0.0.1:8080: /api/{merchant,order,dispatch}/v1 and /ws proxied same-origin, no CORS (ADR-0009)', done: false },
+    { t: 'Order form: create a customer on the map, pick a merchant, order from the menu with an Idempotency-Key', done: false },
+    { t: 'Live tracking: status timeline from STATUS and a moving courier marker from LOCATION over STOMP, on a Leaflet map', done: false },
+    { t: 'Stretch: merchant board and courier view', done: false },
+    { t: 'Playwright: order placed in the UI reaches DELIVERED, courier marker moves', done: false },
+    { t: 'CI: required web job (lint, typecheck, Vitest, build), Playwright against the Compose stack', done: false },
+    { t: 'README screenshots, GIF and measured numbers', done: false },
+  ]},
 ];
 
 const FOG = [
@@ -630,7 +641,7 @@ const OUT_OF_SCOPE = [
   ['Maximum delivery distance check', 'no limit in v1; demo data stays in one city.'],
   ['API gateway', 'clients call each service on its own port (8081 merchant, 8082 order, 8083 dispatch).'],
   ['Image vulnerability scanning', 'not in CI for v1.'],
-  ['Stretch goals', 'ETA estimation, multi-order batching, surge pricing, Kotlin service, React/Leaflet map, hosted deploy, broadcast offers, road-distance routing.'],
+  ['Stretch goals', 'ETA estimation, multi-order batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing.'],
 ];
 
 const FLOW = [

@@ -1,4 +1,4 @@
-# Dropoff build plan (M0–M8)
+# Dropoff build plan (M0–M9)
 
 This is the build order for Dropoff. Every decision it relies on is settled in a closed ticket on the [wayfinder map](https://github.com/Danie1Le/Dropoff/issues/2) or in an ADR under `docs/adr/`. Domain words follow `GLOSSARY.md`. When this plan and a ticket disagree, the ticket wins; fix the plan in the same PR.
 
@@ -38,6 +38,7 @@ Each PR lists its **scope**, **tests** and **decisions** (`#n` = ticket on the m
 | Images | #36 |
 | README | #37 |
 | Gate findings: payloads, error codes, shapes, courier rules, outbox settings, M5 order | #42 |
+| Web frontend: stack, same-origin nginx proxy and its paths, v1 scope, tests, CI | #153, ADR-0009 |
 
 ## Shared contracts
 
@@ -529,8 +530,50 @@ Goal: a repo a reviewer can understand at a glance.
 - Tests: none; this is a docs PR.
 - Decisions: #37.
 
+## M9 — Web frontend
+
+Goal: a browser app where a customer places an order and watches it move live on a map, served from the same origin as the APIs.
+
+**M9-1 Scaffold `web/`.** (#154)
+- Scope: Vite + React + TypeScript (strict), Tailwind CSS, React Router, TanStack Query; ESLint and Prettier; Vitest + React Testing Library + MSW; API types generated from `/v3/api-docs/v1` with `openapi-typescript`; Vite dev proxy with the nginx paths; `web/API.md`.
+- Tests: one smoke component test.
+- Decisions: #153.
+
+**M9-2 nginx container and ADR-0009.** (#155)
+- Scope: multi-stage `web/Dockerfile` (Node build, `nginx:alpine`); `/api/{merchant,order,dispatch}/v1/` proxied to each service's `/api/v1/`, `/ws` to `order:8082/ws` with WebSocket upgrade; `web` service in profile `demo` on `127.0.0.1:8080`; ADR-0009 (same origin, no CORS).
+- Tests: the app, all three APIs and a STOMP subscription work through :8080.
+- Decisions: #153.
+
+**M9-3 Order form.** (#156)
+- Scope: create a customer with a delivery point picked on the map (kept in `localStorage`), pick a merchant, order from the menu with an `Idempotency-Key`, readable Problem Details errors.
+- Tests: React Testing Library + MSW for each step, retry with the same key, 422 messages.
+- Decisions: #153.
+
+**M9-4 Live tracking.** (#157)
+- Scope: `/orders/{id}` with a status timeline and a Leaflet map (merchant, delivery point, courier); `useOrderUpdates` subscribes before the REST load, ignores backwards status, reloads after a reconnect; OSM tiles, `VITE_TILE_URL` override.
+- Tests: the hook against a fake STOMP client; timeline and marker components.
+- Decisions: #153.
+
+**M9-5 Merchant board and courier view (stretch).** (#158)
+- Scope: merchant order actions and the courier offer, pick-up and deliver flow, so the demo runs without the simulator.
+- Tests: component tests with MSW, including 404 and 409.
+- Decisions: #153.
+
+**M9-6 Playwright.** (#159)
+- Scope: against the Compose stack on :8080, place an order in the UI, then play merchant and courier through REST calls; assert `DELIVERED` and a moving courier marker. No simulator bots, no tiles.
+- Decisions: #153.
+
+**M9-7 CI.** (#160)
+- Scope: a `web` job (`npm ci`, lint, `tsc --noEmit`, `vitest run`, `vite build`); Playwright inside `build` after the Compose smoke test; `web` image published to GHCR; `web` added to the required checks.
+- Decisions: #153.
+
+**M9-8 README and numbers.** (#161)
+- Scope: screenshots and a GIF of the frontend, measured test counts, end-to-end time and CI time; `PROJECT_OVERVIEW.md` updated.
+- Tests: none; this is a docs PR.
+- Decisions: #153.
+
 ---
 
 ## Out of scope
 
-Authentication and authorization (a known gap noted in the README), payments and refunds, an API gateway, a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, map UI, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
+Authentication and authorization (a known gap noted in the README), payments and refunds, an API gateway, a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
