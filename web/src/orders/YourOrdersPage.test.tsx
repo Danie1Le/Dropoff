@@ -223,6 +223,84 @@ describe('Your orders', () => {
     expect(screen.queryByRole('listitem', { name: 'Order 2001' })).not.toBeInTheDocument();
   });
 
+  it("never shows the previous customer's orders after a switch, only a loading state until the new customer's arrive", async () => {
+    rememberCustomers(
+      [
+        { id: 4, name: 'Sam Okafor' },
+        { id: 5, name: 'Alex Jansen' },
+      ],
+      4,
+    );
+    let release: () => void = () => undefined;
+    const alexOrdersArrive = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('/api/order/v1/customers/:id/orders', async ({ params }) => {
+        if (Number(params.id) === 5) await alexOrdersArrive;
+        return HttpResponse.json(orderPage([order({ id: Number(params.id) === 4 ? 2001 : 1042 })]));
+      }),
+    );
+    serveMerchantsById({ 1: 'Pizza Palace' });
+    const { user } = renderApp('/orders');
+    expect(await screen.findByRole('listitem', { name: 'Order 2001' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Customer Sam Okafor' }));
+    await user.click(screen.getByRole('button', { name: 'Alex Jansen' }));
+
+    expect(await screen.findByText('Loading orders')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Order 2001' })).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('listitem', { name: 'Order 1042' })).toBeVisible();
+  });
+
+  it('keeps the orders on screen, marked busy, while the next page of the same customer loads', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    let release: () => void = () => undefined;
+    const secondPageArrives = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('/api/order/v1/customers/:id/orders', async ({ request }) => {
+        const first = new URL(request.url).searchParams.get('page') === '0';
+        if (!first) await secondPageArrives;
+        return HttpResponse.json(
+          first
+            ? orderPage([order({ id: 1042 })], { number: 0, totalElements: 21 })
+            : orderPage([order({ id: 1001 })], { number: 1, totalElements: 21 }),
+        );
+      }),
+    );
+    serveMerchantsById({ 1: 'Pizza Palace' });
+    const { user } = renderApp('/orders');
+    expect(await screen.findByRole('listitem', { name: 'Order 1042' })).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Next page' }));
+
+    expect(screen.getByRole('listitem', { name: 'Order 1042' })).toBeVisible();
+    expect(screen.getByRole('list')).toHaveAttribute('aria-busy', 'true');
+    release();
+    expect(await screen.findByRole('listitem', { name: 'Order 1001' })).toBeVisible();
+  });
+
+  it('words a Ready order by whether a courier has accepted it', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    serveOrderPages({
+      0: orderPage([
+        order({ id: 1043, status: 'READY', courierId: 9 }),
+        order({ id: 1042, status: 'READY' }),
+      ]),
+    });
+    serveMerchantsById({ 1: 'Pizza Palace' });
+
+    renderApp('/orders');
+
+    const withCourier = await screen.findByRole('listitem', { name: 'Order 1043' });
+    expect(within(withCourier).getByText('Courier on the way to the merchant')).toBeVisible();
+    const without = screen.getByRole('listitem', { name: 'Order 1042' });
+    expect(within(without).getByText('Ready, finding a courier')).toBeVisible();
+  });
+
   it('opens an order from its row, and is reached from the header', async () => {
     rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
     serveOrderPages({ 0: orderPage([order({ id: 1042 })]) });

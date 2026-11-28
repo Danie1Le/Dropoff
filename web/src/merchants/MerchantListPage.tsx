@@ -4,6 +4,7 @@ import { merchantApi } from '../api/clients';
 import type { components } from '../api/generated/merchant';
 import { dataOf } from '../api/request';
 import { LoadFailed } from '../ui/LoadFailed';
+import { liftOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { pill } from '../ui/pill';
@@ -76,7 +77,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
           <li
             key={m.id}
             aria-labelledby={`merchant-${String(m.id)}`}
-            className="relative flex flex-col gap-2 rounded-card border border-line bg-surface p-6 transition duration-150 ease-out hover:-translate-y-0.5"
+            className={`relative flex flex-col gap-2 rounded-card border border-line bg-surface p-6 ${liftOnHover}`}
           >
             <div className="flex items-start justify-between gap-4">
               <h2 id={`merchant-${String(m.id)}`} className="text-2xl font-medium">

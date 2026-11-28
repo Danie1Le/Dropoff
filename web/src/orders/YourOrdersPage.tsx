@@ -1,4 +1,4 @@
-import { keepPreviousData, skipToken, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { skipToken, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { merchantApi, orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
@@ -8,8 +8,10 @@ import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
+import { liftOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
+import { statusText } from './orderStatus';
 import { StatusPill } from './StatusPill';
 
 type OrderPage = components['schemas']['PagedModelOrderResponse'];
@@ -32,7 +34,8 @@ export function YourOrdersPage() {
             }),
           )
       : skipToken,
-    placeholderData: keepPreviousData,
+    // Pages of one customer carry over while the next loads; another customer's orders never do.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === customer?.id ? previous : undefined),
   });
   const heading = useFocusOnPageChange(orders.data?.page.number);
 
@@ -97,7 +100,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             key={order.id}
             aria-labelledby={labelId}
             // Two lines, the same at every width: order and total, then merchant and status.
-            className="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 transition duration-150 ease-out hover:-translate-y-0.5"
+            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 ${liftOnHover}`}
           >
             {/* The link covers the whole row, so the row opens from anywhere on it. */}
             <Link
@@ -109,7 +112,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             </Link>
             <span className="justify-self-end font-mono tabular-nums">{formatCents(order.totalCents ?? 0)}</span>
             <span className="min-w-0">{merchantNames.get(order.merchantId) ?? `Merchant ${String(order.merchantId)}`}</span>
-            <span className="justify-self-end">{order.status && <StatusPill status={order.status} />}</span>
+            <span className="justify-self-end">{order.status && <StatusPill label={statusText(order.status, order.courierId != null)} />}</span>
           </li>
         );
       })}
