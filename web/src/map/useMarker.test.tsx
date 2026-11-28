@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { markerPosition } from '../test/leaflet';
 import { useLeafletMap } from './useLeafletMap';
 import { useMarker } from './useMarker';
 
@@ -14,12 +15,6 @@ function MapWithMarker({ point, icon = PIN }: { point?: { lat?: number; lng?: nu
   const { ref, map } = useLeafletMap();
   useMarker(map, point, icon);
   return <div ref={ref} />;
-}
-
-/** Where Leaflet put the marker drawing `img`: its position transform (or offsets where 3D transforms are off). */
-function positionOf(img: HTMLElement) {
-  const icon = img.closest<HTMLElement>('.leaflet-marker-icon');
-  return icon?.style.transform || `${icon?.style.left ?? ''} ${icon?.style.top ?? ''}`;
 }
 
 describe('useMarker', () => {
@@ -37,21 +32,35 @@ describe('useMarker', () => {
   it('moves the same marker to a new point, so the move can be animated', () => {
     const { rerender } = render(<MapWithMarker point={{ lat: 30.27, lng: -97.74 }} />);
     const pin = screen.getByRole('img', { name: 'Pin' });
-    const before = positionOf(pin);
+    const before = markerPosition(pin);
 
     rerender(<MapWithMarker point={{ lat: 30.29, lng: -97.72 }} />);
 
     expect(screen.getByRole('img', { name: 'Pin' })).toBe(pin);
-    expect(positionOf(pin)).not.toBe(before);
+    expect(markerPosition(pin)).not.toBe(before);
   });
 
   it('draws the new icon at the same point when the icon changes', () => {
     const { rerender } = render(<MapWithMarker point={{ lat: 30.27, lng: -97.74 }} />);
-    const before = positionOf(screen.getByRole('img', { name: 'Pin' }));
+    const before = markerPosition(screen.getByRole('img', { name: 'Pin' }));
 
     rerender(<MapWithMarker point={{ lat: 30.27, lng: -97.74 }} icon={FLAG} />);
 
     expect(screen.queryByRole('img', { name: 'Pin' })).not.toBeInTheDocument();
-    expect(positionOf(screen.getByRole('img', { name: 'Flag' }))).toBe(before);
+    expect(markerPosition(screen.getByRole('img', { name: 'Flag' }))).toBe(before);
+  });
+
+  it('stacks a marker given a z-index offset above one further south, which Leaflet would draw on top', () => {
+    function TwoMarkers() {
+      const { ref, map } = useLeafletMap();
+      useMarker(map, { lat: 30.27, lng: -97.74 }, PIN);
+      useMarker(map, { lat: 30.28, lng: -97.74 }, FLAG, 1000);
+      return <div ref={ref} />;
+    }
+    render(<TwoMarkers />);
+    const zIndexOf = (name: string) =>
+      Number(screen.getByRole('img', { name }).closest<HTMLElement>('.leaflet-marker-icon')?.style.zIndex);
+
+    expect(zIndexOf('Flag')).toBeGreaterThan(zIndexOf('Pin'));
   });
 });

@@ -20,7 +20,8 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
   const courierIcon = useMemo(() => courierDot(lastSeen), [lastSeen]);
   useMarker(map, merchant, merchantSquare);
   useMarker(map, tracking.order?.deliveryAddress, deliveryPin);
-  useMarker(map, courier, courierIcon);
+  // Above the merchant and the delivery address, whose spots the courier passes.
+  useMarker(map, courier, courierIcon, 1000);
 
   const courierText = isFinal(tracking) ? undefined : describeCourier(courier);
   return (

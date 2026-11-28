@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
 import { FakeStomp } from '../test/fakeStomp';
 import { problem, serveOrder } from '../test/handlers';
+import { markerPosition } from '../test/leaflet';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -440,11 +441,6 @@ describe('courier on the map', () => {
   const orderMap = () => screen.getByRole('region', { name: 'Order map' });
   /** The courier marker, by its accessible name. */
   const findCourier = (name = 'Courier') => within(orderMap()).findByRole('img', { name });
-  /** Where Leaflet put a marker on the map: its position transform (or offsets where 3D transforms are off). */
-  function positionOf(marker: HTMLElement) {
-    const icon = marker.closest<HTMLElement>('.leaflet-marker-icon');
-    return icon?.style.transform || `${icon?.style.left ?? ''} ${icon?.style.top ?? ''}`;
-  }
 
   it('shows the merchant and the delivery address on an OpenStreetMap map with its credit', async () => {
     serveOrder(order({ id: 1042, status: 'PREPARING', deliveryAddress: { address: 'Home', lat: 30.28, lng: -97.73 } }));
@@ -465,13 +461,13 @@ describe('courier on the map', () => {
 
     stomp.send(locationMessage({ courierId: 7, lat: 30.27, lng: -97.74, at: '2026-11-28T12:10:00Z' }));
     const courier = await findCourier();
-    const first = positionOf(courier);
+    const first = markerPosition(courier);
     expect(screen.getByText('Courier on the map, live.')).toBeVisible();
     expect(screen.queryByText('Finding a courier')).not.toBeInTheDocument();
 
     stomp.send(locationMessage({ courierId: 7, lat: 30.29, lng: -97.72, at: '2026-11-28T12:10:05Z' }));
     await waitFor(() => {
-      expect(positionOf(courier)).not.toBe(first);
+      expect(markerPosition(courier)).not.toBe(first);
     });
     expect(within(orderMap()).getAllByRole('img', { name: 'Courier' })).toHaveLength(1);
   });
@@ -481,11 +477,11 @@ describe('courier on the map', () => {
     const { stomp } = renderApp('/orders/1042');
     expect(await findPill('On its way to you')).toBeVisible();
     stomp.send(locationMessage({ lat: 30.29, at: '2026-11-28T12:10:05Z' }));
-    const shown = positionOf(await findCourier());
+    const shown = markerPosition(await findCourier());
 
     stomp.send(locationMessage({ lat: 30.27, at: '2026-11-28T12:10:00Z' }));
 
-    expect(positionOf(await findCourier())).toBe(shown);
+    expect(markerPosition(await findCourier())).toBe(shown);
   });
 
   it('switches to the new courier after a reassignment', async () => {
@@ -493,12 +489,12 @@ describe('courier on the map', () => {
     const { stomp } = renderApp('/orders/1042');
     expect(await findPill('Ready, finding a courier')).toBeVisible();
     stomp.send(locationMessage({ courierId: 7, lat: 30.27, lng: -97.74, at: '2026-11-28T12:10:00Z' }));
-    const before = positionOf(await findCourier());
+    const before = markerPosition(await findCourier());
 
     stomp.send(locationMessage({ courierId: 9, lat: 30.25, lng: -97.76, at: '2026-11-28T12:11:00Z' }));
 
     await waitFor(async () => {
-      expect(positionOf(await findCourier())).not.toBe(before);
+      expect(markerPosition(await findCourier())).not.toBe(before);
     });
     expect(within(orderMap()).getAllByRole('img', { name: 'Courier' })).toHaveLength(1);
   });

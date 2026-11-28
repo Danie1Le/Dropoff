@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { glide } from '../ui/motion';
 
 /**
  * Map markers drawn as inline SVG or HTML in the theme's colours rather than Leaflet's default images, each with an
@@ -36,9 +37,7 @@ export function courierDot(lastSeenSeconds?: number): L.DivIcon {
   const dot = 'block size-4 rounded-full bg-accent ring-2 ring-bg';
   const lastSeen = lastSeenSeconds === undefined ? undefined : lastSeenText(lastSeenSeconds);
   return L.divIcon({
-    // Above the merchant and the delivery address, whose spots the courier passes: Leaflet stacks markers by latitude
-    // with an inline z-index, which only an important rule overrides.
-    className: 'z-1000! transition-transform duration-600 ease-linear',
+    className: glide,
     html: lastSeen
       ? `<span role="img" aria-label="Courier, ${lastSeen.toLowerCase()}" class="relative block size-4">` +
         `<span class="${dot} opacity-40"></span>` +
