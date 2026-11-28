@@ -26,8 +26,9 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
   page,
   request,
 }) => {
-  // Kafka hand-offs and dispatch sit between the steps: more than the default 30 s, on a busy machine.
-  test.setTimeout(90_000);
+  // Kafka hand-offs and dispatch sit between the steps. The budget covers every wait below (140 s of polls plus 5 s per
+  // assertion), so a stalled step fails with its own message rather than the test's timeout.
+  test.setTimeout(240_000);
   // A merchant of its own, so no simulator merchant bot (they work only the merchants they seeded) accepts the order.
   const merchant = await bodyOf<Merchant>(
     request.post('/api/merchant/v1/merchants', {
@@ -77,48 +78,53 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
     request.post('/api/dispatch/v1/couriers', { data: { name: 'Timeline Test Courier' } }),
   );
   const courierPath = `/api/dispatch/v1/couriers/${String(courier.id)}`;
-  await bodyOf(request.put(`${courierPath}/location`, { data: KITCHEN }));
-  await bodyOf(request.patch(`${courierPath}/status`, { data: { status: 'AVAILABLE' } }));
-  await merchantStep('ready');
-  await expect(current.getByText('Ready', { exact: true })).toBeVisible();
-  await expect(current).toContainText('Finding a courier');
+  // However the test ends, the courier goes offline, so it takes no offers for other orders in the shared stack.
+  try {
+    await bodyOf(request.put(`${courierPath}/location`, { data: KITCHEN }));
+    await bodyOf(request.patch(`${courierPath}/status`, { data: { status: 'AVAILABLE' } }));
+    await merchantStep('ready');
+    await expect(current.getByText('Ready', { exact: true })).toBeVisible();
+    await expect(current).toContainText('Finding a courier');
 
-  // The courier takes the offer for this order. With simulator bots running, an offer for one of their orders can
-  // come first: the courier declines it and waits for this one.
-  let offer: Offer | undefined;
-  await expect
-    .poll(
-      async () => {
-        const response = await request.get(`${courierPath}/offers/current`);
-        if (response.status() !== 200) return undefined;
-        const open = (await response.json()) as Offer;
-        if (String(open.orderId) === orderId) offer = open;
-        else await request.post(`${courierPath}/offers/${String(open.offerId)}/decline`);
-        return offer?.offerId;
-      },
-      { timeout: 60_000 },
-    )
-    .toBeDefined();
-  await bodyOf(request.post(`${courierPath}/offers/${String(offer?.offerId)}/accept`));
-  // Order-service learns of the assignment over Kafka before the courier may pick the order up.
-  await expect
-    .poll(async () => (await bodyOf<Order>(request.get(`/api/order/v1/orders/${orderId}`))).courierId, {
-      timeout: 30_000,
-    })
-    .toBe(courier.id);
-  // The courier reports its location every couple of seconds, as couriers do: dispatch passes on at most one every 5 s.
-  await expect(async () => {
-    await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.001, lng: KITCHEN.lng } }));
-    await expect(current).toContainText('Courier on the way to the merchant', { timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+    // The courier takes the offer for this order. With simulator bots running, an offer for one of their orders can
+    // come first: the courier declines it and waits for this one.
+    let offer: Offer | undefined;
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(`${courierPath}/offers/current`);
+          if (response.status() !== 200) return undefined;
+          const open = (await response.json()) as Offer;
+          if (String(open.orderId) === orderId) offer = open;
+          else await request.post(`${courierPath}/offers/${String(open.offerId)}/decline`);
+          return offer?.offerId;
+        },
+        { timeout: 60_000 },
+      )
+      .toBeDefined();
+    await bodyOf(request.post(`${courierPath}/offers/${String(offer?.offerId)}/accept`));
+    // Order-service learns of the assignment over Kafka before the courier may pick the order up.
+    await expect
+      .poll(async () => (await bodyOf<Order>(request.get(`/api/order/v1/orders/${orderId}`))).courierId, {
+        timeout: 30_000,
+      })
+      .toBe(courier.id);
+    // The courier reports its location every couple of seconds, as couriers do: dispatch passes on at most one every 5 s.
+    await expect(async () => {
+      await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.001, lng: KITCHEN.lng } }));
+      await expect(current).toContainText('Courier on the way to the merchant', { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
 
-  const courierStep = (step: string) =>
-    bodyOf<Order>(request.post(`/api/order/v1/couriers/${String(courier.id)}/orders/${orderId}/${step}`));
-  await courierStep('pick-up');
-  await expect(current.getByText('Picked up', { exact: true })).toBeVisible();
-  await courierStep('deliver');
-  await expect(current.getByText('Delivered', { exact: true })).toBeVisible();
-  await expect(current).toContainText('Courier');
-  // Live tracking ends with the order.
-  await expect(page.getByRole('status')).toHaveCount(0);
+    const courierStep = (step: string) =>
+      bodyOf<Order>(request.post(`/api/order/v1/couriers/${String(courier.id)}/orders/${orderId}/${step}`));
+    await courierStep('pick-up');
+    await expect(current.getByText('Picked up', { exact: true })).toBeVisible();
+    await courierStep('deliver');
+    await expect(current.getByText('Delivered', { exact: true })).toBeVisible();
+    await expect(current).toContainText('Courier');
+    // Live tracking ends with the order.
+    await expect(page.getByRole('status')).toHaveCount(0);
+  } finally {
+    await request.patch(`${courierPath}/status`, { data: { status: 'OFFLINE' } });
+  }
 });
