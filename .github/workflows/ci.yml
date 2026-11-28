@@ -83,11 +83,24 @@ jobs:
 
       # The web image on the stack the smoke test left running (M9-1): nginx serves the app, proxies an API call, and
       # passes a WebSocket handshake to the order service, whose same-origin check needs the browser's Host and Origin.
+      # It also checks the security and cache headers, on a page and on a proxied response.
       - name: Web app through nginx
         run: |
           docker compose --profile demo up -d --wait web
           curl -fsS http://localhost:8080/merchants/1 | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/api/merchant/v1/merchants | grep -q '"content"'
+          for path in /merchants/1 /api/merchant/v1/merchants; do
+            headers=$(curl -fsS -D - -o /dev/null "http://localhost:8080$path" | tr -d '\r')
+            for expected in 'x-content-type-options: nosniff' 'x-frame-options: DENY' \
+                "content-security-policy: frame-ancestors 'none'" 'referrer-policy: no-referrer'; do
+              echo "$headers" | grep -qix "$expected" || { echo "$path is missing '$expected'"; exit 1; }
+            done
+            ! echo "$headers" | grep -qi '^server: nginx/' || { echo "$path shows the nginx version"; exit 1; }
+          done
+          curl -fsS -D - -o /dev/null http://localhost:8080/merchants/1 | grep -qi '^cache-control: no-cache'
+          asset=$(curl -fsS http://localhost:8080/ | grep -o '/assets/[^"]*\.js' | head -n 1)
+          curl -fsS -D - -o /dev/null "http://localhost:8080$asset" \
+            | grep -qi '^cache-control: public, max-age=31536000, immutable'
           handshake=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:8080/ws \
             -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
             -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: http://localhost:8080' || true)
@@ -128,8 +141,8 @@ jobs:
           compression-level: 1
 
   # Pushes the images to ghcr.io/danie1le/dropoff-<service> once build, smoke and integration tests and the web job
-  # pass: sha-<short> and main on main, <version> and latest on v* tags (ops/docker/push-images.sh). Only this job can write packages,
-  # and it uses the run's GITHUB_TOKEN, so there is no stored secret. Pull requests never get here.
+  # pass: sha-<short> and main on main, <version> and latest on v* tags (ops/docker/push-images.sh). Only this job
+  # can write packages, and it uses the run's GITHUB_TOKEN, so there is no stored secret. Pull requests never get here.
   publish:
     needs: [build, web]
     if: github.event_name == 'push'

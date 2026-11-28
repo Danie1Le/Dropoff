@@ -195,6 +195,7 @@ Architecture decision records live in `docs/adr/`:
 - [0006 Spring Modulith's event publication registry is the outbox](docs/adr/0006-modulith-registry-as-outbox.md)
 - [0007 Service split: a database per service and local merchant and menu copies](docs/adr/0007-service-split-local-menu-copy.md)
 - [0008 Shared contracts package](docs/adr/0008-shared-contracts-package.md)
+- [0009 Web frontend: served same-origin behind nginx](docs/adr/0009-web-frontend-same-origin-proxy.md)
 
 Domain terms are in [GLOSSARY.md](GLOSSARY.md), the coding rules in [CODING_STANDARDS.md](CODING_STANDARDS.md), and the
 scope and milestones in [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) and [docs/PLAN.md](docs/PLAN.md).
