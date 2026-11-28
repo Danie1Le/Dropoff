@@ -8,7 +8,8 @@ WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Another tile server: --build-arg VITE_TILE_URL=... (and VITE_TILE_ATTRIBUTION); Vite reads both from the environment.
+# Another map tile server (M9-6): --build-arg VITE_TILE_URL=... and VITE_TILE_ATTRIBUTION, which Compose passes on from
+# the environment; Vite reads both.
 ARG VITE_TILE_URL=""
 ARG VITE_TILE_ATTRIBUTION=""
 RUN npm run build
