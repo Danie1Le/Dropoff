@@ -1,12 +1,17 @@
-import { screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { menuItem, order } from '../test/builders';
 import { problem, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
 describe('order page', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
   it("shows the order from its address: status, lines at the prices ordered, the server's total and the delivery address", async () => {
     serveOrder(
       order({
@@ -101,6 +106,39 @@ describe('order page', () => {
     await user.click(screen.getByRole('button', { name: 'Reload order' }));
 
     expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['no connection', () => HttpResponse.error()],
+    ['a server error', () => problem(500, 'INTERNAL_ERROR')],
+    ['order not found', () => problem(404, 'ORDER_NOT_FOUND')],
+  ])('keeps showing the loaded order when a background reload fails with %s', async (_, failure) => {
+    serveOrder(order({ id: 1042 }));
+    renderApp('/orders/1042');
+    expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
+    let reloads = 0;
+    server.use(
+      http.get('/api/order/v1/orders/:id', () => {
+        reloads += 1;
+        return failure();
+      }),
+    );
+
+    // Coming back to the tab refetches the order (TanStack Query's refetch on window focus).
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => {
+      expect(reloads).toBe(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Waiting for the merchant')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

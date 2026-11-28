@@ -27,7 +27,9 @@ export function OrderPage() {
   // The lines carry menu item ids only: their names, and the merchant's, come from the merchant's menu.
   const menu = useMenu(order.data?.merchantId ?? null);
 
-  if (orderId === null || (order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND')) {
+  // Branch on the data, not the status: a failed background refetch sets the status to error but keeps the order
+  // loaded, and the page keeps showing it.
+  if (orderId === null || (!order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND')) {
     return <NotFoundPage heading="Order not found" />;
   }
   const heading = `Order ${String(orderId)}`;
@@ -36,7 +38,7 @@ export function OrderPage() {
       <title>{`${heading} · Dropoff`}</title>
       <h1 className="text-h1 font-medium">{heading}</h1>
       <div className="mt-6 max-w-2xl">
-        {order.isSuccess ? (
+        {order.data ? (
           <OrderDetails order={order.data} menu={menu.data} />
         ) : order.isError ? (
           <LoadFailed
