@@ -9,6 +9,7 @@ import { errorBanner } from '../ui/banner';
 import { FieldError } from '../ui/FieldError';
 import { fieldErrorId } from '../ui/fieldErrorId';
 import { PendingButton } from '../ui/PendingButton';
+import { useOnePress } from '../ui/useOnePress';
 import { addCustomer, returnPathFrom } from './customerStore';
 import { PinPicker } from './PinPicker';
 
@@ -79,8 +80,12 @@ export function CreateCustomerPage() {
     },
   });
 
+  const send = useOnePress(create);
+
   function submit(event: SubmitEvent) {
     event.preventDefault();
+    // A press once the page shows the create as pending leaves the fields and errors as they are; `send` also blocks a
+    // second press that comes before that render.
     if (create.isPending) return;
     const missing: FieldErrors = {};
     if (!name.trim()) missing.name = FIELD_ERRORS.name;
@@ -92,7 +97,7 @@ export function CreateCustomerPage() {
       focusFirst(missing);
       return;
     }
-    create.mutate({ name: name.trim(), address: address.trim(), lat: pin.lat, lng: pin.lng });
+    send({ name: name.trim(), address: address.trim(), lat: pin.lat, lng: pin.lng });
   }
 
   const failedAsWhole = create.isError && Object.keys(errors).length === 0;
