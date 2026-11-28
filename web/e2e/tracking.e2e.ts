@@ -1,11 +1,7 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import type { components as MerchantComponents } from '../src/api/generated/merchant';
-import type { components as OrderComponents } from '../src/api/generated/order';
+import type { MenuItem, Merchant, Order } from '../src/api/clients';
 import { expect, test } from './fixtures';
 
-type Merchant = MerchantComponents['schemas']['MerchantResponse'];
-type MenuItem = MerchantComponents['schemas']['MenuItemResponse'];
-type Order = OrderComponents['schemas']['OrderResponse'];
 type Courier = { id: number };
 type Offer = { offerId: number; orderId: number };
 
