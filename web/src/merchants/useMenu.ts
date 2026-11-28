@@ -1,10 +1,6 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { merchantApi } from '../api/clients';
-import type { components } from '../api/generated/merchant';
 import { dataOf } from '../api/request';
-
-/** A menu item as merchant-service lists it. */
-export type MenuItem = components['schemas']['MenuItemResponse'];
 
 /** A merchant and every item of its menu, available or not. */
 export type Menu = Awaited<ReturnType<typeof loadMenu>>;

@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { orderApi } from '../api/clients';
-import type { components as MerchantComponents } from '../api/generated/merchant';
+import { orderApi, type Merchant, type MenuItem } from '../api/clients';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
 import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../customers/customerStore';
@@ -25,9 +24,8 @@ import {
   savedQuantities,
   type Attempt,
 } from './orderDraft';
-import { menuKey, useMenu, type MenuItem } from './useMenu';
+import { menuKey, useMenu } from './useMenu';
 
-type Merchant = MerchantComponents['schemas']['MerchantResponse'];
 type PlaceOrder = components['schemas']['PlaceOrder'];
 
 const PLACE_FAILED = 'The order could not be placed; check that the services are running, then place it again.';
