@@ -6,6 +6,7 @@ import { MerchantListPage } from './merchants/MerchantListPage';
 import { MerchantPage } from './merchants/MerchantPage';
 import { NotFoundPage } from './NotFoundPage';
 import { OrderPage } from './orders/OrderPage';
+import { YourOrdersPage } from './orders/YourOrdersPage';
 
 /** The whole web app: its routes inside the shared layout. The query cache is passed in so tests get a fresh one. */
 export function App({ queryClient }: { queryClient: QueryClient }) {
@@ -17,6 +18,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
             <Route index element={<MerchantListPage />} />
             <Route path="customers/new" element={<CreateCustomerPage />} />
             <Route path="merchants/:id" element={<MerchantPage />} />
+            <Route path="orders" element={<YourOrdersPage />} />
             <Route path="orders/:id" element={<OrderPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
