@@ -11,7 +11,8 @@ export function isTileUrl(href: string): boolean {
 
 /**
  * The end-to-end `test`: nothing outside the app's own origin is fetched (the page's web fonts fall back to the system
- * font), and a test fails if any page requests a map tile from anywhere. Tests need no network beyond the stack and
+ * font), images from other origins (the map's tiles) are swapped for an empty one before they are requested, and a
+ * test fails if any page still requests a map tile from anywhere. Tests need no network beyond the stack and
  * never load tiles (spec #163). The guard sits on the browser context, so every page of the test is covered, whether
  * the test opens it with `context.newPage()` or the app opens it as a popup. A context a test makes itself with
  * `browser.newContext()` is not: build it from the `context` fixture instead.
@@ -28,6 +29,19 @@ export const test = base.extend<{ noExternalRequests: undefined }>({
         (url) => url.protocol.startsWith('http') && url.origin !== own,
         (route) => route.abort(),
       );
+      // The app's maps would ask for their tiles as images from the tile server: each page swaps such an image for an
+      // empty one before it is requested, so screens with a map can be tested without loading tiles.
+      await context.addInitScript(() => {
+        const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+        const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+        Object.defineProperty(HTMLImageElement.prototype, 'src', {
+          ...src,
+          set(this: HTMLImageElement, value: string) {
+            const external = new URL(value, window.location.href).origin !== window.location.origin;
+            src?.set?.call(this, external ? blank : value);
+          },
+        });
+      });
       await use(undefined);
       expect(tiles, 'map tiles requested').toEqual([]);
     },
