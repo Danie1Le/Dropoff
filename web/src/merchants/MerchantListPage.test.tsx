@@ -22,6 +22,43 @@ function serveMerchantPages(pages: Record<number, ReturnType<typeof merchantPage
   );
 }
 
+/**
+ * Serves the merchant list so that the first request gets `first` and every later one gets `afterwards` (by default
+ * one merchant, Pizza Palace): a failure or an empty list, then the screen's "Reload merchants".
+ */
+function serveMerchantsAfter(
+  first: () => Response,
+  afterwards: () => Response | Promise<Response> = () => HttpResponse.json(merchantPage([merchant({ name: 'Pizza Palace' })])),
+) {
+  let calls = 0;
+  server.use(
+    http.get(MERCHANTS, () => {
+      calls += 1;
+      return calls === 1 ? first() : afterwards();
+    }),
+  );
+}
+
+/** A reload that answers with one merchant only after `release()`, counting the requests it received. */
+function heldReload() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  return {
+    release: () => {
+      release();
+    },
+    requests: () => requests,
+    respond: async () => {
+      requests += 1;
+      await gate;
+      return HttpResponse.json(merchantPage([merchant({ name: 'Pizza Palace' })]));
+    },
+  };
+}
+
 describe('merchant list', () => {
   it('shows each merchant with its address and whether it is open', async () => {
     serveMerchantPages({
@@ -100,13 +137,7 @@ describe('merchant list', () => {
     ['a validation error', () => HttpResponse.json({ code: 'VALIDATION_FAILED' }, { status: 400 })],
     ['no connection', () => HttpResponse.error()],
   ])('says the merchants could not be loaded after %s, and loads them again on request', async (_, failure) => {
-    let calls = 0;
-    server.use(
-      http.get(MERCHANTS, () => {
-        calls += 1;
-        return calls === 1 ? failure() : HttpResponse.json(merchantPage([merchant({ name: 'Pizza Palace' })]));
-      }),
-    );
+    serveMerchantsAfter(failure);
 
     const { user } = renderApp('/');
 
@@ -122,13 +153,7 @@ describe('merchant list', () => {
   });
 
   it('says so when there are no merchants yet, and loads them again on request', async () => {
-    let calls = 0;
-    server.use(
-      http.get(MERCHANTS, () => {
-        calls += 1;
-        return HttpResponse.json(merchantPage(calls === 1 ? [] : [merchant({ name: 'Pizza Palace' })]));
-      }),
-    );
+    serveMerchantsAfter(() => HttpResponse.json(merchantPage([])));
 
     const { user } = renderApp('/');
 
@@ -138,6 +163,59 @@ describe('merchant list', () => {
     await user.click(screen.getByRole('button', { name: 'Reload merchants' }));
 
     expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+  });
+
+  it('shows that merchants are loading again after "Reload merchants" in the error banner', async () => {
+    const reload = heldReload();
+    serveMerchantsAfter(() => HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 }), reload.respond);
+    const { user } = renderApp('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Reload merchants' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading merchants');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    reload.release();
+    expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+  });
+
+  it('shows that merchants are loading again, once, after "Reload merchants" in the empty state', async () => {
+    const reload = heldReload();
+    serveMerchantsAfter(() => HttpResponse.json(merchantPage([])), reload.respond);
+    const { user } = renderApp('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Reload merchants' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading merchants');
+    const button = screen.getByRole('button', { name: 'Reload merchants' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    reload.release();
+    expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+    expect(reload.requests()).toBe(1);
+  });
+
+  it('moves focus to the heading when the page changes, so a paging link that disappears does not lose it', async () => {
+    serveMerchantPages({
+      0: merchantPage([merchant({ id: 1, name: 'Pizza Palace' })], { number: 0, totalElements: 13 }),
+      1: merchantPage([merchant({ id: 13, name: 'Taco Stand' })], { number: 1, totalElements: 13 }),
+    });
+    const { user } = renderApp('/');
+    await screen.findByRole('listitem', { name: 'Pizza Palace' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Merchants' });
+    expect(heading).not.toHaveFocus();
+
+    // On page 1 of 2 the "Next page" link is the one that disappears once page 2 arrives.
+    screen.getByRole('link', { name: 'Next page' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('listitem', { name: 'Taco Stand' })).toBeVisible();
+    expect(heading).toHaveFocus();
+
+    screen.getByRole('link', { name: 'Previous page' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+    expect(heading).toHaveFocus();
   });
 
   it('offers the first page when the address names a page past the last', async () => {

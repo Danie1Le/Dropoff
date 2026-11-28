@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { merchantApi } from '../api/clients';
 import type { components } from '../api/generated/merchant';
@@ -35,11 +36,14 @@ export function MerchantListPage() {
     },
     placeholderData: keepPreviousData,
   });
+  const heading = useFocusOnPageChange(merchants.data?.page.number);
 
   return (
     <>
       <title>Merchants · Dropoff</title>
-      <h1 className="text-h1 font-medium">Merchants</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-h1 font-medium">
+        Merchants
+      </h1>
       <div className="mt-8">
         <MerchantResults merchants={merchants} />
       </div>
@@ -47,12 +51,41 @@ export function MerchantListPage() {
   );
 }
 
+/**
+ * Returns a ref for the heading to focus when the page shown changes (not when the first one arrives). The paging link
+ * the user pressed can disappear with the new page (no "Next page" on the last one), which would drop focus to the
+ * document; focusing the heading keeps their place and scrolls the new page to its top.
+ */
+function useFocusOnPageChange(shownPage: number | undefined) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(shownPage);
+  useEffect(() => {
+    if (shownPage !== undefined && previous.current !== undefined && shownPage !== previous.current) {
+      heading.current?.focus();
+    }
+    previous.current = shownPage;
+  }, [shownPage]);
+  return heading;
+}
+
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of merchants. */
 function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage> }) {
+  // aria-disabled, not disabled, so the button keeps focus while it reloads. Reloading from the error banner shows
+  // the loading placeholders (a failed query with no data goes back to pending); the empty state keeps its data.
   const reload = (
-    <button type="button" className={`${secondaryButton} mt-4`} onClick={() => void merchants.refetch()}>
-      Reload merchants
-    </button>
+    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <button
+        type="button"
+        aria-disabled={merchants.isFetching}
+        className={`${secondaryButton} aria-disabled:opacity-40`}
+        onClick={() => {
+          if (!merchants.isFetching) void merchants.refetch();
+        }}
+      >
+        Reload merchants
+      </button>
+      {merchants.isFetching && <p role="status">Loading merchants</p>}
+    </div>
   );
 
   if (merchants.isPending) return <Loading />;
