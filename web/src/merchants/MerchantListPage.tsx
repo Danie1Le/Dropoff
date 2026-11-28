@@ -65,16 +65,18 @@ function useFocusOnPageChange(shownPage: number | undefined) {
 
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of merchants. */
 function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage> }) {
-  // Reloading from the error banner shows the loading placeholders (a failed query with no data goes back to
-  // pending); the empty state keeps its data.
-  if (merchants.isPending) return <Loading />;
-  if (merchants.isError) {
-    return (
+  // Branch on the data, not the status: a failed background reload (window focus) sets the status to error but keeps
+  // the merchants loaded, and the list stays. Reloading from the error banner shows the loading placeholders (a
+  // failed query with no data goes back to pending); the empty state keeps its data.
+  if (!merchants.data) {
+    return merchants.isError ? (
       <LoadFailed
         message="Merchants could not be loaded; check that the services are running, then reload them."
         query={merchants}
         noun="merchants"
       />
+    ) : (
+      <Loading />
     );
   }
   const { content, page: meta } = merchants.data;
