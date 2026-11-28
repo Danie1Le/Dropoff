@@ -456,6 +456,18 @@ describe('courier on the map', () => {
     expect(screen.getByText('The courier shows on the map once a courier location arrives.')).toBeVisible();
   });
 
+  it('says a loaded order\'s courier is on the way, but draws it only once a location arrives', async () => {
+    // The status wording alone cannot tell a location has reached the page (the e2e waits for the marker for this).
+    serveOrder(order({ id: 1042, status: 'READY', courierId: 7 }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Courier on the way to the merchant')).toBeVisible();
+    expect(within(orderMap()).queryByRole('img', { name: /Courier/ })).not.toBeInTheDocument();
+
+    stomp.send(locationMessage({ courierId: 7 }));
+
+    expect(await findCourier()).toBeInTheDocument();
+  });
+
   it('shows the courier on the first courier location and moves it with each later one', async () => {
     serveOrder(order({ id: 1042, status: 'READY' }));
     const { stomp } = renderApp('/orders/1042');
@@ -486,18 +498,22 @@ describe('courier on the map', () => {
     expect(markerPosition(await findCourier())).toBe(shown);
   });
 
-  it('switches to the new courier after a reassignment', async () => {
+  it('shows the new courier of a reassignment where it is, not travelling there from the old one', async () => {
     serveOrder(order({ id: 1042, status: 'READY' }));
     const { stomp } = renderApp('/orders/1042');
     expect(await findPill('Ready, finding a courier')).toBeVisible();
     stomp.send(locationMessage({ courierId: 7, lat: 30.27, lng: -97.74, at: '2026-11-28T12:10:00Z' }));
-    const before = markerPosition(await findCourier());
+    const oldCourier = await findCourier();
+    const before = markerPosition(oldCourier);
 
     stomp.send(locationMessage({ courierId: 9, lat: 30.25, lng: -97.76, at: '2026-11-28T12:11:00Z' }));
 
     await waitFor(async () => {
       expect(markerPosition(await findCourier())).not.toBe(before);
     });
+    // A new marker: Leaflet glides only a marker it keeps, so reusing the old one would show it crossing the gap.
+    expect(await findCourier()).not.toBe(oldCourier);
+    expect(oldCourier).not.toBeInTheDocument();
     expect(within(orderMap()).getAllByRole('img', { name: 'Courier' })).toHaveLength(1);
   });
 

@@ -20,8 +20,9 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
   const courierIcon = useMemo(() => courierDot(lastSeen), [lastSeen]);
   useMarker(map, merchant, merchantSquare);
   useMarker(map, tracking.order?.deliveryAddress, deliveryPin);
-  // Above the merchant and the delivery address, whose spots the courier passes.
-  useMarker(map, courier, courierIcon, 1000);
+  // Above the merchant and the delivery address, whose spots the courier passes. A reassigned order's new courier gets
+  // its own marker, so it never seems to travel from the old courier's last spot (spec #163, story 30).
+  useMarker(map, courier, courierIcon, 1000, courier?.courierId);
 
   const courierText = isFinal(tracking) ? undefined : describeCourier(courier);
   return (

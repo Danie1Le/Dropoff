@@ -11,9 +11,17 @@ const PIN = named('Pin');
 const FLAG = named('Flag');
 
 /** A map with one marker on it. */
-function MapWithMarker({ point, icon = PIN }: { point?: { lat?: number; lng?: number }; icon?: L.DivIcon }) {
+function MapWithMarker({
+  point,
+  icon = PIN,
+  identity,
+}: {
+  point?: { lat?: number; lng?: number };
+  icon?: L.DivIcon;
+  identity?: number;
+}) {
   const { ref, map } = useLeafletMap();
-  useMarker(map, point, icon);
+  useMarker(map, point, icon, 0, identity);
   return <div ref={ref} />;
 }
 
@@ -38,6 +46,18 @@ describe('useMarker', () => {
 
     expect(screen.getByRole('img', { name: 'Pin' })).toBe(pin);
     expect(markerPosition(pin)).not.toBe(before);
+  });
+
+  it('replaces the marker, at the new point, when its identity changes', () => {
+    const { rerender } = render(<MapWithMarker point={{ lat: 30.27, lng: -97.74 }} identity={7} />);
+    const old = screen.getByRole('img', { name: 'Pin' });
+
+    rerender(<MapWithMarker point={{ lat: 30.29, lng: -97.72 }} identity={9} />);
+
+    const replacement = screen.getByRole('img', { name: 'Pin' });
+    expect(replacement).not.toBe(old);
+    expect(old).not.toBeInTheDocument();
+    expect(markerPosition(replacement)).not.toBe(markerPosition(old));
   });
 
   it('draws the new icon at the same point when the icon changes', () => {
