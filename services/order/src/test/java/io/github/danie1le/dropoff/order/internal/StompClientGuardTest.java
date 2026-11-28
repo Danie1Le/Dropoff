@@ -34,18 +34,51 @@ class StompClientGuardTest {
     }
 
     @Test
-    void letsConnectAndDisconnectThrough() {
-        Message<byte[]> connect = frame(StompCommand.CONNECT, null);
-        Message<byte[]> disconnect = frame(StompCommand.DISCONNECT, null);
+    void letsTheSessionCommandsThrough() {
+        for (StompCommand command : new StompCommand[] {
+            StompCommand.CONNECT, StompCommand.STOMP, StompCommand.UNSUBSCRIBE, StompCommand.DISCONNECT
+        }) {
+            Message<byte[]> frame = frame(command, null);
+            assertThat(guard.preSend(frame, channel)).as(command.name()).isSameAs(frame);
+        }
+    }
 
-        assertThat(guard.preSend(connect, channel)).isSameAs(connect);
-        assertThat(guard.preSend(disconnect, channel)).isSameAs(disconnect);
+    @Test
+    void letsAHeartbeatThrough() {
+        Message<byte[]> heartbeat = MessageBuilder.createMessage(
+                new byte[0], StompHeaderAccessor.createForHeartbeat().getMessageHeaders());
+
+        assertThat(guard.preSend(heartbeat, channel)).isSameAs(heartbeat);
     }
 
     @Test
     void rejectsAClientSend() {
         assertThatThrownBy(() -> guard.preSend(frame(StompCommand.SEND, "/topic/orders/42"), channel))
                 .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void rejectsAClientMessage() {
+        assertThatThrownBy(() -> guard.preSend(frame(StompCommand.MESSAGE, "/topic/orders/42"), channel))
+                .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void rejectsEveryOtherCommand() {
+        for (StompCommand command : new StompCommand[] {
+            StompCommand.ACK,
+            StompCommand.NACK,
+            StompCommand.BEGIN,
+            StompCommand.COMMIT,
+            StompCommand.ABORT,
+            StompCommand.CONNECTED,
+            StompCommand.RECEIPT,
+            StompCommand.ERROR
+        }) {
+            assertThatThrownBy(() -> guard.preSend(frame(command, "/topic/orders/42"), channel))
+                    .as(command.name())
+                    .isInstanceOf(MessageDeliveryException.class);
+        }
     }
 
     @Test
