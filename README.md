@@ -44,9 +44,10 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 ## Web app
 
 A customer opens http://localhost:8080 and picks a merchant, adds items from its menu, and places the order. The app
-then follows it: a timeline of the order's statuses with the time and who made each change, and a map with the
-merchant, the delivery address and the courier moving as location updates arrive. The customer can cancel the order
-while it is still Placed or Accepted, and **Your orders** lists their past orders, newest first.
+then follows it: a timeline of the order's statuses with who made each change and its time (shown for the steps the
+page saw live, and for Placed, which comes from the order), and a map with the merchant, the delivery address and the
+courier moving as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
+**Your orders** lists their past orders, newest first.
 
 | Create customer, with a map pin | Merchant menu with an order |
 |---|---|
@@ -76,11 +77,14 @@ cd web
 npm ci
 npm run dev        # http://localhost:5173, with hot reload
 npm test           # unit and screen tests (Vitest)
-npm run e2e        # end-to-end tests (Playwright), against the demo stack on :8080
 ```
 
 Node comes from `web/.nvmrc`. Vite proxies `/api/<service>/v1/...` and `/ws` to the services on localhost, the same
 paths nginx proxies in Compose.
+
+The end-to-end tests (Playwright, `npm run e2e` in `web/`) drive the app through nginx on http://localhost:8080, so
+they need the demo profile, not just `--profile services`: `docker compose --profile demo up -d --build`. Install the
+browser once with `npx playwright install chromium`. `E2E_BASE_URL` points the tests at another address.
 
 **Same origin.** The browser only talks to nginx. nginx serves the built app and forwards `/api/merchant/v1/`,
 `/api/order/v1/`, `/api/dispatch/v1/` and `/ws` to the matching service, so the services need no CORS settings and the
@@ -100,10 +104,6 @@ graph LR
   Sim["Simulator / curl / k6"]
 
   subgraph Services
-    M["merchant-service :8081"]
-    O["order-service :8082<br/>REST + STOMP /ws"]
-    D["dispatch-service :8083"]
-  end
     M["merchant-service :8081"]
     O["order-service :8082<br/>REST + STOMP /ws"]
     D["dispatch-service :8083"]
@@ -293,14 +293,16 @@ when they were taken) and from a local run on the Compose stack:
 | Unit and screen tests | 263 tests in 18 files (177 in 11 screen and component files, 86 in 7 logic files), 16.5 s | `npm test`, job `web` of run 46171490485 (the split is from `vitest --reporter=json` on the same commit) |
 | End-to-end tests | 9 tests, 17.3 s of test time (the CI step is 27 s with the browser setup); 22.5 s on a local machine | `npm run e2e`, job `build` of run 46171490485; the local run is against the Compose stack on Docker Desktop |
 | `web` job | 47 s | job `web` of run 46171490485 |
-| Total CI time (run start to last job end) | 9 min 6 s now, 9 min 39 s before the web app | run 46171490485, and run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
+| Total CI time (first job start to last job end) | 542 s (9 min 2 s) now, 576 s (9 min 36 s) before the web app | job timestamps of run 46171490485, and of run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
 
 The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
 `build` job: 27 s of end-to-end tests, 11 s to set up Node, install the web dependencies and restore the browser cache,
 10 s to check the app through nginx, and 8 s to check that a bad map tile URL fails the build. The total still came out
-33 s shorter, because the Gradle steps were faster on that run (the format, static checks and unit tests took 80 s,
-against 124 s on the earlier run) although the Java code is almost the same. Runner speed varies by that much from run
-to run, so the web app's cost is the 56 s, and the 33 s drop is run-to-run variation, not a speed-up.
+34 s shorter, because the other steps were about 94 s faster on the later run: the Gradle steps (format, static checks
+and unit tests 80 s against 124 s, integration tests 108 s against 137 s, Gradle setup 7 s against 10 s) account for
+76 s of that, and the Compose smoke test (172 s against 182 s) and the image steps for the rest, although the Java code
+is almost the same. Runner speed varies by that much from run to run, so the web app's cost is the 56 s, and the 34 s
+drop is run-to-run variation, not a speed-up.
 
 ## Performance
 
