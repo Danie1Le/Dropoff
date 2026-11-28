@@ -1,5 +1,5 @@
 import { test as plain } from '@playwright/test';
-import { expect, isTileUrl, test } from './fixtures';
+import { BLANK_IMAGE, expect, isTileUrl, test } from './fixtures';
 
 const TILE = 'https://tiles.example/12/34/56.png';
 const TILES = [
@@ -27,6 +27,42 @@ test('a page opened with context.newPage() cannot reach another origin', async (
   const reached = await second.evaluate((url) => fetch(url, { mode: 'no-cors' }).then(() => true, () => false), other.origin);
 
   expect(reached).toBe(false);
+});
+
+/** Leaflet sets each tile with `img.src = url`: the page gets the empty image, and no tile is requested. */
+test('an image set to a map tile gets an empty image and requests nothing', async ({ page }) => {
+  const tiles: string[] = [];
+  page.on('request', (request) => {
+    if (isTileUrl(request.url())) tiles.push(request.url());
+  });
+  await page.goto('/');
+
+  const shown = await page.evaluate(async (url) => {
+    const tile = new Image();
+    tile.src = url;
+    await tile.decode().catch(() => undefined);
+    return tile.src;
+  }, TILE);
+
+  expect(shown).toBe(BLANK_IMAGE);
+  expect(tiles).toEqual([]);
+});
+
+test('an image that is not a map tile keeps its address, even one that is not a URL', async ({ page }) => {
+  await page.goto('/');
+  const sources = ['data:image/png;base64,iVBORw0KGgo=', '/favicon.svg', 'https://images.example/logo.png', 'http://'];
+
+  const kept = await page.evaluate(
+    (values) =>
+      values.map((value) => {
+        const image = new Image();
+        image.src = value;
+        return image.getAttribute('src');
+      }),
+    sources,
+  );
+
+  expect(kept).toEqual(sources);
 });
 
 /** Expected to fail: the tile request on the second page must trip the guard at the end of the test. */
