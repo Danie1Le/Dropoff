@@ -6,6 +6,7 @@ type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
 type MenuItem = components['schemas']['MenuItemResponse'];
 type Customer = OrderComponents['schemas']['CustomerResponse'];
 type Order = OrderComponents['schemas']['OrderResponse'];
+type OrderPage = OrderComponents['schemas']['PagedModelOrderResponse'];
 
 /** A merchant as merchant-service returns it; pass only the fields a test cares about. */
 export function merchant(overrides: Partial<Merchant> = {}): Merchant {
@@ -20,12 +21,26 @@ export function merchant(overrides: Partial<Merchant> = {}): Merchant {
   };
 }
 
+/** Where a page sits in its list; anything left out is the first page holding the whole list. */
+interface PageOptions {
+  number?: number;
+  size?: number;
+  totalElements?: number;
+}
+
 /** One page of a paged list, with the page metadata Spring's PagedModel adds. */
-export function merchantPage(
-  content: Merchant[],
-  { number = 0, size = 12, totalElements = content.length }: { number?: number; size?: number; totalElements?: number } = {},
-): MerchantPage {
+function paged<T>(content: T[], size: number, { number = 0, totalElements = content.length }: PageOptions) {
   return { content, page: { number, size, totalElements, totalPages: Math.ceil(totalElements / size) } };
+}
+
+/** One page of the merchant list, 12 merchants a page as the list asks for. */
+export function merchantPage(content: Merchant[], { size = 12, ...options }: PageOptions = {}): MerchantPage {
+  return paged(content, size, options);
+}
+
+/** One page of a customer's orders, 20 orders a page as Your orders asks for. */
+export function orderPage(content: Order[], { size = 20, ...options }: PageOptions = {}): OrderPage {
+  return paged(content, size, options);
 }
 
 /** A customer as order-service returns it; pass only the fields a test cares about. */
