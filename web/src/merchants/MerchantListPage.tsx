@@ -3,16 +3,13 @@ import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { merchantApi } from '../api/clients';
 import type { components } from '../api/generated/merchant';
+import { errorBanner } from '../ui/banner';
+import { secondaryButton } from '../ui/buttons';
 
 type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
 
 /** Merchants per page: fills whole rows of the one-, two- and three-column grid. */
 const PAGE_SIZE = 12;
-
-/** The secondary button style (1px line, ink text), on a button or a link. */
-const secondaryButton =
-  'inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line px-6 font-medium text-ink ' +
-  'transition duration-150 ease-out hover:bg-surface active:scale-[0.98] sm:w-auto';
 
 /** The 1-based page in the address (`?page=2`); anything that is not a page merchant-service accepts reads as 1. */
 function pageFrom(params: URLSearchParams): number {
@@ -77,7 +74,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
       <button
         type="button"
         aria-disabled={merchants.isFetching}
-        className={`${secondaryButton} aria-disabled:opacity-40`}
+        className={secondaryButton}
         onClick={() => {
           if (!merchants.isFetching) void merchants.refetch();
         }}
@@ -91,7 +88,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
   if (merchants.isPending) return <Loading />;
   if (merchants.isError) {
     return (
-      <div role="alert" className="rounded-panel border border-danger bg-surface p-4 text-danger">
+      <div role="alert" className={errorBanner}>
         <p>Merchants could not be loaded; check that the services are running, then reload them.</p>
         {reload}
       </div>
