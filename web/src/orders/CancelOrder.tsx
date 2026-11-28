@@ -4,9 +4,8 @@ import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
 import { useCustomers } from '../customers/customerStore';
 import { errorBanner } from '../ui/banner';
-import { secondaryButton } from '../ui/buttons';
+import { PendingButton } from '../ui/PendingButton';
 import { useOnePress } from '../ui/useOnePress';
-import type { StatusMessage } from './liveTracking';
 import { orderQuery } from './orderQuery';
 import type { OrderStatus } from './orderStatus';
 
@@ -17,28 +16,27 @@ function noLongerCancellable(failure: Error): boolean {
   return problemOf(failure)?.code === 'INVALID_STATUS_TRANSITION';
 }
 
-/** What the customer reads when a cancel fails. */
-function failureSentence(failure: Error): string {
-  return noLongerCancellable(failure)
-    ? 'The merchant has started preparing this order, so it can no longer be cancelled.'
-    : 'The order could not be cancelled; check that the services are running, then cancel it again.';
-}
+const NO_LONGER_CANCELLABLE = 'The merchant has started preparing this order, so it can no longer be cancelled.';
 
 /**
  * Cancel order (M9-7): offered to the order's own customer while the order is Placed or Accepted, the only statuses a
- * customer may cancel from. A cancel that went through is handed to `onCancelled` as the STATUS message it stands for,
- * so the timeline shows it at once, by the customer, even if live tracking stops before that message arrives. A cancel
- * that lost the race with the merchant says so, and the order is loaded again to show where it really is. `status` is
- * the tracked status, which live messages keep newer than the loaded `order`'s.
+ * customer may cancel from. The cancelled order the service answers replaces the loaded one; who cancelled it is not
+ * assumed, since order-service answers 200 with the unchanged order when someone else cancelled it first, so the
+ * timeline learns it from the STATUS message only. A cancel that lost the race with the merchant says so, and the
+ * order is loaded again to show where it really is. `status` is the tracked status, which live messages keep newer
+ * than the loaded `order`'s.
+ *
+ * The button disappears with either outcome, so `onOutcome` is called then, for the page to move focus somewhere
+ * that stays, and the outcome is told in a polite live region that stays mounted.
  */
 export function CancelOrder({
   order,
   status,
-  onCancelled,
+  onOutcome,
 }: {
   order: Order;
   status: OrderStatus | undefined;
-  onCancelled: (message: StatusMessage) => void;
+  onOutcome: () => void;
 }) {
   const queryClient = useQueryClient();
   const { current: customer } = useCustomers();
@@ -51,12 +49,13 @@ export function CancelOrder({
         orderApi.POST('/customers/{customerId}/orders/{orderId}/cancel', { params: { path: { customerId, orderId } } }),
       ),
     onSuccess: (cancelled) => {
-      // A cancelled order changes no more, so its updatedAt is when it was cancelled: the STATUS message's `at`.
-      onCancelled({ type: 'STATUS', orderId, status: 'CANCELLED', actor: 'CUSTOMER', at: cancelled.updatedAt ?? '' });
       queryClient.setQueryData(queryKey, cancelled);
+      onOutcome();
     },
     onError: (failure) => {
-      if (noLongerCancellable(failure)) void queryClient.invalidateQueries({ queryKey });
+      if (!noLongerCancellable(failure)) return;
+      void queryClient.invalidateQueries({ queryKey });
+      onOutcome();
     },
   });
   const send = useOnePress(cancel);
@@ -64,29 +63,32 @@ export function CancelOrder({
   // The customer the cancel is sent for, when Cancel order is offered at all.
   const canceller =
     customer?.id === order.customerId && (status === 'PLACED' || status === 'ACCEPTED') ? customer : null;
-  const failure = cancel.error && failureSentence(cancel.error);
+  const lostRace = cancel.error !== null && noLongerCancellable(cancel.error);
+  // "Cancel it again" only while the button is there to press.
+  const tryAgain = cancel.error !== null && !lostRace && canceller !== null;
 
   return (
     <>
-      {failure && (
+      {/* Always mounted, so the text put in it is announced. The 409's stays: it explains why the button went. */}
+      <p aria-live="polite" className={lostRace ? `mt-6 ${errorBanner}` : 'sr-only'}>
+        {lostRace ? NO_LONGER_CANCELLABLE : cancel.isSuccess ? 'Order cancelled' : null}
+      </p>
+      {tryAgain && (
         <p role="alert" className={`mt-6 ${errorBanner}`}>
-          {failure}
+          The order could not be cancelled; check that the services are running, then cancel it again.
         </p>
       )}
       {canceller && (
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            aria-disabled={cancel.isPending}
-            className={secondaryButton}
-            onClick={() => {
-              send(canceller.id);
-            }}
-          >
-            Cancel order
-          </button>
-          {cancel.isPending && <p role="status">Cancelling order</p>}
-        </div>
+        <PendingButton
+          pending={cancel.isPending}
+          pendingText="Cancelling order"
+          className="mt-6"
+          onClick={() => {
+            send(canceller.id);
+          }}
+        >
+          Cancel order
+        </PendingButton>
       )}
     </>
   );

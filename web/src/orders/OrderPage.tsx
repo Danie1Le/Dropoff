@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useReducer, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { components } from '../api/generated/order';
 import { problemOf } from '../api/request';
@@ -12,7 +12,7 @@ import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { pill } from '../ui/pill';
 import { CancelOrder } from './CancelOrder';
-import { describeStatus, isFinal, NOTHING_YET, track, type StatusMessage, type Tracking } from './liveTracking';
+import { describeStatus, isFinal, NOTHING_YET, track, type Tracking } from './liveTracking';
 import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
 import { useOrderTopic, type Connection } from './orderTopic';
@@ -71,7 +71,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
       </div>
       <div className="mt-6 max-w-2xl">
         {isLoaded(tracking) ? (
-          <OrderDetails tracking={tracking} menu={menu.data} onCancelled={receive} />
+          <OrderDetails tracking={tracking} menu={menu.data} />
         ) : order.isError ? (
           <LoadFailed
             message="The order could not be loaded; check that the services are running, then reload it."
@@ -117,16 +117,10 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
  * the price it was ordered at, and the total is order-service's, never one added up here. Until the menu arrives (or
  * if it cannot be loaded) a line is named by its menu item id.
  */
-function OrderDetails({
-  tracking,
-  menu,
-  onCancelled,
-}: {
-  tracking: LoadedTracking;
-  menu: Menu | undefined;
-  onCancelled: (message: StatusMessage) => void;
-}) {
+function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu | undefined }) {
   const { order } = tracking;
+  // Where focus goes when Cancel order disappears with its outcome.
+  const statusHeading = useRef<HTMLHeadingElement>(null);
   const nameOf = (menuItemId: number | undefined) =>
     menu?.items.find((item) => item.id === menuItemId)?.name ?? `Menu item ${String(menuItemId)}`;
   const label = describeStatus(tracking)?.label;
@@ -143,8 +137,12 @@ function OrderDetails({
           </p>
         )}
       </div>
-      <CancelOrder order={order} status={tracking.steps.at(-1)?.status} onCancelled={onCancelled} />
-      <OrderTimeline tracking={tracking} />
+      <CancelOrder
+        order={order}
+        status={tracking.steps.at(-1)?.status}
+        onOutcome={() => statusHeading.current?.focus()}
+      />
+      <OrderTimeline tracking={tracking} headingRef={statusHeading} />
       <section aria-labelledby="order-lines" className="mt-8">
         <h2 id="order-lines" className="text-2xl font-medium">
           Order lines

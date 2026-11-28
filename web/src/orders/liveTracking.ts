@@ -141,8 +141,10 @@ export function describeStatus(tracking: Tracking): StatusWords | undefined {
 function advance(steps: Step[], step: Step): Step[] {
   const last = steps.at(-1);
   // An order is cancelled only from Placed or Accepted (order-service's OrderStatusRules). A cancellation folded before
-  // an older load or message can still learn the order had been accepted; nothing else changes a final order.
+  // an older load or message can still learn the order had been accepted, and one known only from a load (with no
+  // actor) learns who cancelled from its message; nothing else changes a final order.
   if (last?.status === 'CANCELLED') {
+    if (step.status === 'CANCELLED') return step.actor && !last.actor ? [...steps.slice(0, -1), step] : steps;
     const learnsAccepted = step.status === 'ACCEPTED' && !steps.some((known) => known.status === 'ACCEPTED');
     return learnsAccepted ? [...steps.slice(0, -1), step, last] : steps;
   }
