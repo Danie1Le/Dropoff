@@ -9,11 +9,11 @@ import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../cust
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
 import { errorBanner } from '../ui/banner';
-import { primaryButton } from '../ui/buttons';
 import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
+import { PendingButton } from '../ui/PendingButton';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { useOnePress } from '../ui/useOnePress';
 import {
@@ -201,17 +201,15 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
           <div className="mt-6 flex flex-col gap-4">
             <p className="text-lg font-medium tabular-nums">Total {formatCents(totalCents)}</p>
             {lines.length === 0 && <p>Choose at least one menu item.</p>}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <button
-                type="button"
-                aria-disabled={place.isPending || lines.length === 0}
-                onClick={placeOrder}
-                className={primaryButton}
-              >
-                Place order
-              </button>
-              {place.isPending && <p role="status">Placing order</p>}
-            </div>
+            <PendingButton
+              variant="primary"
+              pending={place.isPending}
+              pendingText="Placing order"
+              blocked={lines.length === 0}
+              onClick={placeOrder}
+            >
+              Place order
+            </PendingButton>
           </div>
         )}
       </section>
