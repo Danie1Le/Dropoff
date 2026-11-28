@@ -1,8 +1,8 @@
 import L from 'leaflet';
 
 /**
- * Map markers drawn as inline SVG in the theme's colours rather than Leaflet's default images, each with an accessible
- * name (DESIGN.md, Map).
+ * Map markers drawn as inline SVG or HTML in the theme's colours rather than Leaflet's default images, each with an
+ * accessible name (DESIGN.md, Map).
  */
 
 /** The delivery address: an accent pin whose tip marks the spot. */
@@ -33,20 +33,24 @@ export const merchantSquare = L.divIcon({
  * has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
  */
 export function courierDot(lastSeenSeconds?: number): L.DivIcon {
-  const lastSeen = lastSeenSeconds === undefined ? undefined : `Last seen ${String(lastSeenSeconds)} s ago`;
+  const dot = 'block size-4 rounded-full bg-accent ring-2 ring-bg';
+  const lastSeen = lastSeenSeconds === undefined ? undefined : lastSeenText(lastSeenSeconds);
   return L.divIcon({
     // Above the merchant and the delivery address, whose spots the courier passes: Leaflet stacks markers by latitude
     // with an inline z-index, which only an important rule overrides.
     className: 'z-1000! transition-transform duration-600 ease-linear',
-    html:
-      `<span role="img" aria-label="Courier${lastSeen ? `, ${lastSeen.toLowerCase()}` : ''}" class="relative block size-4">` +
-      `<span class="block size-4 rounded-full bg-accent ring-2 ring-bg${lastSeen ? ' opacity-40' : ''}"></span>` +
-      (lastSeen
-        ? '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-bg px-2 ' +
-          `whitespace-nowrap text-label text-muted">${lastSeen}</span>`
-        : '') +
-      '</span>',
+    html: lastSeen
+      ? `<span role="img" aria-label="Courier, ${lastSeen.toLowerCase()}" class="relative block size-4">` +
+        `<span class="${dot} opacity-40"></span>` +
+        '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-bg px-2 ' +
+        `whitespace-nowrap text-label text-muted">${lastSeen}</span></span>`
+      : `<span role="img" aria-label="Courier" class="${dot}"></span>`,
     iconSize: [16, 16],
     iconAnchor: [8, 8],
   });
+}
+
+/** "Last seen 20 s ago": how long ago a quiet courier sent its last location, on the map and in the text beside it. */
+export function lastSeenText(seconds: number): string {
+  return `Last seen ${String(seconds)} s ago`;
 }

@@ -32,14 +32,14 @@ export interface LocationMessage {
 export type LiveMessage = StatusMessage | LocationMessage;
 
 /**
- * A courier location as it reached the page: the message, and when it arrived by this browser's clock (ms since the
+ * A Courier Location as it reached the page: the message, and when it arrived by this browser's clock (ms since the
  * epoch). Whether the courier has gone quiet is judged by arrival, not by the message's `at`, so a browser clock that
  * differs from the services' cannot fade a live courier.
  */
-export type CourierSighting = LocationMessage & { receivedAt: number };
+export type ReceivedCourierLocation = LocationMessage & { receivedAt: number };
 
 /** What the fold takes in: each live message, and the order each time it is loaded over REST. */
-export type TrackingEvent = StatusMessage | CourierSighting | { type: 'ORDER'; order: Order };
+export type TrackingEvent = StatusMessage | ReceivedCourierLocation | { type: 'ORDER'; order: Order };
 
 /**
  * One step of the timeline: a status the order reached, with its time and actor when they are known. Times come from
@@ -59,7 +59,7 @@ export interface Step {
 export interface Tracking {
   order?: Order;
   steps: Step[];
-  courier?: CourierSighting;
+  courier?: ReceivedCourierLocation;
 }
 
 /** Tracking before the order has loaded and before any message has arrived. */

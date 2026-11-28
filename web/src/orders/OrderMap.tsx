@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { components } from '../api/generated/merchant';
-import { courierDot, deliveryPin, merchantSquare } from '../map/markers';
+import { courierDot, deliveryPin, lastSeenText, merchantSquare } from '../map/markers';
 import { useLeafletMap } from '../map/useLeafletMap';
 import { useMarker } from '../map/useMarker';
-import { courierOnMap, isFinal, type Tracking } from './liveTracking';
+import { courierOnMap, isFinal, type CourierOnMap, type Tracking } from './liveTracking';
 
 type Merchant = components['schemas']['MerchantResponse'];
 
@@ -22,13 +22,7 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
   useMarker(map, tracking.order?.deliveryAddress, deliveryPin);
   useMarker(map, courier, courierIcon);
 
-  const courierText = isFinal(tracking)
-    ? undefined
-    : !courier
-      ? 'The courier shows on the map once a courier location arrives.'
-      : lastSeen === undefined
-        ? 'Courier on the map, live.'
-        : `Courier last seen ${String(lastSeen)} s ago.`;
+  const courierText = isFinal(tracking) ? undefined : describeCourier(courier);
   return (
     <div>
       <div
@@ -40,6 +34,13 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
       {courierText && <p className="mt-3 text-sm text-muted">{courierText}</p>}
     </div>
   );
+}
+
+/** The courier's place on the map in words, for readers who do not see the map. */
+function describeCourier(courier: CourierOnMap | undefined): string {
+  if (!courier) return 'The courier shows on the map once a courier location arrives.';
+  if (courier.lastSeenSeconds === undefined) return 'Courier on the map, live.';
+  return `Courier ${lastSeenText(courier.lastSeenSeconds).toLowerCase()}.`;
 }
 
 /**
