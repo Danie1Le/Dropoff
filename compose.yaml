@@ -4,12 +4,13 @@
 # jars, then pick a profile:
 #   ./gradlew :services:merchant:bootJar :services:order:bootJar :services:dispatch:bootJar :tools:simulator:installDist
 #   docker compose --profile services up -d --build   # plus merchant 8081, order 8082, dispatch 8083
-#   docker compose --profile demo up -d --build       # the same, plus the simulator: seeds once, then runs the bots
+#   docker compose --profile demo up -d --build       # the same, plus the simulator (seeds once, then runs the bots)
+#                                                      # and the web app on http://localhost:8080 (M9-1)
 #   docker compose --profile demo down -v             # stop everything, and drop the data and the simulator's state
 #   docker compose --profile demo --profile load run --rm k6 run browse.js   # a short k6 run (M7-1, see the k6 service)
 # CI publishes the images on pushes to main (M6-4); to run those instead of building, set DROPOFF_TAG and pull first.
-# This works only once the four packages are public (a one-time step, see docs/milestones/M6.md):
-#   DROPOFF_TAG=main docker compose --profile demo pull merchant order dispatch simulator
+# This works only once the packages are public (a one-time step per package, see docs/milestones/M6.md):
+#   DROPOFF_TAG=main docker compose --profile demo pull merchant order dispatch simulator web
 # Each service logs in as its own user to its own database (ADR-0007). Prometheus scrapes all three by service name
 # (M6-1); Grafana charts them (M6-2). Their targets show as down while only the infrastructure runs.
 #
@@ -166,6 +167,24 @@ services:
     mem_limit: 256m
     volumes:
       - simulator-data:/data
+    depends_on:
+      merchant:
+        condition: service_healthy
+      order:
+        condition: service_healthy
+      dispatch:
+        condition: service_healthy
+
+  # Profile demo only (M9-1): the web app on http://localhost:8080. nginx serves it and proxies the three services
+  # from the same origin (ADR-0009, web/nginx.conf). The image is built from web/ entirely in Docker, so it needs no
+  # step on the host. To work on the app, run `npm run dev` in web/ instead: Vite proxies the same paths.
+  web:
+    image: ghcr.io/danie1le/dropoff-web:${DROPOFF_TAG:-local}
+    build: web
+    profiles: [demo]
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:8080:8080"
     depends_on:
       merchant:
         condition: service_healthy

@@ -10,7 +10,7 @@ LIMIT_BYTES=$((300 * 1000 * 1000))
 TAG="${DROPOFF_TAG:-local}"
 failed=0
 
-for image in merchant order dispatch simulator; do
+for image in merchant order dispatch simulator web; do
     ref="ghcr.io/danie1le/dropoff-${image}:${TAG}"
     size=$(docker history --human=false --format '{{.Size}}' "$ref" | awk '{ total += $1 } END { printf "%d", total }')
     echo "${ref}: $((size / 1000 / 1000)) MB"
