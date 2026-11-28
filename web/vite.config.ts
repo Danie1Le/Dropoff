@@ -22,9 +22,18 @@ export default defineConfig({
       '/ws': { target: 'ws://localhost:8082', ws: true },
     },
   },
+  build: {
+    // Leaflet, the largest dependency, in a chunk of its own keeps each file under Vite's 500 kB warning and lets
+    // browsers keep it cached across app releases.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'leaflet', test: /node_modules[\\/]leaflet[\\/]/ }] } },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
+    // Times show in the browser's zone; tests read them in UTC, wherever they run.
+    env: { TZ: 'UTC' },
     restoreMocks: true,
   },
 });
