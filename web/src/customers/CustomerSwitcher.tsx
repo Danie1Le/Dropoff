@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { textLink } from '../ui/link';
 import { CREATE_CUSTOMER_PATH, switchCustomer, useCustomers } from './customerStore';
 
 /**
@@ -25,7 +26,7 @@ export function CustomerSwitcher() {
 
   if (!current) {
     return (
-      <Link to={CREATE_CUSTOMER_PATH} className="inline-flex min-h-11 items-center text-accent hover:underline">
+      <Link to={CREATE_CUSTOMER_PATH} className={`${textLink} inline-flex min-h-11 items-center`}>
         Create customer
       </Link>
     );
