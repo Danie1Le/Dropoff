@@ -534,6 +534,8 @@ Goal: a repo a reviewer can understand at a glance.
 
 Goal: a customer orders and watches the delivery live in a browser.
 
+Status: done. M9-1 to M9-9 are merged; the README shows the app and its measured numbers.
+
 The web app lives in `web/` (React + TypeScript, Vite, Tailwind, React Router, TanStack Query), outside the Gradle build. An nginx container in the `demo` profile serves it on `127.0.0.1:8080` and proxies the APIs from the same origin (ADR-0009). No Java changes in this milestone.
 
 **M9-1 Browse merchants in the browser, served same-origin.**
