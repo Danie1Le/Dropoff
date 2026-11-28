@@ -11,6 +11,10 @@ const TILES = [
 ];
 const NOT_TILES = ['http://localhost:8080/', 'http://localhost:8080/api/merchant/v1/merchants?page=0&size=12'];
 
+// These tests check the guard, not the app: the app's Content-Security-Policy would block their requests to other
+// origins before the guard sees them.
+test.use({ bypassCSP: true });
+
 plain('isTileUrl recognises tile addresses and nothing else', () => {
   expect(TILES.filter((url) => !isTileUrl(url))).toEqual([]);
   expect(NOT_TILES.filter(isTileUrl)).toEqual([]);

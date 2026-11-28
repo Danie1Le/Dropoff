@@ -75,6 +75,10 @@ jobs:
           docker compose --profile demo build
           ops/docker/check-image-sizes.sh
 
+      # The tile URL goes into the web image's Content-Security-Policy (M9-6): the build must refuse a bad one.
+      - name: Web image refuses a bad tile URL
+        run: ops/docker/check-tile-url.sh
+
       # Full-flow smoke test against the images just built (M6-4): Compose boots the three services, waits for their
       # healthchecks (so a jlink module missing at runtime, a bad healthcheck or a too-small memory limit fails here),
       # then the simulator image places 5 orders and exits non-zero unless all are DELIVERED within 5 minutes.
@@ -89,11 +93,15 @@ jobs:
           docker compose --profile demo up -d --wait web
           curl -fsS http://localhost:8080/merchants/1 | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/api/merchant/v1/merchants | grep -q '"content"'
+          # The page loads only from its own origin (API and /ws included), Google Fonts, data: icons and OSM tiles.
+          csp="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;"
+          csp="$csp img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'none';"
+          csp="$csp form-action 'self'; frame-ancestors 'none'"
           for path in /merchants/1 /api/merchant/v1/merchants; do
             headers=$(curl -fsS -D - -o /dev/null "http://localhost:8080$path" | tr -d '\r')
             for expected in 'x-content-type-options: nosniff' 'x-frame-options: DENY' \
-                "content-security-policy: frame-ancestors 'none'" 'referrer-policy: no-referrer'; do
-              echo "$headers" | grep -qix "$expected" || { echo "$path is missing '$expected'"; exit 1; }
+                "content-security-policy: $csp" 'referrer-policy: no-referrer'; do
+              echo "$headers" | grep -qixF "$expected" || { echo "$path is missing '$expected'"; exit 1; }
             done
             ! echo "$headers" | grep -qi '^server: nginx/' || { echo "$path shows the nginx version"; exit 1; }
           done

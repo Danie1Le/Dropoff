@@ -7,6 +7,7 @@ import { switchCustomer } from '../customers/customerStore';
 import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
 import { FakeStomp } from '../test/fakeStomp';
 import { problem, serveOrder } from '../test/handlers';
+import { markerPosition } from '../test/leaflet';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { rememberCustomers } from '../test/storage';
@@ -435,6 +436,132 @@ describe('live tracking on the order page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Order 1043' })).toBeVisible();
     expect(await findPill('Ready, finding a courier')).toBeVisible();
     expect(stomp.subscriptions).toEqual(['/topic/orders/1042', '/topic/orders/1043']);
+  });
+});
+
+describe('courier on the map', () => {
+  const orderMap = () => screen.getByRole('region', { name: 'Order map' });
+  /** The courier marker, by its accessible name. */
+  const findCourier = (name = 'Courier') => within(orderMap()).findByRole('img', { name });
+
+  it('shows the merchant and the delivery address on an OpenStreetMap map with its credit', async () => {
+    serveOrder(order({ id: 1042, status: 'PREPARING', deliveryAddress: { address: 'Home', lat: 30.28, lng: -97.73 } }));
+    renderApp('/orders/1042');
+    expect(await findPill('Being prepared')).toBeVisible();
+
+    expect(await within(orderMap()).findByRole('img', { name: 'Merchant' })).toBeInTheDocument();
+    expect(within(orderMap()).getByRole('img', { name: 'Delivery address' })).toBeInTheDocument();
+    expect(within(orderMap()).getByRole('link', { name: 'OpenStreetMap' })).toBeInTheDocument();
+    expect(within(orderMap()).queryByRole('img', { name: /Courier/ })).not.toBeInTheDocument();
+    expect(screen.getByText('The courier shows on the map once a courier location arrives.')).toBeVisible();
+  });
+
+  it('says a loaded order\'s courier is on the way, but draws it only once a location arrives', async () => {
+    // The status wording alone cannot tell a location has reached the page (the e2e waits for the marker for this).
+    serveOrder(order({ id: 1042, status: 'READY', courierId: 7 }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Courier on the way to the merchant')).toBeVisible();
+    expect(within(orderMap()).queryByRole('img', { name: /Courier/ })).not.toBeInTheDocument();
+
+    stomp.send(locationMessage({ courierId: 7 }));
+
+    expect(await findCourier()).toBeInTheDocument();
+  });
+
+  it('shows the courier on the first courier location and moves it with each later one', async () => {
+    serveOrder(order({ id: 1042, status: 'READY' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Ready, finding a courier')).toBeVisible();
+
+    stomp.send(locationMessage({ courierId: 7, lat: 30.27, lng: -97.74, at: '2026-11-28T12:10:00Z' }));
+    const courier = await findCourier();
+    const first = markerPosition(courier);
+    expect(screen.getByText('Courier on the map, live.')).toBeVisible();
+    expect(screen.queryByText('Finding a courier')).not.toBeInTheDocument();
+
+    stomp.send(locationMessage({ courierId: 7, lat: 30.29, lng: -97.72, at: '2026-11-28T12:10:05Z' }));
+    await waitFor(() => {
+      expect(markerPosition(courier)).not.toBe(first);
+    });
+    expect(within(orderMap()).getAllByRole('img', { name: 'Courier' })).toHaveLength(1);
+  });
+
+  it('keeps the courier where it is for a location older than the one shown', async () => {
+    serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('On its way to you')).toBeVisible();
+    stomp.send(locationMessage({ lat: 30.29, at: '2026-11-28T12:10:05Z' }));
+    const shown = markerPosition(await findCourier());
+
+    stomp.send(locationMessage({ lat: 30.27, at: '2026-11-28T12:10:00Z' }));
+
+    expect(markerPosition(await findCourier())).toBe(shown);
+  });
+
+  it('shows the new courier of a reassignment where it is, not travelling there from the old one', async () => {
+    serveOrder(order({ id: 1042, status: 'READY' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Ready, finding a courier')).toBeVisible();
+    stomp.send(locationMessage({ courierId: 7, lat: 30.27, lng: -97.74, at: '2026-11-28T12:10:00Z' }));
+    const oldCourier = await findCourier();
+    const before = markerPosition(oldCourier);
+
+    stomp.send(locationMessage({ courierId: 9, lat: 30.25, lng: -97.76, at: '2026-11-28T12:11:00Z' }));
+
+    await waitFor(async () => {
+      expect(markerPosition(await findCourier())).not.toBe(before);
+    });
+    // A new marker: Leaflet glides only a marker it keeps, so reusing the old one would show it crossing the gap.
+    expect(await findCourier()).not.toBe(oldCourier);
+    expect(oldCourier).not.toBeInTheDocument();
+    expect(within(orderMap()).getAllByRole('img', { name: 'Courier' })).toHaveLength(1);
+  });
+
+  it('shows the courier as last seen once no location has arrived for 15 s, and live again on the next', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
+      const { stomp } = renderApp('/orders/1042');
+      expect(await findPill('On its way to you')).toBeVisible();
+      stomp.send(locationMessage({ at: '2026-11-28T12:10:00Z' }));
+      expect(await findCourier()).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(14_000);
+      });
+      expect(await findCourier()).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(await findCourier('Courier, last seen 15 s ago')).toBeInTheDocument();
+      expect(screen.getByText('Courier last seen 15 s ago.')).toBeVisible();
+
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
+      expect(await findCourier('Courier, last seen 20 s ago')).toBeInTheDocument();
+
+      stomp.send(locationMessage({ at: '2026-11-28T12:10:30Z' }));
+      expect(await findCourier()).toBeInTheDocument();
+      expect(screen.getByText('Courier on the map, live.')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the courier off the map once the order is delivered', async () => {
+    serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('On its way to you')).toBeVisible();
+    stomp.send(locationMessage());
+    expect(await findCourier()).toBeInTheDocument();
+
+    stomp.send(statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'));
+
+    expect(await findPill('Delivered')).toBeVisible();
+    expect(within(orderMap()).queryByRole('img', { name: /Courier/ })).not.toBeInTheDocument();
+    expect(within(orderMap()).getByRole('img', { name: 'Delivery address' })).toBeInTheDocument();
   });
 });
 

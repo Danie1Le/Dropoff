@@ -31,8 +31,15 @@ export interface LocationMessage {
 /** A message on an order's topic. */
 export type LiveMessage = StatusMessage | LocationMessage;
 
+/**
+ * A Courier Location as it reached the page: the message, and when it arrived by this browser's clock (ms since the
+ * epoch). Whether the courier has gone quiet is judged by arrival, not by the message's `at`, so a browser clock that
+ * differs from the services' cannot fade a live courier.
+ */
+export type ReceivedCourierLocation = LocationMessage & { receivedAt: number };
+
 /** What the fold takes in: each live message, and the order each time it is loaded over REST. */
-export type TrackingEvent = LiveMessage | { type: 'ORDER'; order: Order };
+export type TrackingEvent = StatusMessage | ReceivedCourierLocation | { type: 'ORDER'; order: Order };
 
 /**
  * One step of the timeline: a status the order reached, with its time and actor when they are known. Times come from
@@ -52,7 +59,7 @@ export interface Step {
 export interface Tracking {
   order?: Order;
   steps: Step[];
-  courier?: LocationMessage;
+  courier?: ReceivedCourierLocation;
 }
 
 /** Tracking before the order has loaded and before any message has arrived. */
@@ -80,6 +87,9 @@ const ACTOR_OF: Partial<Record<OrderStatus, Actor>> = {
  * testing seam 3). The status never moves backwards: a repeated or older status, from a message or from a reloaded
  * order, is ignored, and once the order is Delivered or Cancelled nothing moves it on (a cancelled order can still learn
  * it had been accepted). So messages and loads may arrive in any order, a message before the first load included.
+ * The courier is wherever the newest location (by its `at`) puts it, whichever courier sent it: a location from
+ * another courier means the order was reassigned, and an older or repeated location is ignored, as is any location
+ * once the order is final: the courier is left as it was when the order ended.
  */
 export function track(tracking: Tracking, event: TrackingEvent): Tracking {
   switch (event.type) {
@@ -88,8 +98,10 @@ export function track(tracking: Tracking, event: TrackingEvent): Tracking {
         ...tracking,
         steps: advance(tracking.steps, { status: event.status, at: event.at, actor: event.actor }),
       };
-    case 'LOCATION':
-      return isFinal(tracking) ? tracking : { ...tracking, courier: event };
+    case 'LOCATION': {
+      const newer = !tracking.courier || Date.parse(event.at) > Date.parse(tracking.courier.at);
+      return newer && !isFinal(tracking) ? { ...tracking, courier: event } : tracking;
+    }
     case 'ORDER': {
       const { order } = event;
       const steps = order.status
@@ -112,6 +124,30 @@ export function isFinal(tracking: Tracking): boolean {
 
 function isFinalStatus(status: OrderStatus | undefined): boolean {
   return status === 'DELIVERED' || status === 'CANCELLED';
+}
+
+/** How long a courier may go without a location before the map shows it as last seen (spec #163). */
+const QUIET_AFTER_MS = 15_000;
+
+/** The courier as the map draws it: where it is, and, once it has gone quiet, how many seconds ago it was last seen. */
+export interface CourierOnMap {
+  courierId: number;
+  lat: number;
+  lng: number;
+  lastSeenSeconds?: number;
+}
+
+/**
+ * The courier to draw at `now` (ms since the epoch, the browser's clock), or `undefined` before the first location and
+ * once the order is final. The backend says nothing when a courier is unassigned, so a courier with no location for
+ * 15 s is shown as last seen rather than removed.
+ */
+export function courierOnMap(tracking: Tracking, now: number): CourierOnMap | undefined {
+  const { courier } = tracking;
+  if (!courier || isFinal(tracking)) return undefined;
+  const quietFor = now - courier.receivedAt;
+  const shown = { courierId: courier.courierId, lat: courier.lat, lng: courier.lng };
+  return quietFor < QUIET_AFTER_MS ? shown : { ...shown, lastSeenSeconds: Math.floor(quietFor / 1000) };
 }
 
 /** The current status in words: a `label` for the status pill, and a `note` the timeline adds under the step. */

@@ -45,7 +45,19 @@ function blankTileImages(isTile: (href: string) => boolean, blank: string) {
  * whether the test opens it with `context.newPage()` or the app opens it as a popup. A context a test makes itself with
  * `browser.newContext()` is not: build it from the `context` fixture instead.
  */
-export const test = base.extend<{ noExternalRequests: undefined }>({
+export const test = base.extend<{ noExternalRequests: undefined; noPolicyViolations: undefined }>({
+  /** A test fails if the browser refused anything under nginx's Content-Security-Policy: the policy must fit the app. */
+  noPolicyViolations: [
+    async ({ context }, use) => {
+      const refused: string[] = [];
+      context.on('console', (message) => {
+        if (/Content Security Policy/i.test(message.text())) refused.push(message.text());
+      });
+      await use(undefined);
+      expect(refused, 'Content-Security-Policy violations').toEqual([]);
+    },
+    { auto: true },
+  ],
   noExternalRequests: [
     async ({ context, baseURL }, use) => {
       const own = new URL(baseURL ?? '').origin;

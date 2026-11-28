@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { locationMessage, order, statusMessage } from '../test/builders';
-import { NOTHING_YET, describeStatus, isFinal, track, type Tracking, type TrackingEvent } from './liveTracking';
+import {
+  NOTHING_YET,
+  courierOnMap,
+  describeStatus,
+  isFinal,
+  track,
+  type Tracking,
+  type TrackingEvent,
+} from './liveTracking';
 
 /** Folds the events in the order they arrive, as the order page does. */
 function fold(...events: TrackingEvent[]): Tracking {
@@ -8,6 +16,11 @@ function fold(...events: TrackingEvent[]): Tracking {
 }
 
 const loaded = (overrides: Parameters<typeof order>[0]): TrackingEvent => ({ type: 'ORDER', order: order(overrides) });
+/** A courier location as the page received it, `receivedAt` ms after the epoch by the browser's clock. */
+const arrived = (overrides: Parameters<typeof locationMessage>[0], receivedAt = 0): TrackingEvent => ({
+  ...locationMessage(overrides),
+  receivedAt,
+});
 const labelOf = (tracking: Tracking) => describeStatus(tracking)?.label;
 const noteOf = (tracking: Tracking) => describeStatus(tracking)?.note;
 
@@ -122,7 +135,7 @@ describe('live tracking fold', () => {
       statusMessage('READY', 'MERCHANT', '2026-11-28T12:31:00Z'),
       statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:31:00Z'),
       statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:32:00Z'),
-      locationMessage({ courierId: 7 }),
+      arrived({ courierId: 7 }),
       loaded({ status: before }),
     );
 
@@ -130,6 +143,19 @@ describe('live tracking fold', () => {
     expect(tracking.steps.filter((step) => step.status === final.status)).toHaveLength(1);
     expect(tracking.courier).toBeUndefined();
     expect(isFinal(tracking)).toBe(true);
+  });
+
+  it('leaves the courier as it was when the order ended, whatever location arrives after', () => {
+    const delivered = fold(
+      loaded({ status: 'PICKED_UP' }),
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'),
+    );
+
+    const later = track(delivered, arrived({ courierId: 9, lat: 30.29, at: '2026-11-28T12:31:00Z' }));
+
+    expect(later.courier).toEqual(delivered.courier);
+    expect(later.courier?.courierId).toBe(7);
   });
 
   it('is not final while the order is on its way', () => {
@@ -219,7 +245,7 @@ describe('live tracking fold', () => {
     expect(labelOf(ready)).toBe('Ready, finding a courier');
     expect(noteOf(ready)).toBe('Finding a courier');
 
-    const located = track(ready, locationMessage({ courierId: 7, lat: 30.27, lng: -97.74 }));
+    const located = track(ready, arrived({ courierId: 7, lat: 30.27, lng: -97.74 }));
     expect(labelOf(located)).toBe('Courier on the way to the merchant');
     expect(noteOf(located)).toBe('Courier on the way to the merchant');
     expect(located.courier).toMatchObject({ courierId: 7, lat: 30.27, lng: -97.74 });
@@ -242,18 +268,97 @@ describe('live tracking fold', () => {
     expect(noteOf(NOTHING_YET)).toBeUndefined();
   });
 
-  it('keeps the latest courier location', () => {
-    const tracking = fold(
-      loaded({ status: 'READY' }),
-      locationMessage({ courierId: 7, lat: 30.27 }),
-      locationMessage({ courierId: 7, lat: 30.28 }),
-    );
-
-    expect(tracking.courier?.lat).toBe(30.28);
-  });
-
   it('has no status before anything has arrived', () => {
     expect(NOTHING_YET.steps).toEqual([]);
     expect(labelOf(NOTHING_YET)).toBeUndefined();
+  });
+});
+
+describe('courier on the map', () => {
+  const ready = loaded({ status: 'READY' });
+
+  it('has no courier until the first courier location arrives', () => {
+    expect(courierOnMap(fold(ready), 0)).toBeUndefined();
+  });
+
+  it('shows the courier where the first location puts it', () => {
+    const tracking = fold(ready, arrived({ courierId: 7, lat: 30.27, lng: -97.74 }, 1_000));
+
+    expect(courierOnMap(tracking, 1_000)).toEqual({ courierId: 7, lat: 30.27, lng: -97.74 });
+  });
+
+  it('moves the courier to each later location', () => {
+    const tracking = fold(
+      ready,
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }),
+      arrived({ courierId: 7, lat: 30.28, at: '2026-11-28T12:10:05Z' }),
+      arrived({ courierId: 7, lat: 30.29, at: '2026-11-28T12:10:10Z' }),
+    );
+
+    expect(courierOnMap(tracking, 0)?.lat).toBe(30.29);
+  });
+
+  it('ignores a location older than the one shown, and a repeated one, which say nothing new', () => {
+    const latest = arrived({ courierId: 7, lat: 30.28, at: '2026-11-28T12:10:05Z' }, 1_000);
+    const tracking = fold(
+      ready,
+      latest,
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }, 2_000),
+      arrived({ courierId: 7, lat: 30.28, at: '2026-11-28T12:10:05Z' }, 20_000),
+    );
+
+    expect(courierOnMap(tracking, 0)?.lat).toBe(30.28);
+    // The repeat does not keep a courier that has gone quiet looking live.
+    expect(courierOnMap(tracking, 16_000)?.lastSeenSeconds).toBe(15);
+  });
+
+  it('switches to the new courier when a location from another courier arrives (Reassignment)', () => {
+    const tracking = fold(
+      ready,
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }, 1_000),
+      arrived({ courierId: 9, lat: 30.25, lng: -97.75, at: '2026-11-28T12:11:00Z' }, 61_000),
+    );
+
+    expect(courierOnMap(tracking, 61_000)).toEqual({ courierId: 9, lat: 30.25, lng: -97.75 });
+  });
+
+  it('never switches back to the old courier for its location that arrives late', () => {
+    const tracking = fold(
+      ready,
+      arrived({ courierId: 9, lat: 30.25, at: '2026-11-28T12:11:00Z' }),
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }),
+    );
+
+    expect(courierOnMap(tracking, 0)?.courierId).toBe(9);
+  });
+
+  it('says when the courier was last seen once no location has arrived for 15 s', () => {
+    const tracking = fold(ready, arrived({ courierId: 7 }, 100_000));
+
+    expect(courierOnMap(tracking, 114_999)?.lastSeenSeconds).toBeUndefined();
+    expect(courierOnMap(tracking, 115_000)?.lastSeenSeconds).toBe(15);
+    expect(courierOnMap(tracking, 120_400)?.lastSeenSeconds).toBe(20);
+  });
+
+  it('shows the courier live again when a new location arrives', () => {
+    const quiet = fold(ready, arrived({ courierId: 7, at: '2026-11-28T12:10:00Z' }, 0));
+    expect(courierOnMap(quiet, 30_000)?.lastSeenSeconds).toBe(30);
+
+    const heard = track(quiet, arrived({ courierId: 7, at: '2026-11-28T12:10:31Z' }, 31_000));
+    expect(courierOnMap(heard, 31_000)?.lastSeenSeconds).toBeUndefined();
+  });
+
+  it('reads a location that arrived after the clock was last read as just seen', () => {
+    expect(courierOnMap(fold(ready, arrived({ courierId: 7 }, 5_000)), 4_000)?.lastSeenSeconds).toBeUndefined();
+  });
+
+  it('shows no courier once the order is delivered: there is nothing left to follow', () => {
+    const tracking = fold(
+      loaded({ status: 'PICKED_UP' }),
+      arrived({ courierId: 7 }),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'),
+    );
+
+    expect(courierOnMap(tracking, 0)).toBeUndefined();
   });
 });

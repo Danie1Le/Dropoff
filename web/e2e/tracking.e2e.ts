@@ -138,10 +138,23 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
         timeout: 30_000,
       })
       .toBe(courier.id);
-    // The courier reports its location every couple of seconds, as couriers do: dispatch passes on at most one every 5 s.
+    // The courier reports its location every couple of seconds, as couriers do: dispatch passes on at most one every 5 s
+    // and drops the rest, which includes the one that put the courier here. The marker, which only a location that
+    // reached the page draws, ends the loop: the status wording alone does not, since a reloaded order that names its
+    // courier says the same without any location.
+    const courierMarker = page.getByRole('region', { name: 'Order map' }).getByRole('img', { name: 'Courier' });
     await expect(async () => {
       await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.001, lng: KITCHEN.lng } }));
-      await expect(current).toContainText('Courier on the way to the merchant', { timeout: 2_000 });
+      await expect(courierMarker).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(current).toContainText('Courier on the way to the merchant');
+    // The courier moves north on the map when its next location is 2 km north.
+    const shownAt = (await courierMarker.boundingBox())?.y ?? 0;
+    await expect(async () => {
+      await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.02, lng: KITCHEN.lng } }));
+      await expect
+        .poll(async () => (await courierMarker.boundingBox())?.y, { timeout: 2_000 })
+        .toBeLessThan(shownAt - 10);
     }).toPass({ timeout: 20_000 });
 
     const courierStep = (step: string) =>
