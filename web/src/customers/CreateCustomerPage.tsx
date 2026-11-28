@@ -4,6 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
+import { dataOf, problemOf } from '../api/request';
 import { errorBanner } from '../ui/banner';
 import { primaryButton } from '../ui/buttons';
 import { FieldError } from '../ui/FieldError';
@@ -11,7 +12,6 @@ import { fieldErrorId } from '../ui/fieldErrorId';
 import { addCustomer } from './customerStore';
 import { PinPicker } from './PinPicker';
 
-type Problem = components['schemas']['Problem'];
 type Field = 'name' | 'address' | 'location';
 type FieldErrors = Partial<Record<Field, string>>;
 
@@ -33,7 +33,7 @@ const SERVICE_FIELDS: Record<string, Field> = { name: 'name', address: 'address'
  * (or names a field this form does not have), which the form reports as a whole.
  */
 function rejectedFields(failure: Error): FieldErrors | null {
-  const problem = failure.cause as Partial<Problem> | undefined;
+  const problem = problemOf(failure);
   if (problem?.code !== 'VALIDATION_FAILED' || !problem.errors?.length) return null;
   const errors: FieldErrors = {};
   for (const { field } of problem.errors) {
@@ -62,11 +62,9 @@ export function CreateCustomerPage() {
 
   const create = useMutation({
     mutationFn: async (body: components['schemas']['CreateCustomer']) => {
-      const { data, error, response } = await orderApi.POST('/customers', { body });
-      if (data?.id === undefined || data.name === undefined) {
-        throw new Error(`POST /customers answered ${String(response.status)}`, { cause: error });
-      }
-      return { id: data.id, name: data.name };
+      const { id, name } = await dataOf(orderApi.POST('/customers', { body }));
+      if (id === undefined || name === undefined) throw new Error('POST /customers answered without an id and name');
+      return { id, name };
     },
     onSuccess: (customer) => {
       addCustomer(customer);
