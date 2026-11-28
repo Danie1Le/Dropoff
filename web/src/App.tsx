@@ -1,5 +1,6 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { CreateCustomerPage } from './customers/CreateCustomerPage';
 import { Layout } from './Layout';
 import { MerchantListPage } from './merchants/MerchantListPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -12,6 +13,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<MerchantListPage />} />
+            <Route path="customers/new" element={<CreateCustomerPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

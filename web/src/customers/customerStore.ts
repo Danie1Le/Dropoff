@@ -1,0 +1,102 @@
+import { useSyncExternalStore } from 'react';
+
+/** A customer created in this browser: the id the services know them by and the name the header shows. */
+export interface RememberedCustomer {
+  id: number;
+  name: string;
+}
+
+interface Saved {
+  customers: RememberedCustomer[];
+  currentId: number | null;
+}
+
+/**
+ * The browser is the only list of customers there is: order-service has no endpoint that lists them (spec #163), so
+ * the ones created here are kept in local storage, with the current one the app acts as.
+ */
+const KEY = 'dropoff.customers';
+const NONE: Saved = { customers: [], currentId: null };
+
+const listeners = new Set<() => void>();
+let lastRaw: string | null = null;
+let last: Saved = NONE;
+
+/** The saved customers; the same object until the stored text changes, as useSyncExternalStore needs. */
+function read(): Saved {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    // Storage blocked by the browser: nothing was remembered.
+  }
+  if (raw !== lastRaw) {
+    lastRaw = raw;
+    last = parse(raw);
+  }
+  return last;
+}
+
+/**
+ * Reads the stored text. A stored value that is not a list (edited by hand, an old format) counts as none; a list
+ * keeps the entries this app would have written and drops the others, so one bad entry does not hide the rest.
+ */
+function parse(raw: string | null): Saved {
+  try {
+    const saved = JSON.parse(raw ?? 'null') as { customers?: unknown; currentId?: unknown } | null;
+    const customers = saved?.customers;
+    if (!Array.isArray(customers)) return NONE;
+    return { customers: customers.filter(isCustomer), currentId: typeof saved?.currentId === 'number' ? saved.currentId : null };
+  } catch {
+    return NONE;
+  }
+}
+
+function isCustomer(value: unknown): value is RememberedCustomer {
+  const c = value as Partial<Record<keyof RememberedCustomer, unknown>> | null;
+  return Number.isInteger(c?.id) && typeof c?.name === 'string';
+}
+
+function write(saved: Saved) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(saved));
+  } catch {
+    // Storage blocked or full: the customer exists in order-service but this browser cannot remember them. Throwing
+    // would report a created customer as failed, and a retry would create them twice.
+  }
+  listeners.forEach((listener) => {
+    listener();
+  });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  // Another tab of the app changed the customers.
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+/**
+ * The customers created in this browser, oldest first, and the current one: the stored current customer, or the
+ * first one if that is missing, or null when there are none yet.
+ */
+export function useCustomers(): { customers: RememberedCustomer[]; current: RememberedCustomer | null } {
+  const { customers, currentId } = useSyncExternalStore(subscribe, read);
+  return { customers, current: customers.find((c) => c.id === currentId) ?? customers[0] ?? null };
+}
+
+/**
+ * Remembers a customer just created and makes them the current one. An entry with the same id is replaced: ids start
+ * again from 1 on a fresh database, so a stored id can belong to someone else by now.
+ */
+export function addCustomer(customer: RememberedCustomer) {
+  write({ customers: [...read().customers.filter((c) => c.id !== customer.id), customer], currentId: customer.id });
+}
+
+/** Makes a customer created in this browser the current one. */
+export function switchCustomer(id: number) {
+  write({ ...read(), currentId: id });
+}
