@@ -54,6 +54,10 @@ _Avoid_: State, stage, phase
 Ending an order before the merchant starts preparing it, by the customer, the merchant, or automatically when the merchant does not accept in time.
 _Avoid_: Refund, void, rejection
 
+**Live Tracking**:
+Following an order's status and its courier's location as they change, without asking again.
+_Avoid_: Live map, polling, order feed
+
 ## Dispatch
 
 **Dispatch**:
@@ -71,6 +75,10 @@ _Avoid_: Redispatch, retry
 **Courier Status**:
 Whether a courier can take work right now: Offline, Available, or Busy.
 _Avoid_: Online flag, online/offline
+
+**Courier Location**:
+The courier's last reported position.
+_Avoid_: GPS, position ping, coordinates
 
 **Dispatch Radius**:
 The distance from a merchant within which dispatch looks for available couriers.
