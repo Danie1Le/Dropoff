@@ -85,6 +85,20 @@ describe('Your orders', () => {
     expect(requests).toEqual({ 1: 1 });
   });
 
+  it('opens an order without loading its merchant again', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    serveOrderPages({ 0: orderPage([order({ id: 1042, merchantId: 1 })]) });
+    serveOrder(order({ id: 1042, merchantId: 1 }));
+    const requests = serveMerchantsById({ 1: 'Pizza Palace' });
+    const { user } = renderApp('/orders');
+    expect(await screen.findByText('Pizza Palace')).toBeVisible();
+
+    await user.click(screen.getByRole('link', { name: 'Order 1042' }));
+
+    expect(await screen.findByRole('link', { name: 'Pizza Palace' })).toHaveAttribute('href', '/merchants/1');
+    expect(requests).toEqual({ 1: 1 });
+  });
+
   it('names the merchant by its id when the merchant cannot be loaded', async () => {
     rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
     serveOrderPages({ 0: orderPage([order({ id: 1042, merchantId: 9 })]) });

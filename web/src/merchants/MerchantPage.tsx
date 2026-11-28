@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { orderApi, type Merchant, type MenuItem } from '../api/clients';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
+import { AskForCustomer } from '../customers/AskForCustomer';
 import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../customers/customerStore';
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
@@ -24,7 +25,7 @@ import {
   savedQuantities,
   type Attempt,
 } from './orderDraft';
-import { menuKey, useMenu } from './useMenu';
+import { merchantQuery, useMenu } from './useMenu';
 
 type PlaceOrder = components['schemas']['PlaceOrder'];
 
@@ -59,7 +60,7 @@ export function MerchantPage() {
   const merchantId = routeId(useParams().id);
   const menu = useMenu(merchantId);
 
-  if (merchantId === null || (menu.isError && problemOf(menu.error)?.code === 'MERCHANT_NOT_FOUND')) {
+  if (merchantId === null || (!menu.data && menu.isError && problemOf(menu.error)?.code === 'MERCHANT_NOT_FOUND')) {
     return <NotFoundPage heading="Merchant not found" />;
   }
   // A reload that fails keeps the menu shown, and with it the quantities chosen so far.
@@ -116,7 +117,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     },
     onError: (failure) => {
       if (PLACE_ERRORS.get(problemOf(failure)?.code ?? '')?.reload) {
-        void queryClient.invalidateQueries({ queryKey: menuKey(merchantId) });
+        void queryClient.invalidateQueries({ queryKey: merchantQuery(merchantId).queryKey });
       }
     },
   });
@@ -143,9 +144,8 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     send({ body, key: keyFor(body) });
   }
 
-  const failure = place.error
-    ? (PLACE_ERRORS.get(problemOf(place.error)?.code ?? '')?.sentence ?? PLACE_FAILED)
-    : null;
+  const failureCode = place.error ? problemOf(place.error)?.code : undefined;
+  const failure = place.error ? (PLACE_ERRORS.get(failureCode ?? '')?.sentence ?? PLACE_FAILED) : null;
 
   return (
     <>
@@ -190,11 +190,14 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
           </ul>
         )}
         {/* Outside the order form, so it stays in view when the failure turns out to be the merchant closing. */}
-        {failure && (
-          <p role="alert" className={`mt-6 ${errorBanner}`}>
-            {failure}
-          </p>
-        )}
+        {failure &&
+          (failureCode === 'CUSTOMER_UNKNOWN' ? (
+            <AskForCustomer sentence={failure} role="alert" className={`mt-6 ${errorBanner}`} />
+          ) : (
+            <p role="alert" className={`mt-6 ${errorBanner}`}>
+              {failure}
+            </p>
+          ))}
         {merchant.open && (
           <div className="mt-6 flex flex-col gap-4">
             <p className="text-lg font-medium tabular-nums">Total {formatCents(totalCents)}</p>

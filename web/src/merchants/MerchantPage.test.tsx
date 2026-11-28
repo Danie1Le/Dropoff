@@ -405,6 +405,42 @@ describe('merchant page', () => {
     expect(screen.getByText('Total $21.98')).toBeVisible();
   });
 
+  it('keeps the menu and the quantities chosen when loading the menu again finds no merchant', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
+    servePlace(() => problem(422, 'MERCHANT_CLOSED'));
+    const { user } = renderApp('/merchants/1');
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    await add(user, 'Margherita', 2);
+    serveMerchant(merchant({ id: 2 }), MENU);
+
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This merchant closed while you were ordering. Pick another merchant.',
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(within(row('Margherita')).getByText('2')).toBeVisible();
+  });
+
+  it('offers Create customer when order-service does not know the current customer, then comes back to the menu', async () => {
+    const placements = servePlace(() => problem(422, 'CUSTOMER_UNKNOWN'), placed);
+    serveCreatedCustomer(customer({ id: 7, name: 'Sam Lee' }));
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    await user.click(within(await screen.findByRole('alert')).getByRole('link', { name: 'Create customer' }));
+    await createCustomer(user, 'Sam Lee');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(within(row('Margherita')).getByText('1')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+    expect(placements[1]?.body).toMatchObject({ customerId: 7 });
+  });
+
   it('sends a visitor with no customer to create one first, then back to the menu with the quantities chosen', async () => {
     const placements = servePlace();
     serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
@@ -472,7 +508,7 @@ describe('merchant page', () => {
     await screen.findByRole('alert');
 
     await user.click(screen.getByRole('button', { name: 'Customer Alex Jansen' }));
-    await user.click(screen.getByRole('link', { name: 'Create customer' }));
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Create customer' }));
     await createCustomer(user, 'Sam Lee');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
