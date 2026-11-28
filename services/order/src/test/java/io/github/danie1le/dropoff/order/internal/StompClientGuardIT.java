@@ -3,6 +3,7 @@ package io.github.danie1le.dropoff.order.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.danie1le.dropoff.TestcontainersConfiguration;
+import io.github.danie1le.dropoff.order.StompTestSupport;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -26,9 +28,10 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
  * The guard's limits on a real {@code /ws} socket (M4-1). The client writes STOMP frames by hand, like the
- * simulator, so a test can close the socket without a {@code DISCONNECT} frame and can split one frame across two
- * WebSocket messages. Lives in the internal package to read the guard's {@code trackedSessions()}. Same setup as
- * {@code OrderStatusStompIT}, so the two share one application context.
+ * simulator, so a test can close the socket without a {@code DISCONNECT} frame, can split one frame across two
+ * WebSocket messages, and can send a server-only frame such as {@code MESSAGE}. Lives in the internal package to
+ * read the guard's {@code trackedSessions()}. Same setup as {@code OrderStatusStompIT}, so the two share one
+ * application context.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -37,13 +40,21 @@ class StompClientGuardIT {
 
     private static final Duration WAIT = Duration.ofSeconds(5);
     private static final String CONNECT = "CONNECT\naccept-version:1.2\nhost:localhost\n\n\0";
+    private static final String TOPIC = "/topic/orders/1042";
+    /** How long to watch for a frame that must not arrive. */
+    private static final Duration NOTHING_ARRIVES = Duration.ofMillis(500);
 
     private final StompClientGuard guard;
+    private final SimpleBrokerMessageHandler broker;
     private final String url;
     private final List<WebSocketSession> sessions = new ArrayList<>();
 
-    StompClientGuardIT(@Autowired StompClientGuard guard, @LocalServerPort int port) {
+    StompClientGuardIT(
+            @Autowired StompClientGuard guard,
+            @Autowired SimpleBrokerMessageHandler broker,
+            @LocalServerPort int port) {
         this.guard = guard;
+        this.broker = broker;
         this.url = "ws://localhost:" + port + "/ws";
     }
 
@@ -109,6 +120,24 @@ class StompClientGuardIT {
         session.close();
 
         awaitTrackedSessions(0);
+    }
+
+    @Test
+    void aClientMessageFrameIsNotRelayedToSubscribers() throws Exception {
+        RawClient subscriber = new RawClient();
+        connect(subscriber).sendMessage(new TextMessage("SUBSCRIBE\nid:sub-0\ndestination:" + TOPIC + "\n\n\0"));
+        StompTestSupport.awaitSubscribed(broker, TOPIC, WAIT);
+        RawClient attacker = new RawClient();
+        WebSocketSession session = connect(attacker);
+
+        // MESSAGE is a server frame, but Spring's decoder accepts it from a client and the broker would relay it.
+        session.sendMessage(new TextMessage("MESSAGE\ndestination:" + TOPIC
+                + "\ncontent-type:application/json\n\n{\"type\":\"STATUS\",\"status\":\"DELIVERED\"}\0"));
+
+        assertThat(attacker.nextFrame()).startsWith("ERROR");
+        assertThat(subscriber.frames.poll(NOTHING_ARRIVES.toMillis(), TimeUnit.MILLISECONDS))
+                .as("a frame relayed to the subscriber")
+                .isNull();
     }
 
     @Test

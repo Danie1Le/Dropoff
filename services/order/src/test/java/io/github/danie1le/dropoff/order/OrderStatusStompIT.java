@@ -29,14 +29,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.messaging.converter.CompositeMessageConverter;
 import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.converter.StringMessageConverter;
-import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
-import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
-import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -125,16 +122,7 @@ class OrderStatusStompIT {
                 messages.add((JsonNode) payload);
             }
         });
-        // SUBSCRIBE has no reply from the simple broker, so poll its registry instead of guessing a delay.
-        SimpMessageHeaderAccessor probe = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
-        probe.setDestination(destination);
-        Awaitility.await()
-                .pollDelay(Duration.ZERO)
-                .pollInterval(Duration.ofMillis(10))
-                .atMost(WAIT)
-                .until(() -> !broker.getSubscriptionRegistry()
-                        .findSubscriptions(MessageBuilder.createMessage(new byte[0], probe.getMessageHeaders()))
-                        .isEmpty());
+        StompTestSupport.awaitSubscribed(broker, destination, WAIT);
         return messages;
     }
 

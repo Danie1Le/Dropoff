@@ -15,9 +15,12 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
 /**
- * Checks frames from STOMP clients (M4-1). Clients only listen: a {@code SEND} is rejected, because the simple broker
- * would otherwise relay it to every subscriber, letting anyone fake a status on any order's topic. A {@code SUBSCRIBE}
- * must name one order's topic, so a wildcard such as {@code /topic/orders/**} cannot watch every order at once.
+ * Checks frames from STOMP clients (M4-1). Clients only listen, so only {@code CONNECT}, {@code STOMP},
+ * {@code SUBSCRIBE}, {@code UNSUBSCRIBE}, {@code DISCONNECT} and heartbeats (no command) pass. Every other command is
+ * rejected. {@code SEND} and the server-only {@code MESSAGE} matter most: Spring's decoder accepts both from a client,
+ * and the simple broker would relay either to every subscriber, letting anyone fake a status on any order's topic
+ * (#173). A {@code SUBSCRIBE} must name one order's topic, so a wildcard such as {@code /topic/orders/**} cannot watch
+ * every order at once.
  *
  * <p>Each session may hold at most {@link #MAX_SUBSCRIPTIONS_PER_SESSION} subscriptions, so one socket cannot grow the
  * broker's in-memory registry without bound. {@code UNSUBSCRIBE} frees a slot and {@code DISCONNECT} drops the
@@ -45,8 +48,7 @@ class StompClientGuard implements ChannelInterceptor {
             return message;
         }
         switch (command) {
-            case SEND ->
-                throw new MessageDeliveryException(message, "Clients may not SEND; subscribe to /topic/orders/{id}.");
+            case CONNECT, STOMP -> {}
             case SUBSCRIBE -> {
                 if (!isOrderTopic(stomp.getDestination())) {
                     throw new MessageDeliveryException(message, "Only /topic/orders/{id} can be subscribed to.");
@@ -58,7 +60,9 @@ class StompClientGuard implements ChannelInterceptor {
             }
             case UNSUBSCRIBE -> untrack(stomp.getSessionId(), stomp.getSubscriptionId());
             case DISCONNECT -> forget(stomp.getSessionId());
-            default -> {}
+            default ->
+                throw new MessageDeliveryException(
+                        message, "Clients may not " + command + "; subscribe to /topic/orders/{id}.");
         }
         return message;
     }
