@@ -18,6 +18,31 @@ interface Saved {
 const KEY = 'dropoff.customers';
 const NONE: Saved = { customers: [], currentId: null };
 
+/** Where Create customer lives, for the pages that send a visitor there. */
+export const CREATE_CUSTOMER_PATH = '/customers/new';
+
+/**
+ * The navigation state a page sends a visitor to Create customer with: `returnTo` is the page (path and query) to open
+ * once the customer is created, as a merchant's menu does for a visitor who places an order before having a customer.
+ */
+export interface CreateCustomerState {
+  returnTo: string;
+}
+
+/** The navigation state for Create customer that comes back to `returnTo` afterwards. */
+export function createCustomerState(returnTo: string): CreateCustomerState {
+  return { returnTo };
+}
+
+/**
+ * Where Create customer goes once the customer is created: the `returnTo` it was opened with, or the merchants when
+ * there is none. Only a path in this app counts (one `/`, not `//`, which a browser reads as another host).
+ */
+export function returnPathFrom(state: unknown): string {
+  const returnTo = (state as Partial<CreateCustomerState> | null)?.returnTo;
+  return typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
+}
+
 const listeners = new Set<() => void>();
 let lastRaw: string | null = null;
 let last: Saved = NONE;

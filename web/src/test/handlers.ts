@@ -1,12 +1,14 @@
 import { http, HttpResponse } from 'msw/http';
 import type { components as MerchantComponents } from '../api/generated/merchant';
 import type { components as OrderComponents } from '../api/generated/order';
-import { merchant, menuItem, order } from './builders';
+import { customer, merchant, menuItem, merchantPage, order } from './builders';
 import { server } from './server';
 
 type Merchant = MerchantComponents['schemas']['MerchantResponse'];
 type MenuItem = MerchantComponents['schemas']['MenuItemResponse'];
 type Order = OrderComponents['schemas']['OrderResponse'];
+type Customer = OrderComponents['schemas']['CustomerResponse'];
+type MerchantPage = MerchantComponents['schemas']['PagedModelMerchantResponse'];
 
 /** A Problem Details response as the services send one: the status and the `code` the app reads. */
 export function problem(status: number, code: string) {
@@ -40,4 +42,14 @@ export function serveOrder(served: Order = order(), menu: MenuItem[] = [menuItem
       Number(params.id) === served.id ? HttpResponse.json(served) : problem(404, 'ORDER_NOT_FOUND'),
     ),
   );
+}
+
+/** Serves the merchant list with one page, whatever page is asked for: the list the app opens at `/`. */
+export function serveMerchants(page: MerchantPage = merchantPage([])) {
+  server.use(http.get('/api/merchant/v1/merchants', () => HttpResponse.json(page)));
+}
+
+/** Answers every create-customer request with `created`, as order-service does when the details are valid. */
+export function serveCreatedCustomer(created: Customer = customer()) {
+  server.use(http.post('/api/order/v1/customers', () => HttpResponse.json(created, { status: 201 })));
 }

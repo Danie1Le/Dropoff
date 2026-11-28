@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { textLink } from '../ui/link';
-import { switchCustomer, useCustomers } from './customerStore';
-
-const CREATE_PATH = '/customers/new';
+import { CREATE_CUSTOMER_PATH, createCustomerState, switchCustomer, useCustomers } from './customerStore';
 
 /**
  * The current customer in the header. Its menu lists every customer created in this browser to switch to, and links
- * to Create customer; with no customers yet it is that link alone.
+ * to Create customer; with no customers yet it is that link alone. Create customer comes back to the page it was
+ * opened from, so a menu keeps the quantities chosen when the customer changes (#167).
  */
 export function CustomerSwitcher() {
   const { customers, current } = useCustomers();
+  const location = useLocation();
+  // Opened on Create customer itself, it keeps where that page goes back to.
+  const createState =
+    location.pathname === CREATE_CUSTOMER_PATH
+      ? (location.state as unknown)
+      : createCustomerState(location.pathname + location.search);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -28,7 +33,7 @@ export function CustomerSwitcher() {
 
   if (!current) {
     return (
-      <Link to={CREATE_PATH} className={`${textLink} inline-flex min-h-11 items-center`}>
+      <Link to={CREATE_CUSTOMER_PATH} state={createState} className={`${textLink} inline-flex min-h-11 items-center`}>
         Create customer
       </Link>
     );
@@ -95,7 +100,8 @@ export function CustomerSwitcher() {
           </ul>
           <div className="mt-2 border-t border-line pt-2">
             <Link
-              to={CREATE_PATH}
+              to={CREATE_CUSTOMER_PATH}
+              state={createState}
               onClick={() => {
                 setOpen(false);
               }}

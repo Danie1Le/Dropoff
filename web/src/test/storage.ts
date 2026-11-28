@@ -5,3 +5,11 @@
 export function rememberCustomers(customers: { id: number; name: string }[], currentId: number) {
   localStorage.setItem('dropoff.customers', JSON.stringify({ customers, currentId }));
 }
+
+/**
+ * Puts quantities chosen on a merchant's menu in session storage, as if chosen earlier in this tab and not placed yet.
+ * Uses the stored format directly, like `rememberCustomers`.
+ */
+export function rememberQuantities(merchantId: number, quantities: Record<number, number>) {
+  sessionStorage.setItem(`dropoff.orderDraft.${String(merchantId)}`, JSON.stringify({ quantities }));
+}

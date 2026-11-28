@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type L from 'leaflet';
 import { useState, type SubmitEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
@@ -9,7 +9,7 @@ import { errorBanner } from '../ui/banner';
 import { primaryButton } from '../ui/buttons';
 import { FieldError } from '../ui/FieldError';
 import { fieldErrorId } from '../ui/fieldErrorId';
-import { addCustomer } from './customerStore';
+import { addCustomer, returnPathFrom } from './customerStore';
 import { PinPicker } from './PinPicker';
 
 type Field = 'name' | 'address' | 'location';
@@ -51,10 +51,12 @@ function focusFirst(errors: FieldErrors) {
 
 /**
  * Create customer (M9-3): a name, an address and a pin in the demo area. The new customer is remembered in this
- * browser and becomes the current one; then the merchants open, to order from.
+ * browser and becomes the current one; then the page that sent the visitor here opens again (the navigation state's
+ * `returnTo`, see `CreateCustomerState`), or the merchants, to order from.
  */
 export function CreateCustomerPage() {
   const navigate = useNavigate();
+  const returnPath = returnPathFrom(useLocation().state);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [pin, setPin] = useState<L.LatLng | null>(null);
@@ -68,7 +70,7 @@ export function CreateCustomerPage() {
     },
     onSuccess: (customer) => {
       addCustomer(customer);
-      void navigate('/');
+      void navigate(returnPath);
     },
     onError: (failure) => {
       const rejected = rejectedFields(failure) ?? {};
