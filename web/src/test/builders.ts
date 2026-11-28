@@ -3,7 +3,9 @@ import type { components as OrderComponents } from '../api/generated/order';
 
 type Merchant = components['schemas']['MerchantResponse'];
 type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
+type MenuItem = components['schemas']['MenuItemResponse'];
 type Customer = OrderComponents['schemas']['CustomerResponse'];
+type Order = OrderComponents['schemas']['OrderResponse'];
 
 /** A merchant as merchant-service returns it; pass only the fields a test cares about. */
 export function merchant(overrides: Partial<Merchant> = {}): Merchant {
@@ -29,4 +31,25 @@ export function merchantPage(
 /** A customer as order-service returns it; pass only the fields a test cares about. */
 export function customer(overrides: Partial<Customer> = {}): Customer {
   return { id: 5, name: 'Alex Jansen', address: '500 Congress Ave, Austin', lat: 30.2672, lng: -97.7431, ...overrides };
+}
+
+/** A menu item as merchant-service returns it; pass only the fields a test cares about. */
+export function menuItem(overrides: Partial<MenuItem> = {}): MenuItem {
+  return { id: 11, merchantId: 1, name: 'Margherita', priceCents: 1099, available: true, ...overrides };
+}
+
+/** An order as order-service returns it, just placed; pass only the fields a test cares about. */
+export function order(overrides: Partial<Order> = {}): Order {
+  return {
+    id: 1042,
+    customerId: 5,
+    merchantId: 1,
+    status: 'PLACED',
+    totalCents: 2198,
+    deliveryAddress: { address: '500 Congress Ave, Austin', lat: 30.2672, lng: -97.7431 },
+    lines: [{ menuItemId: 11, quantity: 2, priceCents: 1099 }],
+    createdAt: '2026-11-28T12:00:00Z',
+    updatedAt: '2026-11-28T12:00:00Z',
+    ...overrides,
+  };
 }
