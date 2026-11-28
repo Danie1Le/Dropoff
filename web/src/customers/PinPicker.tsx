@@ -66,7 +66,7 @@ export function PinPicker({
     <fieldset>
       <legend className="font-medium">Delivery address on the map</legend>
       <p className="mt-1 text-sm text-muted">
-        Click the map where deliveries go, within 8 km of downtown Austin (the circle).
+        Click the map where deliveries go, within {DEMO_AREA.radiusMeters / 1000} km of downtown Austin (the circle).
       </p>
       <div
         ref={ref}
