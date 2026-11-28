@@ -485,6 +485,7 @@ const REPO = 'https://github.com/Danie1Le/Dropoff';
 /* ---------- DATA: edit these when things change ---------- */
 
 // Planning tickets (children of the wayfinder map). state: closed | open. claimed: assigned on GitHub.
+// tracksBuild: a spec that stays open until its build milestone ends; it shows as in progress and does not hold planning back.
 const TICKETS = [
   { n: 3,  title: 'Foundational decisions from the first grilling session', type: 'grilling', state: 'closed', gist: '27 decisions: modular monolith, Flyway + JPA, BIGINT ids, cents, state machine, Redis geo dispatch, outbox, idempotency keys, STOMP, Testcontainers, M0–M8.' },
   { n: 4,  title: 'Repo visibility: go public now or stay private?', type: 'grilling', state: 'closed', gist: 'Public once the LICENSE + roadmap PRs merge. History rewritten to the no-reply email, MIT license, PR-required main ruleset and secret scanning at go-public.' },
@@ -510,7 +511,7 @@ const TICKETS = [
   { n: 38, title: 'Write docs/PLAN.md', type: 'task', state: 'closed', blockedBy: [31, 32, 33, 34, 35, 36, 37], gist: 'docs/PLAN.md written: M0–M8 as about 42 PRs with scope, tests and decisions; three gate passes, the last with no blocking holes.' },
   { n: 42, title: 'Gate findings: holes in the first PLAN.md draft', type: 'grilling', state: 'closed', gist: 'Dispatch-owned dispatch_orders; OrderPickedUp reaches dispatch; M5 in 6 working steps; all event payloads, error codes, response and STOMP shapes, courier rules and outbox settings defined.' },
   { n: 153, title: 'Web frontend decisions', type: 'grilling', state: 'closed', gist: 'Vite + React + TypeScript in web/ with Tailwind, React Router, TanStack Query, STOMP and Leaflet; API types from OpenAPI; nginx serves it same-origin with service-prefixed proxy paths (ADR-0009); no backend changes; customer side only; Vitest + MSW + Playwright; a web CI job.' },
-  { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'open', blockedBy: [153], gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
+  { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'open', blockedBy: [153], tracksBuild: true, gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
 ];
 
 // Build milestones. GitHub milestone numbers are in `gh`. Set done: true as tasks land.
@@ -641,7 +642,7 @@ const OUT_OF_SCOPE = [
   ['Payments and refunds', ''],
   ['Widening the dispatch radius', 'READY orders with no courier retry forever instead.'],
   ['Maximum delivery distance check', 'no limit in v1; demo data stays in one city.'],
-  ['API gateway', 'clients call each service on its own port (8081 merchant, 8082 order, 8083 dispatch).'],
+  ['API gateway', 'no gateway service: each service keeps its own port (8081 merchant, 8082 order, 8083 dispatch), and the web app reaches them through a same-origin nginx proxy on :8080 (ADR-0009).'],
   ['Image vulnerability scanning', 'not in CI for v1.'],
   ['Stretch goals', 'ETA estimation, multi-order batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing.'],
 ];
@@ -792,7 +793,7 @@ const unblocks = n => TICKETS.filter(x => blockers(x).some(b => b.n === n));
 function ticketStatus(t) {
   if (t.state === 'closed') return 'closed';
   if (blockers(t).some(b => isOpen(b.n))) return 'blocked';
-  if (t.claimed) return 'claimed';
+  if (t.claimed || t.tracksBuild) return 'claimed';
   return 'frontier';
 }
 const STATUS_LABEL = { closed: ['Decided', 'ok'], claimed: ['In progress', 'warn'], frontier: ['Frontier', 'acc'], blocked: ['Blocked', 'blk'] };
@@ -809,7 +810,7 @@ const msCount = m => m.items.filter(it => isDone(m, it)).length;
 function renderRoadmap() {
   const closed = TICKETS.filter(t => t.state === 'closed').length;
   const doneMs = MILESTONES.filter(m => msCount(m) === m.items.length).length;
-  const planningDone = closed === TICKETS.length;
+  const planningDone = TICKETS.every(t => t.state === 'closed' || t.tracksBuild);
   const next = MILESTONES.find(m => msCount(m) < m.items.length);
   const frontier = TICKETS.filter(t => ticketStatus(t) === 'frontier').length;
   const current = TICKETS.find(t => ticketStatus(t) === 'claimed');

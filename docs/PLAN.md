@@ -542,7 +542,7 @@ The web app lives in `web/` (React + TypeScript, Vite, Tailwind, React Router, T
   - API types generated from each service's `/v3/api-docs/v1` with `openapi-typescript`, committed, with a script to regenerate them.
   - The merchant list: name, address, Open/closed, paged, with loading and error states.
   - nginx image (`ghcr.io/danie1le/dropoff-web`) in profile `demo`: `/api/merchant/v1/`, `/api/order/v1/`, `/api/dispatch/v1/` to each service's `/api/v1/`, `/ws` to order with the WebSocket upgrade, and a client-side routing fallback. The Vite dev server proxies the same paths to localhost.
-  - CI: a `web` job (install, lint, typecheck, unit tests, build); the web image is built, size-checked and published with the others.
+  - CI: a `web` job (install, lint, typecheck, unit tests, build); the web image is built and published with the others. `web` is proposed as a required check on `main`; the ruleset changes only after the repo owner approves it.
   - ADR-0009, the glossary terms Live Tracking and Courier Location, and this milestone in the plan and the roadmap.
 - Tests: screen test (React Testing Library + MSW) of the merchant list: list, paging, error message.
 - Decisions: #153, #163, ADR-0009.
@@ -591,4 +591,4 @@ The web app lives in `web/` (React + TypeScript, Vite, Tailwind, React Router, T
 
 ## Out of scope
 
-Authentication and authorization (a known gap noted in the README), payments and refunds, an API gateway, a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
+Authentication and authorization (a known gap noted in the README), payments and refunds, an API gateway service (the web app's nginx is a same-origin proxy for the browser, and each service still owns its port), a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
