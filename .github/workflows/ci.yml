@@ -1,6 +1,6 @@
 # Builds and tests every push to main, every v* tag and every pull request (PLAN M0-4). Pushes to main and v* tags then
 # publish the images to GHCR (M6-4, decision #36); pull requests never do.
-# The `build` job is a required check on main (ruleset "protect-main").
+# The `build` job is a required check on main (ruleset "protect-main"). The `web` job checks the web app (M9-1).
 name: CI
 
 on:
@@ -17,6 +17,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Lint, typecheck, unit and screen tests, and a production build of the web app in web/ (M9-1). Its image is built
+  # and published with the others by `build` and `publish`.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   build:
     runs-on: ubuntu-latest
     # The smoke test adds about 3 min and saving the images about 1 min to the 8 min a run took before M6-4; 30 leaves
@@ -41,8 +66,9 @@ jobs:
       - name: Format, static checks and unit tests
         run: ./gradlew build -x integrationTest
 
-      # The build step made the boot jars; the Dockerfiles copy them (M6-3, ticket #114). This is the only image build in
-      # the run: the smoke test runs these images, and the publish job pushes them.
+      # The build step made the boot jars; the Dockerfiles copy them (M6-3, ticket #114). The web image builds the app
+      # from web/ inside Docker (M9-1). This is the only image build in the run: the smoke test runs these images, and
+      # the publish job pushes them.
       - name: Build images and check their size
         run: |
           ./gradlew :tools:simulator:installDist
@@ -55,11 +81,23 @@ jobs:
       - name: Smoke test (Compose)
         run: ops/smoke/full-flow.sh --compose
 
+      # The web image on the stack the smoke test left running (M9-1): nginx serves the app, proxies an API call, and
+      # passes a WebSocket handshake to the order service, whose same-origin check needs the browser's Host and Origin.
+      - name: Web app through nginx
+        run: |
+          docker compose --profile demo up -d --wait web
+          curl -fsS http://localhost:8080/merchants/1 | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/api/merchant/v1/merchants | grep -q '"content"'
+          handshake=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:8080/ws \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: http://localhost:8080' || true)
+          test "$handshake" = 101
+
       # Torn down before the integration tests, which start their own containers.
       - name: Stop the service images
         if: always()
         run: |
-          docker compose --profile demo logs --tail 50 merchant order dispatch || true
+          docker compose --profile demo logs --tail 50 merchant order dispatch web || true
           docker compose --profile demo down -v
 
       # Integration tests (*IT) use Testcontainers on the runner's Docker.
@@ -89,11 +127,11 @@ jobs:
           retention-days: 1
           compression-level: 1
 
-  # Pushes the images to ghcr.io/danie1le/dropoff-<service> once build, smoke and integration tests pass: sha-<short>
-  # and main on main, <version> and latest on v* tags (ops/docker/push-images.sh). Only this job can write packages,
+  # Pushes the images to ghcr.io/danie1le/dropoff-<service> once build, smoke and integration tests and the web job
+  # pass: sha-<short> and main on main, <version> and latest on v* tags (ops/docker/push-images.sh). Only this job can write packages,
   # and it uses the run's GITHUB_TOKEN, so there is no stored secret. Pull requests never get here.
   publish:
-    needs: build
+    needs: [build, web]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -150,6 +188,14 @@ jobs:
         uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
         with:
           package-name: dropoff-simulator
+          package-type: container
+          min-versions-to-keep: 5
+          ignore-versions: '^(main|latest|\d+\.\d+\.\d+)$'
+
+      - name: Prune old sha-* versions (web)
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5.0.0
+        with:
+          package-name: dropoff-web
           package-type: container
           min-versions-to-keep: 5
           ignore-versions: '^(main|latest|\d+\.\d+\.\d+)$'
