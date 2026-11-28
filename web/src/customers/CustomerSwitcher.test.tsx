@@ -98,12 +98,26 @@ describe('customer switcher', () => {
   it.each([
     ['not JSON', '{'],
     ['the wrong shape', '{"customers":[{"id":"1"}],"currentId":1}'],
+    ['not a list', '{"customers":"Sam Lee","currentId":1}'],
   ])('treats stored customers that are %s as none', (_, stored) => {
     localStorage.setItem('dropoff.customers', stored);
 
     renderApp(QUIET_PAGE);
 
     expect(screen.getByRole('link', { name: 'Create customer' })).toBeVisible();
+  });
+
+  it('keeps the readable stored customers when one entry is unreadable', async () => {
+    localStorage.setItem(
+      'dropoff.customers',
+      '{"customers":[{"id":"1","name":"Bad Id"},{"id":2,"name":"Sam Lee"}],"currentId":2}',
+    );
+    const { user } = renderApp(QUIET_PAGE);
+
+    await user.click(screen.getByRole('button', { name: 'Customer Sam Lee' }));
+
+    expect(screen.getByRole('button', { name: 'Sam Lee' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByText('Bad Id')).not.toBeInTheDocument();
   });
 
   it('acts as the first stored customer when the current one is not among them', () => {

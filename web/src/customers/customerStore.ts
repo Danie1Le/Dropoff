@@ -37,13 +37,16 @@ function read(): Saved {
   return last;
 }
 
-/** Reads the stored text, treating anything this app would not have written (edited by hand, an old format) as none. */
+/**
+ * Reads the stored text. A stored value that is not a list (edited by hand, an old format) counts as none; a list
+ * keeps the entries this app would have written and drops the others, so one bad entry does not hide the rest.
+ */
 function parse(raw: string | null): Saved {
   try {
     const saved = JSON.parse(raw ?? 'null') as { customers?: unknown; currentId?: unknown } | null;
     const customers = saved?.customers;
-    if (!Array.isArray(customers) || !customers.every(isCustomer)) return NONE;
-    return { customers, currentId: typeof saved?.currentId === 'number' ? saved.currentId : null };
+    if (!Array.isArray(customers)) return NONE;
+    return { customers: customers.filter(isCustomer), currentId: typeof saved?.currentId === 'number' ? saved.currentId : null };
   } catch {
     return NONE;
   }
@@ -85,9 +88,12 @@ export function useCustomers(): { customers: RememberedCustomer[]; current: Reme
   return { customers, current: customers.find((c) => c.id === currentId) ?? customers[0] ?? null };
 }
 
-/** Remembers a customer just created and makes them the current one. */
+/**
+ * Remembers a customer just created and makes them the current one. An entry with the same id is replaced: ids start
+ * again from 1 on a fresh database, so a stored id can belong to someone else by now.
+ */
 export function addCustomer(customer: RememberedCustomer) {
-  write({ customers: [...read().customers, customer], currentId: customer.id });
+  write({ customers: [...read().customers.filter((c) => c.id !== customer.id), customer], currentId: customer.id });
 }
 
 /** Makes a customer created in this browser the current one. */

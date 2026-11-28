@@ -86,6 +86,20 @@ describe('create customer', () => {
     expect(screen.getByRole('button', { name: 'Customer Alex Jansen' })).toBeVisible();
   });
 
+  it('replaces a remembered customer whose id the new customer reuses, as after a fresh database', async () => {
+    rememberCustomers([{ id: 7, name: 'Old Name' }], 7);
+    serveCreate(() => HttpResponse.json(customer({ id: 7, name: 'Alex Jansen' }), { status: 201 }));
+    const { user } = renderApp('/customers/new');
+
+    await fillDetails(user);
+    await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
+    await user.click(screen.getByRole('button', { name: 'Create customer' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Customer Alex Jansen' }));
+    expect(screen.getAllByRole('button', { name: 'Alex Jansen' })).toHaveLength(1);
+    expect(screen.queryByText('Old Name')).not.toBeInTheDocument();
+  });
+
   it('sets the pin where the map is clicked inside the demo area', async () => {
     const bodies = serveCreate();
     const { user } = renderApp('/customers/new');
