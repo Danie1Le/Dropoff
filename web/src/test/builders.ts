@@ -1,6 +1,6 @@
 import type { Customer, MenuItem, Merchant, MerchantPage, Order, OrderPage } from '../api/clients';
-import type { Actor, LocationMessage, StatusMessage } from '../orders/liveTracking';
-import type { OrderStatus } from '../orders/orderStatus';
+import type { LocationMessage, StatusMessage } from '../orders/liveTracking';
+import type { Actor, OrderStatus } from '../orders/orderStatus';
 
 /** A merchant as merchant-service returns it; pass only the fields a test cares about. */
 export function merchant(overrides: Partial<Merchant> = {}): Merchant {

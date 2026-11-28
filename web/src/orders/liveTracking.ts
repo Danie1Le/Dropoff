@@ -1,11 +1,5 @@
 import type { Order } from '../api/clients';
-import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type OrderStatus } from './orderStatus';
-
-/** Who can change an order's status, as order-service names them. */
-export const ACTORS = ['CUSTOMER', 'MERCHANT', 'COURIER', 'SYSTEM'] as const;
-
-/** Who changed an order's status. */
-export type Actor = (typeof ACTORS)[number];
+import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type Actor, type OrderStatus } from './orderStatus';
 
 /** The `STATUS` message on `/topic/orders/{id}`: the order moved to `status`, by `actor`, at `at` (ISO instant). */
 export interface StatusMessage {
