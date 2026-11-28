@@ -12,6 +12,7 @@
     "gen:api": "node scripts/generate-api-types.mjs"
   },
   "dependencies": {
+    "@stomp/stompjs": "7.5.0",
     "@tanstack/react-query": "5.108.4",
     "leaflet": "1.9.4",
     "openapi-fetch": "0.17.0",

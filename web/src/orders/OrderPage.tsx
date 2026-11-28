@@ -1,8 +1,8 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useReducer, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
-import { dataOf, problemOf } from '../api/request';
+import { problemOf } from '../api/request';
 import { useMenu, type Menu } from '../merchants/useMenu';
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
@@ -10,37 +10,67 @@ import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
-import { statusText } from './orderStatus';
+import { pill } from '../ui/pill';
+import { describeStatus, isFinal, NOTHING_YET, track, type Tracking } from './liveTracking';
+import { orderQuery } from './orderQuery';
+import { OrderTimeline } from './OrderTimeline';
+import { useOrderTopic, type Connection } from './orderTopic';
 import { StatusPill } from './StatusPill';
 
 type Order = components['schemas']['OrderResponse'];
 
 /**
- * An order's page (M9-4), at an address that can be reloaded or shared: its status, lines, the server's total and the
- * delivery address, as order-service returns the order.
+ * An order's page, at an address that can be reloaded or shared: the order tracked live (M9-5), with its status
+ * timeline, lines, the server's total and the delivery address.
  */
 export function OrderPage() {
   const orderId = routeId(useParams().id);
-  const order = useQuery({
-    queryKey: ['order', orderId],
-    queryFn: orderId === null ? skipToken : () => dataOf(orderApi.GET('/orders/{id}', { params: { path: { id: orderId } } })),
+  if (orderId === null) return <NotFoundPage heading="Order not found" />;
+  // Keyed by the id, so moving to another order starts its tracking afresh instead of folding in the last one's.
+  return <OrderTracking key={orderId} orderId={orderId} />;
+}
+
+/**
+ * Live tracking of one order (spec #163): it subscribes to the order's topic first and loads the order over REST once
+ * subscribed (or once the first connection attempt failed, so the page still works without live updates), so no
+ * status change can fall between the two. The live tracking fold combines the order with every message, and the
+ * order is loaded again whenever it subscribes after the connection closed, since messages sent meanwhile are lost.
+ */
+function OrderTracking({ orderId }: { orderId: number }) {
+  const queryClient = useQueryClient();
+  const [tracking, receive] = useReducer(track, NOTHING_YET);
+  const [connection, setConnection] = useState<Connection>('connecting');
+  const order = useQuery({ ...orderQuery(orderId), enabled: connection !== 'connecting' });
+  // Each load is folded in once, in the order it arrived among the messages (React's "adjust state while rendering").
+  const [folded, setFolded] = useState<Order>();
+  if (order.data && order.data !== folded) {
+    setFolded(order.data);
+    receive({ type: 'ORDER', order: order.data });
+  }
+  // Branch on the data, not the status: a failed background refetch sets the status to error but keeps the order
+  // loaded, and the page keeps showing it.
+  const notFound = !order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND';
+  const following = !notFound && !isFinal(tracking);
+  useOrderTopic(orderId, following, {
+    onMessage: receive,
+    onConnection: setConnection,
+    onSubscribedAfterGap: () => void queryClient.invalidateQueries({ queryKey: orderQuery(orderId).queryKey }),
   });
   // The lines carry menu item ids only: their names, and the merchant's, come from the merchant's menu.
   const menu = useMenu(order.data?.merchantId ?? null);
 
-  // Branch on the data, not the status: a failed background refetch sets the status to error but keeps the order
-  // loaded, and the page keeps showing it.
-  if (orderId === null || (!order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND')) {
-    return <NotFoundPage heading="Order not found" />;
-  }
+  if (notFound) return <NotFoundPage heading="Order not found" />;
   const heading = `Order ${String(orderId)}`;
   return (
     <>
       <title>{`${heading} · Dropoff`}</title>
-      <h1 className="text-h1 font-medium">{heading}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-h1 font-medium">{heading}</h1>
+        {following && <ConnectionIndicator connection={connection} />}
+      </div>
       <div className="mt-6 max-w-2xl">
-        {order.data ? (
-          <OrderDetails order={order.data} menu={menu.data} />
+        {isLoaded(tracking) ? (
+          <OrderDetails tracking={tracking} menu={menu.data} />
         ) : order.isError ? (
           <LoadFailed
             message="The order could not be loaded; check that the services are running, then reload it."
@@ -55,17 +85,46 @@ export function OrderPage() {
   );
 }
 
+/** Tracking once the order has loaded over REST: what the order's details are drawn from. */
+type LoadedTracking = Tracking & { order: Order };
+
+function isLoaded(tracking: Tracking): tracking is LoadedTracking {
+  return tracking.order !== undefined;
+}
+
+const CONNECTION_TEXT: Record<Connection, string> = {
+  connecting: 'Connecting',
+  live: 'Live',
+  reconnecting: 'Reconnecting',
+};
+
+/** Whether live tracking is connected right now (DESIGN.md, Connection indicator). */
+function ConnectionIndicator({ connection }: { connection: Connection }) {
+  return (
+    <p role="status" className={`${pill} items-center gap-2`}>
+      <span
+        aria-hidden="true"
+        className={`size-2 rounded-full ${connection === 'live' ? 'bg-accent motion-safe:animate-pulse' : 'bg-muted'}`}
+      />
+      {CONNECTION_TEXT[connection]}
+    </p>
+  );
+}
+
 /**
- * The order as loaded. Each line shows the price it was ordered at, and the total is order-service's, never one added
- * up here. Until the menu arrives (or if it cannot be loaded) a line is named by its menu item id.
+ * The order as tracked: its status and timeline from the live tracking fold, and its lines as loaded. Each line shows
+ * the price it was ordered at, and the total is order-service's, never one added up here. Until the menu arrives (or
+ * if it cannot be loaded) a line is named by its menu item id.
  */
-function OrderDetails({ order, menu }: { order: Order; menu: Menu | undefined }) {
+function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu | undefined }) {
+  const { order } = tracking;
   const nameOf = (menuItemId: number | undefined) =>
     menu?.items.find((item) => item.id === menuItemId)?.name ?? `Menu item ${String(menuItemId)}`;
+  const label = describeStatus(tracking)?.label;
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {order.status && <StatusPill label={statusText(order.status, order.courierId != null)} />}
+        {label && <StatusPill label={label} />}
         {menu && (
           <p>
             From{' '}
@@ -75,6 +134,7 @@ function OrderDetails({ order, menu }: { order: Order; menu: Menu | undefined })
           </p>
         )}
       </div>
+      <OrderTimeline tracking={tracking} />
       <section aria-labelledby="order-lines" className="mt-8">
         <h2 id="order-lines" className="text-2xl font-medium">
           Order lines
