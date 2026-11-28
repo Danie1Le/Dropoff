@@ -6,9 +6,9 @@ import { useMarker } from '../map/useMarker';
 import { courierOnMap, isFinal, type CourierOnMap, type Tracking } from './liveTracking';
 
 /**
- * The order on a map (spec #163, DESIGN.md Map): the merchant, the delivery address and, from the first courier
- * location on, the courier, which moves with each new location and shows when it was last seen once it goes quiet for
- * 15 s. A line under the map says the same about the courier in text.
+ * The order on a map (spec #163, docs/web/DESIGN.md Map): the merchant, the delivery address and, from the first
+ * courier location on, the courier, which moves with each new location and shows when it was last seen once it goes
+ * quiet for 15 s. A line under the map says the same about the courier in text.
  */
 export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant: Merchant | undefined }) {
   const { ref, map } = useLeafletMap();

@@ -4,7 +4,7 @@ import type { Actor } from './liveTracking';
 /** An order status as order-service names it. */
 export type OrderStatus = NonNullable<components['schemas']['OrderResponse']['status']>;
 
-/** How the app words each order status for the customer (DESIGN.md, Copy voice). */
+/** How the app words each order status for the customer (docs/web/DESIGN.md, Copy voice). */
 const STATUS_TEXT: Record<OrderStatus, string> = {
   PLACED: 'Waiting for the merchant',
   ACCEPTED: 'Merchant accepted',

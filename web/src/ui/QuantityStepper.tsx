@@ -1,6 +1,7 @@
 /**
- * Minus / number / plus for how many of something (DESIGN.md, Quantity stepper): 44px round buttons named after what
- * they count ("Remove one Margherita"), held between 0 and `max`. Both buttons are aria-disabled while `disabled`.
+ * Minus / number / plus for how many of something (docs/web/DESIGN.md, Quantity stepper): 44px round buttons named
+ * after what they count ("Remove one Margherita"), held between 0 and `max`. Both buttons are aria-disabled while
+ * `disabled`.
  */
 export function QuantityStepper({
   name,

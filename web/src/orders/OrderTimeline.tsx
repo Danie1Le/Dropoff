@@ -4,9 +4,9 @@ import { ACTOR_NAME, STEP_NAME, type OrderStatus } from './orderStatus';
 const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /**
- * The order's statuses as a vertical timeline (DESIGN.md, Timeline): the steps reached, each with its time and actor
- * when known, then the steps still to come. The current step carries what the customer most wants to know about it:
- * whether a courier is on the way yet, or why the order was cancelled.
+ * The order's statuses as a vertical timeline (docs/web/DESIGN.md, Timeline): the steps reached, each with its time
+ * and actor when known, then the steps still to come. The current step carries what the customer most wants to know
+ * about it: whether a courier is on the way yet, or why the order was cancelled.
  */
 export function OrderTimeline({
   tracking,

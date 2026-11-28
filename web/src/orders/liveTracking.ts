@@ -155,9 +155,9 @@ export interface StatusWords {
 }
 
 /**
- * The current status in words, on `statusText`'s wording (DESIGN.md, Copy voice): a Ready order's courier is on the way
- * once a courier location has arrived (or the loaded order already names its courier), and a cancellation by the
- * system says the merchant did not accept in time.
+ * The current status in words, on `statusText`'s wording (docs/web/DESIGN.md, Copy voice): a Ready order's courier
+ * is on the way once a courier location has arrived (or the loaded order already names its courier), and a
+ * cancellation by the system says the merchant did not accept in time.
  */
 export function describeStatus(tracking: Tracking): StatusWords | undefined {
   const current = tracking.steps.at(-1);

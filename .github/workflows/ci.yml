@@ -1,6 +1,7 @@
 # Builds and tests every push to main, every v* tag and every pull request (PLAN M0-4). Pushes to main and v* tags then
 # publish the images to GHCR (M6-4, decision #36); pull requests never do.
-# The `build` job is a required check on main (ruleset "protect-main"). The `web` job checks the web app (M9-1).
+# The `build` and `web` jobs are required checks on main (ruleset "protect-main"). The `web` job checks the web app
+# (M9-1).
 name: CI
 
 on:

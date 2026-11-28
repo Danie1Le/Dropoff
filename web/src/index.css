@@ -76,7 +76,10 @@
   @apply text-accent;
 }
 
-/* Controls take DESIGN.md's radius, line border and no shadow, replacing Leaflet's shadow and the touch border. */
+/*
+ * Controls take the radius, line border and no shadow of docs/web/DESIGN.md, replacing Leaflet's shadow and the
+ * touch border.
+ */
 :root .leaflet-container .leaflet-bar {
   @apply overflow-hidden rounded-control border border-line bg-bg shadow-none;
 }

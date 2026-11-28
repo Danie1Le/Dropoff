@@ -71,7 +71,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
         <h1 className="text-h1 font-medium">{heading}</h1>
         {following && <ConnectionIndicator connection={connection} />}
       </div>
-      {/* Map and details side by side from 1024 px; below that the map comes first (DESIGN.md, Tracking page). */}
+      {/* Map and details side by side from 1024 px, the map first below that (docs/web/DESIGN.md, Tracking page). */}
       <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:items-start">
         {isLoaded(tracking) && (
           <div className="lg:sticky lg:top-8 lg:col-start-2">
@@ -109,7 +109,7 @@ const CONNECTION_TEXT: Record<Connection, string> = {
   reconnecting: 'Reconnecting',
 };
 
-/** Whether live tracking is connected right now (DESIGN.md, Connection indicator). */
+/** Whether live tracking is connected right now (docs/web/DESIGN.md, Connection indicator). */
 function ConnectionIndicator({ connection }: { connection: Connection }) {
   return (
     <p role="status" className={`${pill} items-center gap-2`}>
