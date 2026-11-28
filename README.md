@@ -1,8 +1,8 @@
 # Dropoff
 
-A delivery-marketplace backend: customers place orders, merchants prepare them, and couriers deliver them, split into
-three Spring Boot services that talk through REST and Kafka events. A React web app lets a customer order and watch the
-courier on a map. It runs locally with Docker Compose at no cost.
+Dropoff is a delivery-marketplace backend. Customers place orders, merchants prepare them, and couriers deliver them.
+The backend is split into three Spring Boot services that talk through REST and Kafka events. A React web app lets a
+customer order and watch the courier on a map. Everything runs locally with Docker Compose at no cost.
 
 ## Demo
 
@@ -20,8 +20,8 @@ recording. Rebuild it with `ops/media/capture.ps1` while the demo stack runs. To
 |---|---|
 | ![Swagger UI](docs/media/swagger-order.png) | ![k6 summary](docs/media/k6-summary.png) |
 
-The k6 summary was captured on a laptop with about 2 GB of free memory, and its p95 threshold fails. The clean
-baseline, the median of 3 runs with every threshold passing, is in [docs/perf/README.md](docs/perf/README.md). To
+The k6 summary was captured on a laptop with about 2 GB of free memory, so its p95 threshold fails. The clean
+baseline (the median of 3 runs, with every threshold passing) is in [docs/perf/README.md](docs/perf/README.md). To
 refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 
 ## Features
@@ -43,17 +43,17 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 
 ## Web app
 
-A customer opens http://localhost:8080 and picks a merchant, adds items from its menu, and places the order. The app
-then follows it: a timeline of the order's statuses with who made each change and its time (shown for the steps the
-page saw live, and for Placed, which comes from the order), and a map with the merchant, the delivery address and the
-courier moving as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
+A customer opens http://localhost:8080, picks a merchant, adds items from its menu and places the order. The app then
+follows the order. A timeline lists its statuses with who made each change and when; that detail shows for the steps the
+page saw live and for Placed, which comes from the order. A map shows the merchant, the delivery address and the courier,
+which moves as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
 **Your orders** lists their past orders, newest first.
 
 ![Demo: a customer drops a pin on the Austin map, orders from a merchant's menu, then watches the order's timeline reach Delivered as the courier crosses the map](docs/media/web-demo.gif)
 
 [Watch the full demo with sound (MP4, 21 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose
-stack, with the merchant and courier played over REST as in the end-to-end test. The waits between steps are cut, so it
-runs faster than real time.
+stack, with the merchant and courier steps sent over REST as in the end-to-end test. The waits between steps are cut,
+so it runs faster than real time.
 
 | Create customer, with a map pin | Merchant menu with an order |
 |---|---|
@@ -99,7 +99,7 @@ STOMP endpoint keeps its same-origin check. The services still publish their own
 
 ## Architecture
 
-Three services, no gateway. Each owns its own database (`merchant_db`, `order_db`, `dispatch_db`) and logs in as its own
+There are three services and no gateway. Each owns its own database (`merchant_db`, `order_db`, `dispatch_db`) and logs in as its own
 Postgres user. Services never read each other's tables; they exchange events (ADR-0007). The browser reaches them only
 through nginx, which serves the web app and proxies the APIs from one origin (ADR-0009).
 
@@ -304,10 +304,10 @@ when they were taken) and from a local run on the Compose stack:
 The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
 `build` job: 27 s of end-to-end tests, 11 s to set up Node, install the web dependencies and restore the browser cache,
 10 s to check the app through nginx, and 8 s to check that a bad map tile URL fails the build. The total still came out
-34 s shorter, because the other steps were about 94 s faster on the later run: the Gradle steps (format, static checks
-and unit tests 80 s against 124 s, integration tests 108 s against 137 s, Gradle setup 7 s against 10 s) account for
-76 s of that, and the Compose smoke test (172 s against 182 s) and the image steps for the rest, although the Java code
-is almost the same. Runner speed varies by that much from run to run, so the web app's cost is the 56 s, and the 34 s
+34 s shorter, because the other steps ran about 94 s faster on the later run even though the Java code is almost the
+same. The Gradle steps account for 76 s of that (format, static checks and unit tests 80 s against 124 s, integration
+tests 108 s against 137 s, Gradle setup 7 s against 10 s), and the Compose smoke test (172 s against 182 s) and the
+image steps account for the rest. Runner speed varies that much between runs, so the web app costs 56 s, and the 34 s
 drop is run-to-run variation, not a speed-up.
 
 ## Performance

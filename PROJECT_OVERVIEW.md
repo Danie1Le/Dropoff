@@ -4,7 +4,7 @@
 
 ## Summary
 
-Dropoff is a backend for a three-sided delivery marketplace: customers place orders, merchants prepare them, and couriers deliver them. It starts as a modular monolith (one Spring Boot app) and splits into a small set of services that communicate through REST APIs and events, with real-time dispatch and live order tracking. A React web app, served by nginx, lets a customer order and watch the courier move on a map.
+Dropoff is a backend for a three-sided delivery marketplace: customers place orders, merchants prepare them, and couriers deliver them. It starts as a modular monolith (one Spring Boot app) and splits into a small set of services that talk through REST APIs and events, with real-time dispatch and live order tracking. A React web app, served by nginx, lets a customer order and watch the courier move on a map.
 
 The goal is a portfolio project that shows production-style backend engineering:
 
@@ -40,7 +40,7 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 - **Event-driven flow:** services publish and consume Kafka events such as `OrderPlaced`, `OrderReady`, `CourierAssigned`, and `OrderDelivered`.
 - **Live tracking:** WebSocket updates for order status and courier location, shown on a map in the web app.
 - **Idempotency:** retry-safe order creation using idempotency keys.
-- **Failure handling:** reassign an order if its offer is declined or goes unanswered, or its courier goes offline before pickup, and retry consumers with a dead-letter topic.
+- **Failure handling:** reassign an order when its offer is declined or goes unanswered, or when its courier goes offline before pickup; retry consumers, with a dead-letter topic for messages that still fail.
 - **Load testing:** k6 scripts that simulate high order volume, with results in the README.
 - **Performance writeup:** before-and-after measurements of an optimization such as an index, a cache, or batching.
 - **Monitoring:** Prometheus metrics and a Grafana dashboard for request latency, orders per minute, and dispatch time.
@@ -96,7 +96,7 @@ The web app reaches the services through nginx, from one origin (`docs/adr/0009-
 | dispatch-service | Courier status and location, dispatch to the nearest available courier, reassignment | Redis (geo) and PostgreSQL |
 | web (nginx) | Serves the React app in `web/` and proxies the three APIs and `/ws` from one origin | none |
 
-> Decision: start as a single Spring Boot app with clear packages per domain, then split it into services once the core works (see `docs/adr/0001-modular-monolith-first.md`).
+> Decision: start as a single Spring Boot app with one package per domain, then split it into services once the core works (see `docs/adr/0001-modular-monolith-first.md`).
 
 ---
 
