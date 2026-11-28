@@ -6,7 +6,7 @@ This is the build order for Dropoff. Every decision it relies on is settled in a
 
 1. Branch from `main` (`feat/…`, `chore/…`, `docs/…`). Use Conventional Commits.
 2. Write domain rules test-first (the order status rules, dispatch candidate selection). Plumbing gets tests after.
-3. Review the PR against the coding standards and the spec. Every review comment gets a reply (fixed, with the commit, or kept, with the reason) and is resolved before merge.
+3. Review the PR against the coding standards and the spec. Every review comment gets a reply (fixed with the commit, or kept with the reason) and is resolved before merge.
 4. CI is green: Spotless, Error Prone + NullAway, unit tests (`*Test`), integration tests (`*IT`, Testcontainers).
 5. In `docs/roadmap.html`, set `done: true` on finished tasks and bump the "Data last synced" date.
 6. The PR is reviewed and merged.
