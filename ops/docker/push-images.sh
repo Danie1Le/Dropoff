@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tags and pushes the four Dropoff images to GHCR (M6-4, decision #36). CI's publish job runs it on pushes to main and
-# on v* tags, after the build job has built, size-checked, smoke-tested and integration-tested the same images. It
-# never runs for pull requests.
+# Tags and pushes the five Dropoff images to GHCR (M6-4, decision #36; web since M9-1). CI's publish job runs it on
+# pushes to main and on v* tags, after the build job has built, size-checked, smoke-tested and integration-tested the
+# same images. It never runs for pull requests.
 #
 #   refs/heads/main  -> sha-<short sha> (one exact build, the tag to deploy or roll back to) and main (moving)
 #   refs/tags/v1.2.3 -> 1.2.3 and latest (moving)
@@ -38,7 +38,7 @@ run() {
     fi
 }
 
-for image in merchant order dispatch simulator; do
+for image in merchant order dispatch simulator web; do
     source="${REGISTRY}/dropoff-${image}:${SOURCE_TAG}"
     for tag in "${tags[@]}"; do
         run docker tag "$source" "${REGISTRY}/dropoff-${image}:${tag}"
