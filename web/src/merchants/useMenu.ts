@@ -23,7 +23,7 @@ export function merchantQuery(merchantId: number) {
 
 async function loadMenu(queryClient: QueryClient, merchantId: number) {
   const [merchant, items] = await Promise.all([
-    queryClient.fetchQuery(merchantQuery(merchantId)),
+    queryClient.query(merchantQuery(merchantId)),
     dataOf(merchantApi.GET('/merchants/{id}/menu', { params: { path: { id: merchantId } } })),
   ]);
   return { merchant, items };
