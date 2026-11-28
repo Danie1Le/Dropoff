@@ -11,5 +11,5 @@ export function rememberCustomers(customers: { id: number; name: string }[], cur
  * Uses the stored format directly, like `rememberCustomers`.
  */
 export function rememberQuantities(merchantId: number, quantities: Record<number, number>) {
-  sessionStorage.setItem(`dropoff.orderDraft.${String(merchantId)}`, JSON.stringify(quantities));
+  sessionStorage.setItem(`dropoff.orderDraft.${String(merchantId)}`, JSON.stringify({ quantities }));
 }

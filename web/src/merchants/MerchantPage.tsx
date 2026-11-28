@@ -15,7 +15,15 @@ import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { QuantityStepper } from '../ui/QuantityStepper';
-import { forgetQuantities, MAX_QUANTITY, saveQuantities, savedQuantities } from './orderDraft';
+import {
+  forgetDraft,
+  MAX_QUANTITY,
+  saveAttempt,
+  savedAttempt,
+  saveQuantities,
+  savedQuantities,
+  type Attempt,
+} from './orderDraft';
 import { menuKey, useMenu, type MenuItem } from './useMenu';
 
 type Merchant = MerchantComponents['schemas']['MerchantResponse'];
@@ -81,7 +89,9 @@ export function MerchantPage() {
 /**
  * The menu with a quantity stepper per orderable item, the running total and Place order. Each attempt to place the
  * order carries an Idempotency-Key: the same key while the order stays the same (a retry after a failure, a double
- * press), a new one once the customer or a quantity changes, so a retry never makes a second order (spec #163).
+ * press, or the same order placed again after a reload), a new one once the customer or a quantity changes, so a
+ * retry never makes a second order (spec #163). The last attempt is kept with the draft (orderDraft) so a reload
+ * reuses its key; the ref keeps it when storage is blocked.
  */
 function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; merchant: Merchant; items: MenuItem[] }) {
   const navigate = useNavigate();
@@ -89,7 +99,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   const queryClient = useQueryClient();
   const { current: customer } = useCustomers();
   const [quantities, setQuantities] = useState(() => savedQuantities(merchantId));
-  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const attempt = useRef<Attempt | null>(savedAttempt(merchantId));
   // Set from the press until the answer, so a double click sends one request: isPending only updates on the next render.
   const sending = useRef(false);
 
@@ -104,7 +114,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     mutationFn: ({ body, key }: { body: PlaceOrder; key: string }) =>
       dataOf(orderApi.POST('/orders', { params: { header: { 'Idempotency-Key': key } }, body })),
     onSuccess: (order) => {
-      forgetQuantities(merchantId);
+      forgetDraft(merchantId);
       void navigate(`/orders/${String(order.id)}`);
     },
     onError: (failure) => {
@@ -117,7 +127,10 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   /** The key for this order: the last attempt's when the order is unchanged since, a new one otherwise. */
   function keyFor(body: PlaceOrder) {
     const text = JSON.stringify(body);
-    if (attempt.current?.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
+    if (attempt.current?.body !== text) {
+      attempt.current = { body: text, key: crypto.randomUUID() };
+      saveAttempt(merchantId, attempt.current);
+    }
     return attempt.current.key;
   }
 

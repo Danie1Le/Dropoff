@@ -191,6 +191,43 @@ describe('merchant page', () => {
     expect(placements[1]?.key).toBe(placements[0]?.key);
   });
 
+  it('places the same order again with the same key after a reload, giving one order', async () => {
+    const placements = servePlace(() => HttpResponse.error(), placed);
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user, unmount } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByRole('alert');
+
+    // The answer was lost; the visitor reloads the tab and places the order shown again.
+    unmount();
+    const reloaded = renderApp('/merchants/1');
+    expect(await within(await screen.findByRole('listitem', { name: 'Margherita' })).findByText('1')).toBeVisible();
+    await reloaded.user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+    expect(placements).toHaveLength(2);
+    expect(placements[1]?.key).toBe(placements[0]?.key);
+  });
+
+  it('uses a new key after a reload once the order is changed', async () => {
+    const placements = servePlace(() => HttpResponse.error());
+    const { user, unmount } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByRole('alert');
+
+    unmount();
+    const reloaded = renderApp('/merchants/1');
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    await add(reloaded.user, 'Pepperoni');
+    await reloaded.user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    await screen.findByRole('alert');
+    expect(placements).toHaveLength(2);
+    expect(placements[1]?.key).not.toBe(placements[0]?.key);
+  });
+
   it('sends one request with one key when Place order is pressed twice', async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {
