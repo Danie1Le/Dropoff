@@ -1,0 +1,41 @@
+import { Link } from 'react-router';
+import { secondaryButton } from './buttons';
+import { textLink } from './link';
+
+/**
+ * "Page 2 of 3" with links to the pages either side, kept in the address so a page can be reloaded or shared. `label`
+ * names the navigation ("Merchant pages").
+ */
+export function PageLinks({ page, totalPages, label }: { page: number; totalPages: number; label: string }) {
+  return (
+    <nav aria-label={label} className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-muted">
+        Page {page} of {totalPages}
+      </p>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {page > 1 && (
+          <Link to={`?page=${String(page - 1)}`} className={secondaryButton}>
+            Previous page
+          </Link>
+        )}
+        {page < totalPages && (
+          <Link to={`?page=${String(page + 1)}`} className={secondaryButton}>
+            Next page
+          </Link>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+/** What an address naming a page past the last one shows ("This page is past the last merchant."), with a way back. */
+export function PastLastPage({ noun }: { noun: string }) {
+  return (
+    <p>
+      This page is past the last {noun}.{' '}
+      <Link to="?page=1" className={textLink}>
+        Go to the first page
+      </Link>
+    </p>
+  );
+}

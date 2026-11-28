@@ -1,12 +1,11 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { merchantApi } from '../api/clients';
 import type { components } from '../api/generated/merchant';
 import { dataOf } from '../api/request';
-import { secondaryButton } from '../ui/buttons';
 import { LoadFailed } from '../ui/LoadFailed';
-import { textLink } from '../ui/link';
+import { PageLinks, PastLastPage } from '../ui/PageLinks';
+import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { pill } from '../ui/pill';
 import { ReloadButton } from '../ui/ReloadButton';
 
@@ -14,13 +13,6 @@ type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
 
 /** Merchants per page: fills whole rows of the one-, two- and three-column grid. */
 const PAGE_SIZE = 12;
-
-/** The 1-based page in the address (`?page=2`); anything that is not a page merchant-service accepts reads as 1. */
-function pageFrom(params: URLSearchParams): number {
-  const page = Number(params.get('page'));
-  // merchant-service takes a zero-based page that fits a Java int.
-  return Number.isInteger(page) && page >= 1 && page <= 2 ** 31 ? page : 1;
-}
 
 /** The merchant list (M9-1): every merchant with its address and whether it is open, a page at a time. */
 export function MerchantListPage() {
@@ -44,23 +36,6 @@ export function MerchantListPage() {
       </div>
     </>
   );
-}
-
-/**
- * Returns a ref for the heading to focus when the page shown changes (not when the first one arrives). The paging link
- * the user pressed can disappear with the new page (no "Next page" on the last one), which would drop focus to the
- * document; focusing the heading keeps their place and scrolls the new page to its top.
- */
-function useFocusOnPageChange(shownPage: number | undefined) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const previous = useRef(shownPage);
-  useEffect(() => {
-    if (shownPage !== undefined && previous.current !== undefined && shownPage !== previous.current) {
-      heading.current?.focus();
-    }
-    previous.current = shownPage;
-  }, [shownPage]);
-  return heading;
 }
 
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of merchants. */
@@ -91,12 +66,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
   }
   if (content.length === 0) {
     return (
-      <p>
-        This page is past the last merchant.{' '}
-        <Link to="?page=1" className={textLink}>
-          Go to the first page
-        </Link>
-      </p>
+      <PastLastPage noun="merchant" />
     );
   }
   return (
@@ -124,31 +94,8 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
         ))}
       </ul>
       {/* Numbered from the page shown, not the address, so it stays true while the next page loads. */}
-      <PageLinks page={meta.number + 1} totalPages={meta.totalPages} />
+      <PageLinks page={meta.number + 1} totalPages={meta.totalPages} label="Merchant pages" />
     </>
-  );
-}
-
-/** "Page 2 of 3" with links to the pages either side, kept in the address so a page can be reloaded or shared. */
-function PageLinks({ page, totalPages }: { page: number; totalPages: number }) {
-  return (
-    <nav aria-label="Merchant pages" className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-muted">
-        Page {page} of {totalPages}
-      </p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {page > 1 && (
-          <Link to={`?page=${String(page - 1)}`} className={secondaryButton}>
-            Previous page
-          </Link>
-        )}
-        {page < totalPages && (
-          <Link to={`?page=${String(page + 1)}`} className={secondaryButton}>
-            Next page
-          </Link>
-        )}
-      </div>
-    </nav>
   );
 }
 
