@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { LoadFailed } from './LoadFailed';
 
 /**
- * LoadFailed over a query whose first load fails; `load` is the query function, so a test controls every (re)load.
- * The banner stays mounted throughout (as on a screen that keeps showing it while it reloads).
+ * LoadFailed over a query; `load` is the query function, so a test controls every (re)load. The banner stays mounted
+ * throughout (as on a screen that keeps showing it while it reloads), whatever the first load gave.
  */
 async function renderFailed(load: () => Promise<string>) {
   function Failed() {
@@ -35,11 +35,13 @@ describe('LoadFailed and ReloadButton', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  // With data loaded, TanStack Query would cancel a running refetch and start another on a second refetch(), so only
+  // the button's own guard keeps a second press from sending a request.
   it('reloads on a press, says so while it does, and ignores a second press meanwhile', async () => {
     let release = () => {};
     const load = vi
       .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce('loaded')
       .mockImplementation(
         () =>
           new Promise((_, reject) => {
