@@ -88,7 +88,8 @@ const ACTOR_OF: Partial<Record<OrderStatus, Actor>> = {
  * order, is ignored, and once the order is Delivered or Cancelled nothing moves it on (a cancelled order can still learn
  * it had been accepted). So messages and loads may arrive in any order, a message before the first load included.
  * The courier is wherever the newest location (by its `at`) puts it, whichever courier sent it: a location from
- * another courier means the order was reassigned, and an older or repeated location is ignored.
+ * another courier means the order was reassigned, and an older or repeated location is ignored, as is any location
+ * once the order is final: the courier is left as it was when the order ended.
  */
 export function track(tracking: Tracking, event: TrackingEvent): Tracking {
   switch (event.type) {

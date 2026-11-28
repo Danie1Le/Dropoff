@@ -145,6 +145,19 @@ describe('live tracking fold', () => {
     expect(isFinal(tracking)).toBe(true);
   });
 
+  it('leaves the courier as it was when the order ended, whatever location arrives after', () => {
+    const delivered = fold(
+      loaded({ status: 'PICKED_UP' }),
+      arrived({ courierId: 7, lat: 30.27, at: '2026-11-28T12:10:00Z' }),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'),
+    );
+
+    const later = track(delivered, arrived({ courierId: 9, lat: 30.29, at: '2026-11-28T12:31:00Z' }));
+
+    expect(later.courier).toEqual(delivered.courier);
+    expect(later.courier?.courierId).toBe(7);
+  });
+
   it('is not final while the order is on its way', () => {
     expect(isFinal(fold(loaded({ status: 'PICKED_UP' })))).toBe(false);
     expect(isFinal(NOTHING_YET)).toBe(false);
