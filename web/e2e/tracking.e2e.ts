@@ -143,6 +143,16 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
       await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.001, lng: KITCHEN.lng } }));
       await expect(current).toContainText('Courier on the way to the merchant', { timeout: 2_000 });
     }).toPass({ timeout: 20_000 });
+    // The courier shows on the map, and moves north on the map when its next location is 2 km north.
+    const courierMarker = page.getByRole('region', { name: 'Order map' }).getByRole('img', { name: 'Courier' });
+    await expect(courierMarker).toBeVisible();
+    const shownAt = (await courierMarker.boundingBox())?.y ?? 0;
+    await expect(async () => {
+      await bodyOf(request.put(`${courierPath}/location`, { data: { lat: KITCHEN.lat + 0.02, lng: KITCHEN.lng } }));
+      await expect
+        .poll(async () => (await courierMarker.boundingBox())?.y, { timeout: 2_000 })
+        .toBeLessThan(shownAt - 10);
+    }).toPass({ timeout: 20_000 });
 
     const courierStep = (step: string) =>
       bodyOf<Order>(request.post(`/api/order/v1/couriers/${String(courier.id)}/orders/${orderId}/${step}`));
