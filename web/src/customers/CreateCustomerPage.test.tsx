@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { HttpResponse } from 'msw/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { customer } from '../test/builders';
@@ -212,8 +212,12 @@ describe('create customer', () => {
 
     await fillDetails(user);
     await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
-    await user.click(screen.getByRole('button', { name: 'Create customer' }));
-    await user.click(screen.getByRole('button', { name: 'Create customer' }));
+    const createCustomer = screen.getByRole('button', { name: 'Create customer' });
+    // Both presses before the page renders again, as two quick taps can come.
+    act(() => {
+      createCustomer.click();
+      createCustomer.click();
+    });
     expect(screen.getByRole('status')).toHaveTextContent('Creating customer');
     release();
 

@@ -1,9 +1,10 @@
 import { skipToken, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { Link, useLocation, useSearchParams } from 'react-router';
-import { merchantApi, orderApi } from '../api/clients';
-import type { components } from '../api/generated/order';
+import { Link, useSearchParams } from 'react-router';
+import { orderApi, type Order, type OrderPage } from '../api/clients';
 import { dataOf, problemOf } from '../api/request';
-import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../customers/customerStore';
+import { AskForCustomer } from '../customers/AskForCustomer';
+import { useCustomers } from '../customers/customerStore';
+import { merchantQuery } from '../merchants/useMenu';
 import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
 import { LoadingRows } from '../ui/LoadingRows';
@@ -13,9 +14,6 @@ import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { statusText } from './orderStatus';
 import { StatusPill } from './StatusPill';
-
-type OrderPage = components['schemas']['PagedModelOrderResponse'];
-type Order = components['schemas']['OrderResponse'];
 
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
@@ -127,25 +125,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
 function useMerchantNames(orders: Order[]): Map<number | undefined, string | undefined> {
   const ids = [...new Set(orders.flatMap((order) => order.merchantId ?? []))];
   return useQueries({
-    queries: ids.map((id) => ({
-      queryKey: ['merchant', id],
-      queryFn: () => dataOf(merchantApi.GET('/merchants/{id}', { params: { path: { id } } })),
-      // A merchant's name changes rarely: paging back and forth need not load it again.
-      staleTime: 30_000,
-    })),
+    queries: ids.map((id) => merchantQuery(id)),
     combine: (results) => new Map(ids.map((id, i) => [id, results[i]?.data?.name])),
   });
-}
-
-/** One sentence on why there is nothing to list, and Create customer, which comes back here afterwards. */
-function AskForCustomer({ sentence }: { sentence: string }) {
-  const location = useLocation();
-  return (
-    <p>
-      {sentence}{' '}
-      <Link to={CREATE_CUSTOMER_PATH} state={createCustomerState(location.pathname + location.search)} className={textLink}>
-        Create customer
-      </Link>
-    </p>
-  );
 }
