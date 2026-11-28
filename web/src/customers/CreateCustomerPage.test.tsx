@@ -1,7 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
-import { customer, merchantPage } from '../test/builders';
+import { customer } from '../test/builders';
+import { serveMerchants } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { rememberCustomers } from '../test/storage';
@@ -21,8 +22,8 @@ function serveCreate(
       bodies.push(await request.json());
       return respond();
     }),
-    http.get('/api/merchant/v1/merchants', () => HttpResponse.json(merchantPage([]))),
   );
+  serveMerchants();
   return bodies;
 }
 

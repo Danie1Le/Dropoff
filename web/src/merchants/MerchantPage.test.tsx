@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { customer, merchant, menuItem, merchantPage, order } from '../test/builders';
-import { problem, serveMerchant, serveOrder } from '../test/handlers';
+import { problem, serveCreatedCustomer, serveMerchant, serveMerchants, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
-import { rememberCustomers } from '../test/storage';
+import { rememberCustomers, rememberQuantities } from '../test/storage';
 
 const MENU = [
   menuItem({ id: 11, name: 'Margherita', priceCents: 1099 }),
@@ -46,6 +46,25 @@ async function add(user: User, name: string, times = 1) {
   for (let i = 0; i < times; i += 1) await user.click(screen.getByRole('button', { name: `Add one ${name}` }));
 }
 
+/** Fills in and sends Create customer, as the visitor would. */
+async function createCustomer(user: User, name = 'Alex Jansen') {
+  await user.type(screen.getByLabelText('Name'), name);
+  await user.type(screen.getByLabelText('Address'), '500 Congress Ave');
+  await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
+  await user.click(screen.getByRole('button', { name: 'Create customer' }));
+}
+
+/** The browser's Back button. */
+async function back() {
+  await act(async () => {
+    const moved = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, { once: true });
+    });
+    window.history.back();
+    await moved;
+  });
+}
+
 /** Opens Pizza Palace's menu as customer 5, Alex Jansen. */
 async function openMenu(served = merchant({ id: 1, name: 'Pizza Palace' }), menu = MENU) {
   rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
@@ -82,9 +101,7 @@ describe('merchant page', () => {
 
   it('opens from its card in the merchant list', async () => {
     serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
-    server.use(
-      http.get('/api/merchant/v1/merchants', () => HttpResponse.json(merchantPage([merchant({ id: 1, name: 'Pizza Palace' })]))),
-    );
+    serveMerchants(merchantPage([merchant({ id: 1, name: 'Pizza Palace' })]));
     const { user } = renderApp('/');
 
     await user.click(await screen.findByRole('link', { name: 'Pizza Palace' }));
@@ -354,9 +371,7 @@ describe('merchant page', () => {
   it('sends a visitor with no customer to create one first, then back to the menu with the quantities chosen', async () => {
     const placements = servePlace();
     serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
-    server.use(
-      http.post('/api/order/v1/customers', () => HttpResponse.json(customer({ id: 7, name: 'Alex Jansen' }), { status: 201 })),
-    );
+    serveCreatedCustomer(customer({ id: 7, name: 'Alex Jansen' }));
     const { user } = renderApp('/merchants/1');
     await screen.findByRole('listitem', { name: 'Margherita' });
     await add(user, 'Margherita');
@@ -365,15 +380,86 @@ describe('merchant page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Create customer' })).toBeVisible();
     expect(placements).toEqual([]);
-    await user.type(screen.getByLabelText('Name'), 'Alex Jansen');
-    await user.type(screen.getByLabelText('Address'), '500 Congress Ave');
-    await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
-    await user.click(screen.getByRole('button', { name: 'Create customer' }));
+    await createCustomer(user);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
     expect(window.location.pathname).toBe('/merchants/1');
     expect(await within(row('Margherita')).findByText('1')).toBeVisible();
     expect(screen.getByText('Total $10.99')).toBeVisible();
+  });
+
+  it('never offers a placed order again on going back to the menu, after creating a customer on the way', async () => {
+    const placements = servePlace(placed);
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
+    serveCreatedCustomer(customer({ id: 7, name: 'Alex Jansen' }));
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = renderApp('/merchants/1');
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await createCustomer(user);
+    await within(await screen.findByRole('listitem', { name: 'Margherita' })).findByText('1');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+
+    await back();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(screen.getByText('Total $0.00')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(placements).toHaveLength(1);
+  });
+
+  it('never offers a placed order again on going back to the menu', async () => {
+    const placements = servePlace(placed);
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+
+    await back();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(screen.getByText('Total $0.00')).toBeVisible();
+    expect(placements).toHaveLength(1);
+  });
+
+  it('keeps the quantities chosen when the customer is changed by creating one from the header', async () => {
+    const placements = servePlace(() => problem(422, 'CUSTOMER_UNKNOWN'), placed);
+    serveCreatedCustomer(customer({ id: 7, name: 'Sam Lee' }));
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByRole('alert');
+
+    await user.click(screen.getByRole('button', { name: 'Customer Alex Jansen' }));
+    await user.click(screen.getByRole('link', { name: 'Create customer' }));
+    await createCustomer(user, 'Sam Lee');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(within(row('Margherita')).getByText('1')).toBeVisible();
+    expect(screen.getByText('Total $10.99')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+    expect(placements[1]?.body).toMatchObject({ customerId: 7, lines: [{ menuItemId: 11, quantity: 1 }] });
+    expect(placements[1]?.key).not.toBe(placements[0]?.key);
+  });
+
+  it('holds a quantity at 999, the most order-service accepts', async () => {
+    rememberQuantities(1, { 11: 998 });
+    const { user } = await openMenu();
+    expect(within(row('Margherita')).getByText('998')).toBeVisible();
+
+    await add(user, 'Margherita');
+
+    const addOne = screen.getByRole('button', { name: 'Add one Margherita' });
+    expect(within(row('Margherita')).getByText('999')).toBeVisible();
+    expect(addOne).toHaveAttribute('aria-disabled', 'true');
+    await user.click(addOne);
+    expect(within(row('Margherita')).getByText('999')).toBeVisible();
+    expect(screen.getByText('Total $10,979.01')).toBeVisible();
   });
 
   it.each(['/merchants/99', '/merchants/abc', '/merchants/0', '/merchants/1.5'])(

@@ -5,7 +5,7 @@ import { orderApi } from '../api/clients';
 import type { components as MerchantComponents } from '../api/generated/merchant';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
-import { CREATE_CUSTOMER_PATH, useCustomers } from '../customers/customerStore';
+import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../customers/customerStore';
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
 import { errorBanner } from '../ui/banner';
@@ -15,14 +15,11 @@ import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { QuantityStepper } from '../ui/QuantityStepper';
+import { forgetQuantities, MAX_QUANTITY, saveQuantities, savedQuantities } from './orderDraft';
 import { menuKey, useMenu, type MenuItem } from './useMenu';
 
 type Merchant = MerchantComponents['schemas']['MerchantResponse'];
 type PlaceOrder = components['schemas']['PlaceOrder'];
-type Quantities = Record<number, number>;
-
-/** order-service accepts 1 to 999 of a menu item in one order line. */
-const MAX_QUANTITY = 999;
 
 const PLACE_FAILED = 'The order could not be placed; check that the services are running, then place it again.';
 const MENU_CHANGED = 'The menu changed while you were ordering. Check your order, then place it again.';
@@ -49,15 +46,6 @@ const PLACE_ERRORS = new Map([
     },
   ],
 ]);
-
-/**
- * The quantities a visitor had chosen before being sent to create a customer, carried there and back in the
- * navigation state (see CreateCustomerPage's `returnTo`), or none.
- */
-function quantitiesFrom(state: unknown): Quantities {
-  const quantities = (state as { quantities?: unknown } | null)?.quantities;
-  return typeof quantities === 'object' && quantities !== null ? (quantities as Quantities) : {};
-}
 
 /** A merchant's page (M9-4): its menu, and for an open merchant the quantities, running total and Place order. */
 export function MerchantPage() {
@@ -100,7 +88,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   const location = useLocation();
   const queryClient = useQueryClient();
   const { current: customer } = useCustomers();
-  const [quantities, setQuantities] = useState(() => quantitiesFrom(location.state));
+  const [quantities, setQuantities] = useState(() => savedQuantities(merchantId));
   const attempt = useRef<{ body: string; key: string } | null>(null);
   // Set from the press until the answer, so a double click sends one request: isPending only updates on the next render.
   const sending = useRef(false);
@@ -116,6 +104,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     mutationFn: ({ body, key }: { body: PlaceOrder; key: string }) =>
       dataOf(orderApi.POST('/orders', { params: { header: { 'Idempotency-Key': key } }, body })),
     onSuccess: (order) => {
+      forgetQuantities(merchantId);
       void navigate(`/orders/${String(order.id)}`);
     },
     onError: (failure) => {
@@ -135,10 +124,8 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   function placeOrder() {
     if (sending.current || lines.length === 0) return;
     if (!customer) {
-      // Back to this menu, with the quantities chosen, once the customer is created.
-      void navigate(CREATE_CUSTOMER_PATH, {
-        state: { returnTo: { pathname: location.pathname, state: { quantities } } },
-      });
+      // Back to this menu once the customer is created, where the quantities chosen are kept (orderDraft).
+      void navigate(CREATE_CUSTOMER_PATH, { state: createCustomerState(location.pathname) });
       return;
     }
     const body = { customerId: customer.id, merchantId, lines };
@@ -189,7 +176,9 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
                 item={item}
                 quantity={orderable(item) ? quantityOf(item) : null}
                 onQuantity={(quantity) => {
-                  setQuantities((previous) => ({ ...previous, [item.id ?? 0]: quantity }));
+                  const next = { ...quantities, [item.id ?? 0]: quantity };
+                  setQuantities(next);
+                  saveQuantities(merchantId, next);
                 }}
               />
             ))}
