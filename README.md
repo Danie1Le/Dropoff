@@ -49,6 +49,12 @@ page saw live, and for Placed, which comes from the order), and a map with the m
 courier moving as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
 **Your orders** lists their past orders, newest first.
 
+![Demo: a customer drops a pin on the Austin map, orders from a merchant's menu, then watches the order's timeline reach Delivered as the courier crosses the map](docs/media/web-demo.gif)
+
+[Watch the full demo with sound (MP4, 21 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose
+stack, with the merchant and courier played over REST as in the end-to-end test. The waits between steps are cut, so it
+runs faster than real time.
+
 | Create customer, with a map pin | Merchant menu with an order |
 |---|---|
 | ![Create customer page with a pin on the map](docs/media/web-create-customer.png) | ![Menu with quantities and a running total](docs/media/web-menu.png) |
