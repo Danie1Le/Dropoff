@@ -2,10 +2,19 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { menuItem, order } from '../test/builders';
+import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
+import { FakeStomp } from '../test/fakeStomp';
 import { problem, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+
+/** The status pill: the status in words, which the timeline (an `ol`) may repeat as a step name. */
+function findPill(text: string) {
+  return screen.findByText(text, { exact: true, ignore: 'ol *, script, style' });
+}
+
+const timeline = () => screen.getByRole('list', { name: 'Order status' });
+const step = (name: string) => within(timeline()).getByRole('listitem', { name });
 
 describe('order page', () => {
   afterEach(() => {
@@ -56,7 +65,7 @@ describe('order page', () => {
 
     renderApp('/orders/1042');
 
-    expect(await screen.findByText(sentence, { exact: true })).toBeVisible();
+    expect(await findPill(sentence)).toBeVisible();
   });
 
   it('names a line by its menu item id when the menu cannot be loaded', async () => {
@@ -84,9 +93,9 @@ describe('order page', () => {
     renderApp('/orders/1042');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading order');
+    expect(screen.getByText('Loading order')).toHaveAttribute('role', 'status');
     expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading order')).not.toBeInTheDocument();
   });
 
   it('says the order could not be loaded, and loads it again on request', async () => {
@@ -134,11 +143,226 @@ describe('order page', () => {
       expect(reloads).toBe(1);
     });
     await waitFor(() => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading order')).not.toBeInTheDocument();
     });
 
     expect(screen.getByText('Waiting for the merchant')).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('live tracking on the order page', () => {
+  it("subscribes to the order's topic through /ws before it loads the order", async () => {
+    const happened: string[] = [];
+    serveOrder(order({ id: 1042 }));
+    server.use(
+      http.get('/api/order/v1/orders/:id', () => {
+        happened.push('load the order');
+        return HttpResponse.json(order({ id: 1042 }));
+      }),
+    );
+    const stomp = new FakeStomp({ autoConnect: false, onSubscribe: (topic) => happened.push(`subscribe to ${topic}`) });
+
+    renderApp('/orders/1042', { stomp });
+
+    expect(stomp.brokerURL).toBe(`${window.location.origin.replace(/^http/, 'ws')}/ws`);
+    expect(screen.getByText('Connecting')).toBeVisible();
+    stomp.connect();
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(happened).toEqual(['subscribe to /topic/orders/1042', 'load the order']);
+  });
+
+  it('counts a status message that arrives before the order has loaded', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const stomp = new FakeStomp({ autoConnect: false });
+    renderApp('/orders/1042', { stomp });
+
+    stomp.connect();
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    expect(step('Accepted')).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('moves the timeline as status messages arrive, each step with its time and actor', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED', createdAt: '2026-11-28T12:00:00Z' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(within(timeline()).getAllByRole('listitem').map((item) => item.getAttribute('aria-current'))).toEqual([
+      'step',
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'));
+
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(within(step('Placed')).getByText('12:00 PM · Customer')).toBeVisible();
+    expect(within(step('Accepted')).getByText('12:01 PM · Merchant')).toBeVisible();
+    expect(within(step('Preparing')).getByText('12:02 PM · Merchant')).toBeVisible();
+    expect(step('Preparing')).toHaveAttribute('aria-current', 'step');
+    for (const upcoming of ['Ready', 'Picked up', 'Delivered']) {
+      expect(within(step(upcoming)).getByText('Not yet')).toBeInTheDocument();
+    }
+  });
+
+  it('never moves backwards on a repeated or older status message', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'));
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:03:00Z'));
+
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(within(timeline()).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(step('Preparing')).getByText('12:02 PM · Merchant')).toBeVisible();
+    expect(within(step('Accepted')).getByText('Merchant')).toBeVisible();
+  });
+
+  it('reads a cancellation by the system as the merchant not accepting in time, and stops live tracking', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    stomp.send(statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z'));
+
+    expect(await findPill('Cancelled: the merchant did not accept in time')).toBeVisible();
+    expect(within(step('Cancelled')).getByText('12:05 PM · System')).toBeVisible();
+    expect(within(step('Cancelled')).getByText('The merchant did not accept in time.')).toBeVisible();
+    expect(within(timeline()).getAllByRole('listitem')).toHaveLength(2);
+    expect(stomp.active).toBe(false);
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
+  });
+
+  it('names who cancelled when the customer or the merchant did', async () => {
+    serveOrder(order({ id: 1042, status: 'ACCEPTED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Merchant accepted')).toBeVisible();
+
+    stomp.send(statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z'));
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(within(step('Cancelled')).getByText('12:05 PM · Customer')).toBeVisible();
+    expect(within(timeline()).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('reads Ready as finding a courier until a courier location arrives', async () => {
+    serveOrder(order({ id: 1042, status: 'READY', updatedAt: '2026-11-28T12:09:00Z' }));
+    const { stomp } = renderApp('/orders/1042');
+
+    expect(await findPill('Ready, finding a courier')).toBeVisible();
+    expect(within(step('Ready')).getByText('Finding a courier')).toBeVisible();
+    expect(within(step('Ready')).getByText('12:09 PM · Merchant')).toBeVisible();
+    stomp.send(locationMessage({ courierId: 7 }));
+
+    expect(await findPill('Courier on the way to the merchant')).toBeVisible();
+    expect(within(step('Ready')).queryByText('Finding a courier')).not.toBeInTheDocument();
+  });
+
+  it('shows whether live tracking is connected, and loads the order again after a reconnect', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Live');
+
+    stomp.drop();
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting');
+    // While the connection was down the merchant accepted and started preparing; no message reached the page.
+    serveOrder(order({ id: 1042, status: 'PREPARING', updatedAt: '2026-11-28T12:02:00Z' }));
+    stomp.connect();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Live');
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(stomp.subscriptions).toEqual(['/topic/orders/1042', '/topic/orders/1042']);
+  });
+
+  it('still loads the order when live tracking cannot connect, and loads it again once it does', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const stomp = new FakeStomp({ autoConnect: false });
+    renderApp('/orders/1042', { stomp });
+
+    stomp.drop();
+
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting');
+    // The merchant accepted between that load and the first subscription; no message reached the page.
+    serveOrder(order({ id: 1042, status: 'ACCEPTED' }));
+    stomp.connect();
+
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Live');
+  });
+
+  it('stops live tracking once the order is delivered', async () => {
+    serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('On its way to you')).toBeVisible();
+    expect(stomp.active).toBe(true);
+
+    stomp.send(statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'));
+
+    expect(await findPill('Delivered')).toBeVisible();
+    expect(within(step('Delivered')).getByText('12:30 PM · Courier')).toBeVisible();
+    expect(stomp.active).toBe(false);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it.each(['DELIVERED', 'CANCELLED'] as const)('stops live tracking when the order loads %s', async (status) => {
+    serveOrder(order({ id: 1042, status }));
+    const { stomp } = renderApp('/orders/1042');
+
+    expect(await screen.findByRole('list', { name: 'Order status' })).toBeVisible();
+    expect(stomp.active).toBe(false);
+  });
+
+  it('stops live tracking on leaving the page', async () => {
+    serveOrder(order({ id: 1042, merchantId: 1 }));
+    const { stomp, user } = renderApp('/orders/1042');
+    await user.click(await screen.findByRole('link', { name: 'Pizza Palace' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+    expect(stomp.active).toBe(false);
+  });
+
+  it('ignores a message it cannot read', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    stomp.send('not json');
+    stomp.send({ type: 'STATUS', orderId: 1042, status: 'LOST', actor: 'MERCHANT', at: '2026-11-28T12:01:00Z' });
+    stomp.send({ type: 'STATUS', orderId: 1042, status: 'ACCEPTED' });
+    stomp.send({ ...locationMessage(), lat: 'north' });
+    stomp.send({ type: 'PING' });
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Live');
+  });
+
+  it('follows the order its address names after moving to another order', async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    server.use(
+      http.get('/api/order/v1/orders/1043', () => HttpResponse.json(order({ id: 1043, status: 'READY' }))),
+    );
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+
+    act(() => {
+      window.history.pushState(null, '', '/orders/1043');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1043' })).toBeVisible();
+    expect(await findPill('Ready, finding a courier')).toBeVisible();
+    expect(stomp.subscriptions).toEqual(['/topic/orders/1042', '/topic/orders/1043']);
   });
 });
