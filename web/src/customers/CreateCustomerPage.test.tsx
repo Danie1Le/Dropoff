@@ -1,45 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it, vi } from 'vitest';
+import { HttpResponse } from 'msw/http';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { customer } from '../test/builders';
-import { serveMerchants } from '../test/handlers';
+import { problem, serveCreatedCustomer, serveMerchants } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
-import { server } from '../test/server';
 import { rememberCustomers } from '../test/storage';
-
-const CUSTOMERS = '/api/order/v1/customers';
-
-/**
- * Answers the create-customer request with `respond`, recording each request body. The merchant list the app opens
- * after a create answers empty.
- */
-function serveCreate(
-  respond: () => Response | Promise<Response> = () => HttpResponse.json(customer(), { status: 201 }),
-) {
-  const bodies: unknown[] = [];
-  server.use(
-    http.post(CUSTOMERS, async ({ request }) => {
-      bodies.push(await request.json());
-      return respond();
-    }),
-  );
-  serveMerchants();
-  return bodies;
-}
-
-function validationFailed(...errors: { field: string; message: string }[]) {
-  return HttpResponse.json(
-    {
-      type: 'about:blank',
-      title: 'Bad Request',
-      status: 400,
-      detail: 'The request has invalid fields.',
-      code: 'VALIDATION_FAILED',
-      errors,
-    },
-    { status: 400 },
-  );
-}
 
 /**
  * The map is laid out with no size in jsdom, so a click's offset from the top-left corner is its offset in pixels from
@@ -70,8 +35,13 @@ async function fillDetails(user: ReturnType<typeof renderApp>['user']) {
 }
 
 describe('create customer', () => {
+  // The merchant list the app opens after a create.
+  beforeEach(() => {
+    serveMerchants();
+  });
+
   it('creates a customer from a name, an address and a pin, makes them current and opens the merchants', async () => {
-    const bodies = serveCreate(() => HttpResponse.json(customer({ id: 7, name: 'Alex Jansen' }), { status: 201 }));
+    const bodies = serveCreatedCustomer(customer({ id: 7, name: 'Alex Jansen' }));
     const { user } = renderApp('/customers/new');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Create customer' })).toBeVisible();
@@ -89,7 +59,7 @@ describe('create customer', () => {
 
   it('replaces a remembered customer whose id the new customer reuses, as after a fresh database', async () => {
     rememberCustomers([{ id: 7, name: 'Old Name' }], 7);
-    serveCreate(() => HttpResponse.json(customer({ id: 7, name: 'Alex Jansen' }), { status: 201 }));
+    serveCreatedCustomer(customer({ id: 7, name: 'Alex Jansen' }));
     const { user } = renderApp('/customers/new');
 
     await fillDetails(user);
@@ -102,7 +72,7 @@ describe('create customer', () => {
   });
 
   it('sets the pin where the map is clicked inside the demo area', async () => {
-    const bodies = serveCreate();
+    const bodies = serveCreatedCustomer();
     const { user } = renderApp('/customers/new');
 
     await fillDetails(user);
@@ -139,7 +109,7 @@ describe('create customer', () => {
   });
 
   it('asks for every missing detail on submit, focusing the first, without sending anything', async () => {
-    const bodies = serveCreate();
+    const bodies = serveCreatedCustomer();
     const { user } = renderApp('/customers/new');
 
     await user.type(screen.getByLabelText('Address'), '   ');
@@ -169,7 +139,7 @@ describe('create customer', () => {
       'Enter an address, up to 500 characters.',
     ],
   ])('shows the service rejecting %s as a sentence under that field', async (_, error, label, sentence) => {
-    serveCreate(() => validationFailed(error));
+    serveCreatedCustomer(() => problem(400, 'VALIDATION_FAILED', [error]));
     const { user } = renderApp('/customers/new');
 
     await fillDetails(user);
@@ -184,11 +154,11 @@ describe('create customer', () => {
   });
 
   it('shows the service rejecting the coordinates as a sentence about the pin', async () => {
-    serveCreate(() =>
-      validationFailed(
+    serveCreatedCustomer(() =>
+      problem(400, 'VALIDATION_FAILED', [
         { field: 'lat', message: 'must be between -90 and 90' },
         { field: 'lng', message: 'must be between -180 and 180' },
-      ),
+      ]),
     );
     const { user } = renderApp('/customers/new');
 
@@ -201,16 +171,16 @@ describe('create customer', () => {
   });
 
   it.each([
-    ['a server error', () => HttpResponse.json({ code: 'INTERNAL_ERROR', status: 500 }, { status: 500 })],
-    ['a malformed request', () => HttpResponse.json({ code: 'MALFORMED_REQUEST', status: 400 }, { status: 400 })],
+    ['a server error', () => problem(500, 'INTERNAL_ERROR')],
+    ['a malformed request', () => problem(400, 'MALFORMED_REQUEST')],
     [
       'a validation error on an unknown field',
-      () => validationFailed({ field: 'nickname', message: 'must not be null' }),
+      () => problem(400, 'VALIDATION_FAILED', [{ field: 'nickname', message: 'must not be null' }]),
     ],
     ['no connection', () => HttpResponse.error()],
   ])('says the customer could not be created after %s, and creates it on the next try', async (_, failure) => {
     let calls = 0;
-    serveCreate(() => {
+    serveCreatedCustomer(() => {
       calls += 1;
       return calls === 1 ? failure() : HttpResponse.json(customer(), { status: 201 });
     });
@@ -234,7 +204,7 @@ describe('create customer', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const bodies = serveCreate(async () => {
+    const bodies = serveCreatedCustomer(async () => {
       await gate;
       return HttpResponse.json(customer(), { status: 201 });
     });
@@ -255,7 +225,7 @@ describe('create customer', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Storage is full', 'QuotaExceededError');
     });
-    const bodies = serveCreate();
+    const bodies = serveCreatedCustomer();
     const { user } = renderApp('/customers/new');
 
     await fillDetails(user);
@@ -268,7 +238,7 @@ describe('create customer', () => {
 
   it('keeps the customers created before and makes the new one current', async () => {
     rememberCustomers([{ id: 1, name: 'Sam Lee' }], 1);
-    serveCreate(() => HttpResponse.json(customer({ id: 7, name: 'Alex Jansen' }), { status: 201 }));
+    serveCreatedCustomer(customer({ id: 7, name: 'Alex Jansen' }));
     const { user } = renderApp('/customers/new');
 
     await fillDetails(user);

@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { orderApi } from '../api/clients';
-import type { components } from '../api/generated/order';
+import { orderApi, type Order } from '../api/clients';
 import { dataOf, problemOf } from '../api/request';
 import { useCustomers } from '../customers/customerStore';
 import { errorBanner } from '../ui/banner';
@@ -8,8 +7,6 @@ import { PendingButton } from '../ui/PendingButton';
 import { useOnePress } from '../ui/useOnePress';
 import { orderQuery } from './orderQuery';
 import type { OrderStatus } from './orderStatus';
-
-type Order = components['schemas']['OrderResponse'];
 
 /** Whether the cancel lost the race: order-service answers 409 with this code once the order is past Accepted. */
 function noLongerCancellable(failure: Error): boolean {

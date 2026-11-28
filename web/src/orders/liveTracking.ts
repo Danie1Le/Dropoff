@@ -1,7 +1,5 @@
-import type { components } from '../api/generated/order';
+import type { Order } from '../api/clients';
 import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type OrderStatus } from './orderStatus';
-
-type Order = components['schemas']['OrderResponse'];
 
 /** Who can change an order's status, as order-service names them. */
 export const ACTORS = ['CUSTOMER', 'MERCHANT', 'COURIER', 'SYSTEM'] as const;

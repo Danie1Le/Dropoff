@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { components } from '../api/generated/order';
+import type { Order } from '../api/clients';
 import { problemOf } from '../api/request';
 import { useMenu, type Menu } from '../merchants/useMenu';
 import { NotFoundPage } from '../NotFoundPage';
@@ -18,8 +18,6 @@ import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
 import { useOrderTopic, type Connection } from './orderTopic';
 import { StatusPill } from './StatusPill';
-
-type Order = components['schemas']['OrderResponse'];
 
 /**
  * An order's page, at an address that can be reloaded or shared: the order tracked live (M9-5), with its status

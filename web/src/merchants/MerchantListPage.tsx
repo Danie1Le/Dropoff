@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { merchantApi } from '../api/clients';
-import type { components } from '../api/generated/merchant';
+import { merchantApi, type MerchantPage } from '../api/clients';
 import { dataOf } from '../api/request';
 import { LoadFailed } from '../ui/LoadFailed';
 import { liftOnHover } from '../ui/motion';
@@ -9,8 +8,6 @@ import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { pill } from '../ui/pill';
 import { ReloadButton } from '../ui/ReloadButton';
-
-type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
 
 /** Merchants per page: fills whole rows of the one-, two- and three-column grid. */
 const PAGE_SIZE = 12;

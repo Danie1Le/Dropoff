@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { components } from '../api/generated/merchant';
+import type { Merchant } from '../api/clients';
 import { courierDot, deliveryPin, lastSeenText, merchantSquare } from '../map/markers';
 import { useLeafletMap } from '../map/useLeafletMap';
 import { useMarker } from '../map/useMarker';
 import { courierOnMap, isFinal, type CourierOnMap, type Tracking } from './liveTracking';
-
-type Merchant = components['schemas']['MerchantResponse'];
 
 /**
  * The order on a map (spec #163, DESIGN.md Map): the merchant, the delivery address and, from the first courier
