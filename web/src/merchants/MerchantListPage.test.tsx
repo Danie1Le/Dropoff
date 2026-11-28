@@ -1,6 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { merchant, merchantPage } from '../test/builders';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -60,6 +61,10 @@ function heldReload() {
 }
 
 describe('merchant list', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
   it('shows each merchant with its address and whether it is open', async () => {
     serveMerchantPages({
       0: merchantPage([
@@ -230,5 +235,32 @@ describe('merchant list', () => {
     await user.click(screen.getByRole('link', { name: 'Go to the first page' }));
 
     expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+  });
+
+  it('keeps showing the merchants when loading them again in the background fails', async () => {
+    let calls = 0;
+    serveMerchantsAfter(
+      () => HttpResponse.json(merchantPage([merchant({ name: 'Pizza Palace' })])),
+      () => {
+        calls += 1;
+        return HttpResponse.json({ code: 'INTERNAL_ERROR' }, { status: 500 });
+      },
+    );
+    renderApp('/');
+    expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+
+    // Coming back to the tab loads the list again (TanStack Query's refetch on window focus).
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => {
+      expect(calls).toBe(1);
+    });
+    // Let the failed answer reach the screen.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

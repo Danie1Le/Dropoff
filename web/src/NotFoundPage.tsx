@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { textLink } from './ui/link';
 
 /** Shown for any URL the app has no route for, since nginx answers every unknown path with the app. */
 export function NotFoundPage() {
@@ -8,7 +9,7 @@ export function NotFoundPage() {
       <h1 className="text-h1 font-medium">Page not found</h1>
       <p className="mt-4">
         There is nothing at this address.{' '}
-        <Link to="/" className="text-accent hover:underline">
+        <Link to="/" className={textLink}>
           Browse merchants
         </Link>
       </p>

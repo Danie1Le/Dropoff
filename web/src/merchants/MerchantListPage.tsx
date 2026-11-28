@@ -3,8 +3,12 @@ import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { merchantApi } from '../api/clients';
 import type { components } from '../api/generated/merchant';
-import { errorBanner } from '../ui/banner';
+import { dataOf } from '../api/request';
 import { secondaryButton } from '../ui/buttons';
+import { LoadFailed } from '../ui/LoadFailed';
+import { textLink } from '../ui/link';
+import { pill } from '../ui/pill';
+import { ReloadButton } from '../ui/ReloadButton';
 
 type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
 
@@ -24,13 +28,7 @@ export function MerchantListPage() {
   const page = pageFrom(searchParams);
   const merchants = useQuery({
     queryKey: ['merchants', page],
-    queryFn: async () => {
-      const { data, response } = await merchantApi.GET('/merchants', {
-        params: { query: { page: page - 1, size: PAGE_SIZE } },
-      });
-      if (!data) throw new Error(`GET /merchants answered ${String(response.status)}`);
-      return data;
-    },
+    queryFn: () => dataOf(merchantApi.GET('/merchants', { params: { query: { page: page - 1, size: PAGE_SIZE } } })),
     placeholderData: keepPreviousData,
   });
   const heading = useFocusOnPageChange(merchants.data?.page.number);
@@ -67,31 +65,18 @@ function useFocusOnPageChange(shownPage: number | undefined) {
 
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of merchants. */
 function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage> }) {
-  // aria-disabled, not disabled, so the button keeps focus while it reloads. Reloading from the error banner shows
-  // the loading placeholders (a failed query with no data goes back to pending); the empty state keeps its data.
-  const reload = (
-    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <button
-        type="button"
-        aria-disabled={merchants.isFetching}
-        className={secondaryButton}
-        onClick={() => {
-          if (!merchants.isFetching) void merchants.refetch();
-        }}
-      >
-        Reload merchants
-      </button>
-      {merchants.isFetching && <p role="status">Loading merchants</p>}
-    </div>
-  );
-
-  if (merchants.isPending) return <Loading />;
-  if (merchants.isError) {
-    return (
-      <div role="alert" className={errorBanner}>
-        <p>Merchants could not be loaded; check that the services are running, then reload them.</p>
-        {reload}
-      </div>
+  // Branch on the data, not the status: a failed background reload (window focus) sets the status to error but keeps
+  // the merchants loaded, and the list stays. Reloading from the error banner shows the loading placeholders (a
+  // failed query with no data goes back to pending); the empty state keeps its data.
+  if (!merchants.data) {
+    return merchants.isError ? (
+      <LoadFailed
+        message="Merchants could not be loaded; check that the services are running, then reload them."
+        query={merchants}
+        noun="merchants"
+      />
+    ) : (
+      <Loading />
     );
   }
   const { content, page: meta } = merchants.data;
@@ -100,7 +85,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
     return (
       <div>
         <p>There are no merchants yet.</p>
-        {reload}
+        <ReloadButton query={merchants} noun="merchants" />
       </div>
     );
   }
@@ -108,7 +93,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
     return (
       <p>
         This page is past the last merchant.{' '}
-        <Link to="?page=1" className="text-accent hover:underline">
+        <Link to="?page=1" className={textLink}>
           Go to the first page
         </Link>
       </p>
@@ -127,11 +112,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
               <h2 id={`merchant-${String(m.id)}`} className="text-2xl font-medium">
                 {m.name}
               </h2>
-              <span
-                className={`mt-1 shrink-0 rounded-full border border-line px-3 py-1 text-label font-medium ${
-                  m.open ? 'text-ink' : 'text-muted'
-                }`}
-              >
+              <span className={`mt-1 ${pill} ${m.open ? 'text-ink' : 'text-muted'}`}>
                 {m.open ? 'Open' : 'Closed'}
               </span>
             </div>
