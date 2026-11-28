@@ -175,6 +175,8 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
                 key={item.id}
                 item={item}
                 quantity={orderable(item) ? quantityOf(item) : null}
+                // What is being placed is what the page shows: no changes until the answer arrives.
+                locked={place.isPending}
                 onQuantity={(quantity) => {
                   const next = { ...quantities, [item.id ?? 0]: quantity };
                   setQuantities(next);
@@ -213,16 +215,18 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
 }
 
 /**
- * One menu item: name, price and, when it can be ordered (`quantity` not null), a stepper for how many. An item that
- * is unavailable says so.
+ * One menu item: name, price and, when it can be ordered (`quantity` not null), a stepper for how many, which does
+ * nothing while `locked`. An item that is unavailable says so.
  */
 function MenuRow({
   item,
   quantity,
+  locked,
   onQuantity,
 }: {
   item: MenuItem;
   quantity: number | null;
+  locked: boolean;
   onQuantity: (quantity: number) => void;
 }) {
   const nameId = `menu-item-${String(item.id)}`;
@@ -237,7 +241,13 @@ function MenuRow({
       <div className="flex items-center gap-4">
         <span className="tabular-nums">{formatCents(item.priceCents ?? 0)}</span>
         {quantity !== null && (
-          <QuantityStepper name={item.name ?? ''} quantity={quantity} max={MAX_QUANTITY} onChange={onQuantity} />
+          <QuantityStepper
+            name={item.name ?? ''}
+            quantity={quantity}
+            max={MAX_QUANTITY}
+            disabled={locked}
+            onChange={onQuantity}
+          />
         )}
       </div>
     </li>

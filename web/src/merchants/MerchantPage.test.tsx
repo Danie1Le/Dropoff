@@ -447,6 +447,47 @@ describe('merchant page', () => {
     expect(placements[1]?.key).not.toBe(placements[0]?.key);
   });
 
+  it('holds the quantities while the order is being placed, so the order placed is the one shown', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const placements = servePlace(async () => {
+      await held;
+      return placed();
+    });
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    const addPepperoni = screen.getByRole('button', { name: 'Add one Pepperoni' });
+    const removeMargherita = screen.getByRole('button', { name: 'Remove one Margherita' });
+    expect(addPepperoni).toHaveAttribute('aria-disabled', 'true');
+    expect(removeMargherita).toHaveAttribute('aria-disabled', 'true');
+    await user.click(addPepperoni);
+    await user.click(removeMargherita);
+
+    expect(within(row('Pepperoni')).getByText('0')).toBeVisible();
+    expect(within(row('Margherita')).getByText('1')).toBeVisible();
+    expect(screen.getByText('Total $10.99')).toBeVisible();
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+    expect(placements[0]?.body).toMatchObject({ lines: [{ menuItemId: 11, quantity: 1 }] });
+  });
+
+  it('lets the quantities change again after placing fails', async () => {
+    servePlace(() => HttpResponse.error());
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByRole('alert');
+    await add(user, 'Pepperoni');
+
+    expect(screen.getByText('Total $23.98')).toBeVisible();
+  });
+
   it('holds a quantity at 999, the most order-service accepts', async () => {
     rememberQuantities(1, { 11: 998 });
     const { user } = await openMenu();

@@ -1,23 +1,25 @@
 /**
  * Minus / number / plus for how many of something (DESIGN.md, Quantity stepper): 44px round buttons named after what
- * they count ("Remove one Margherita"), held between 0 and `max`.
+ * they count ("Remove one Margherita"), held between 0 and `max`. Both buttons are aria-disabled while `disabled`.
  */
 export function QuantityStepper({
   name,
   quantity,
   max,
+  disabled = false,
   onChange,
 }: {
   name: string;
   quantity: number;
   max: number;
+  disabled?: boolean;
   onChange: (quantity: number) => void;
 }) {
   return (
     <div className="flex items-center">
       <StepButton
         label={`Remove one ${name}`}
-        disabled={quantity === 0}
+        disabled={disabled || quantity === 0}
         onPress={() => {
           onChange(quantity - 1);
         }}
@@ -28,7 +30,7 @@ export function QuantityStepper({
       </span>
       <StepButton
         label={`Add one ${name}`}
-        disabled={quantity === max}
+        disabled={disabled || quantity === max}
         onPress={() => {
           onChange(quantity + 1);
         }}
