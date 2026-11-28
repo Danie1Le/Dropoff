@@ -171,6 +171,28 @@ describe('live tracking fold', () => {
     expect(tracking.steps.at(-1)?.actor).toBe('SYSTEM');
   });
 
+  it('learns who cancelled from a cancellation message that arrives after the cancelled order was loaded', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED' }),
+      loaded({ status: 'CANCELLED' }),
+      statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:05:00Z'),
+    );
+
+    expect(tracking.steps).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'CANCELLED', at: '2026-11-28T12:05:00Z', actor: 'MERCHANT' },
+    ]);
+  });
+
+  it('keeps the first cancellation message when a second names another actor', () => {
+    const tracking = fold(
+      statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:05:00Z'),
+      statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:06:00Z'),
+    );
+
+    expect(tracking.steps.at(-1)).toEqual({ status: 'CANCELLED', at: '2026-11-28T12:05:00Z', actor: 'MERCHANT' });
+  });
+
   it('keeps the Accepted step an older load or message knows when the cancellation was folded first', () => {
     const cancelled = statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z');
 

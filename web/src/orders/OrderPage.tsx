@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useReducer, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { components } from '../api/generated/order';
 import { problemOf } from '../api/request';
@@ -11,6 +11,7 @@ import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { pill } from '../ui/pill';
+import { CancelOrder } from './CancelOrder';
 import { describeStatus, isFinal, NOTHING_YET, track, type Tracking } from './liveTracking';
 import { OrderMap } from './OrderMap';
 import { orderQuery } from './orderQuery';
@@ -130,6 +131,8 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
  */
 function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu | undefined }) {
   const { order } = tracking;
+  // Where focus goes when Cancel order disappears with its outcome.
+  const statusHeading = useRef<HTMLHeadingElement>(null);
   const nameOf = (menuItemId: number | undefined) =>
     menu?.items.find((item) => item.id === menuItemId)?.name ?? `Menu item ${String(menuItemId)}`;
   const label = describeStatus(tracking)?.label;
@@ -146,7 +149,12 @@ function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu
           </p>
         )}
       </div>
-      <OrderTimeline tracking={tracking} />
+      <CancelOrder
+        order={order}
+        status={tracking.steps.at(-1)?.status}
+        onOutcome={() => statusHeading.current?.focus()}
+      />
+      <OrderTimeline tracking={tracking} headingRef={statusHeading} />
       <section aria-labelledby="order-lines" className="mt-8">
         <h2 id="order-lines" className="text-2xl font-medium">
           Order lines

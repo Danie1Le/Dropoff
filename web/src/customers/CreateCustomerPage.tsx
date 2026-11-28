@@ -6,9 +6,9 @@ import { orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
 import { errorBanner } from '../ui/banner';
-import { primaryButton } from '../ui/buttons';
 import { FieldError } from '../ui/FieldError';
 import { fieldErrorId } from '../ui/fieldErrorId';
+import { PendingButton } from '../ui/PendingButton';
 import { addCustomer, returnPathFrom } from './customerStore';
 import { PinPicker } from './PinPicker';
 
@@ -127,16 +127,9 @@ export function CreateCustomerPage() {
             The customer could not be created; check that the services are running, then try again.
           </p>
         )}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button
-            type="submit"
-            aria-disabled={create.isPending}
-            className={primaryButton}
-          >
-            Create customer
-          </button>
-          {create.isPending && <p role="status">Creating customer</p>}
-        </div>
+        <PendingButton variant="primary" type="submit" pending={create.isPending} pendingText="Creating customer">
+          Create customer
+        </PendingButton>
       </form>
     </>
   );

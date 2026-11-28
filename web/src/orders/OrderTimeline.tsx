@@ -25,7 +25,14 @@ const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digi
  * when known, then the steps still to come. The current step carries what the customer most wants to know about it:
  * whether a courier is on the way yet, or why the order was cancelled.
  */
-export function OrderTimeline({ tracking }: { tracking: Tracking }) {
+export function OrderTimeline({
+  tracking,
+  headingRef,
+}: {
+  tracking: Tracking;
+  /** For focusing the heading, as the place to land when a control above it goes (it takes focus from code only). */
+  headingRef?: React.Ref<HTMLHeadingElement>;
+}) {
   const { steps } = tracking;
   const current = steps.at(-1);
   const upcoming =
@@ -33,7 +40,7 @@ export function OrderTimeline({ tracking }: { tracking: Tracking }) {
   const note = describeStatus(tracking)?.note;
   return (
     <section aria-labelledby="order-status" className="mt-8">
-      <h2 id="order-status" className="text-2xl font-medium">
+      <h2 id="order-status" ref={headingRef} tabIndex={-1} className="text-2xl font-medium">
         Order status
       </h2>
       <ol aria-labelledby="order-status" className="mt-4">

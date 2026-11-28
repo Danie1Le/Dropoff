@@ -9,12 +9,13 @@ import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../cust
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
 import { errorBanner } from '../ui/banner';
-import { primaryButton } from '../ui/buttons';
 import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
+import { PendingButton } from '../ui/PendingButton';
 import { QuantityStepper } from '../ui/QuantityStepper';
+import { useOnePress } from '../ui/useOnePress';
 import {
   forgetDraft,
   MAX_QUANTITY,
@@ -100,8 +101,6 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   const { current: customer } = useCustomers();
   const [quantities, setQuantities] = useState(() => savedQuantities(merchantId));
   const attempt = useRef<Attempt | null>(savedAttempt(merchantId));
-  // Set from the press until the answer, so a double click sends one request: isPending only updates on the next render.
-  const sending = useRef(false);
 
   const orderable = (item: MenuItem) => merchant.open === true && item.available === true;
   const quantityOf = (item: MenuItem) => quantities[item.id ?? 0] ?? 0;
@@ -123,6 +122,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
       }
     },
   });
+  const send = useOnePress(place);
 
   /** The key for this order: the last attempt's when the order is unchanged since, a new one otherwise. */
   function keyFor(body: PlaceOrder) {
@@ -135,22 +135,14 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   }
 
   function placeOrder() {
-    if (sending.current || lines.length === 0) return;
+    if (lines.length === 0) return;
     if (!customer) {
       // Back to this menu once the customer is created, where the quantities chosen are kept (orderDraft).
       void navigate(CREATE_CUSTOMER_PATH, { state: createCustomerState(location.pathname) });
       return;
     }
     const body = { customerId: customer.id, merchantId, lines };
-    sending.current = true;
-    place.mutate(
-      { body, key: keyFor(body) },
-      {
-        onSettled: () => {
-          sending.current = false;
-        },
-      },
-    );
+    send({ body, key: keyFor(body) });
   }
 
   const failure = place.error
@@ -209,17 +201,15 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
           <div className="mt-6 flex flex-col gap-4">
             <p className="text-lg font-medium tabular-nums">Total {formatCents(totalCents)}</p>
             {lines.length === 0 && <p>Choose at least one menu item.</p>}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <button
-                type="button"
-                aria-disabled={place.isPending || lines.length === 0}
-                onClick={placeOrder}
-                className={primaryButton}
-              >
-                Place order
-              </button>
-              {place.isPending && <p role="status">Placing order</p>}
-            </div>
+            <PendingButton
+              variant="primary"
+              pending={place.isPending}
+              pendingText="Placing order"
+              blocked={lines.length === 0}
+              onClick={placeOrder}
+            >
+              Place order
+            </PendingButton>
           </div>
         )}
       </section>

@@ -2,13 +2,15 @@ import { ReconnectionTimeMode } from '@stomp/stompjs';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { switchCustomer } from '../customers/customerStore';
 import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
 import { FakeStomp } from '../test/fakeStomp';
 import { problem, serveOrder } from '../test/handlers';
 import { markerPosition } from '../test/leaflet';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import { rememberCustomers } from '../test/storage';
 
 /** The status pill: the status in words, which the timeline (an `ol`) may repeat as a step name. */
 function findPill(text: string) {
@@ -544,5 +546,237 @@ describe('courier on the map', () => {
     expect(await findPill('Delivered')).toBeVisible();
     expect(within(orderMap()).queryByRole('img', { name: /Courier/ })).not.toBeInTheDocument();
     expect(within(orderMap()).getByRole('img', { name: 'Delivery address' })).toBeInTheDocument();
+  });
+});
+
+describe('cancelling an order on the order page', () => {
+  const CANCEL = '/api/order/v1/customers/:customerId/orders/:orderId/cancel';
+  const cancelOrder = () => screen.getByRole('button', { name: 'Cancel order' });
+  const cancelOffered = () => screen.queryByRole('button', { name: 'Cancel order' }) !== null;
+  const cancelled = () => HttpResponse.json(order({ id: 1042, status: 'CANCELLED', updatedAt: '2026-11-28T12:05:00Z' }));
+
+  /** Holds each cancel's answer until `answer()` is called, noting each request's path meanwhile. */
+  function holdCancel() {
+    const paths: string[] = [];
+    let release = () => {};
+    server.use(
+      http.post(CANCEL, async ({ request }) => {
+        paths.push(new URL(request.url).pathname);
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return cancelled();
+      }),
+    );
+    return {
+      paths,
+      answer: () => {
+        release();
+      },
+    };
+  }
+
+  const STARTED_PREPARING = 'The merchant has started preparing this order, so it can no longer be cancelled.';
+  const TRY_AGAIN = 'The order could not be cancelled; check that the services are running, then cancel it again.';
+
+  beforeEach(() => {
+    rememberCustomers([{ id: 5, name: 'Ada' }], 5);
+  });
+
+  it.each([
+    ['PLACED', 'Waiting for the merchant', true],
+    ['ACCEPTED', 'Merchant accepted', true],
+    ['PREPARING', 'Being prepared', false],
+    ['READY', 'Ready, finding a courier', false],
+    ['PICKED_UP', 'On its way to you', false],
+    ['DELIVERED', 'Delivered', false],
+    ['CANCELLED', 'Cancelled', false],
+  ] as const)('offers Cancel order only while the order is Placed or Accepted: %s', async (status, pill, offered) => {
+    serveOrder(order({ id: 1042, customerId: 5, status }));
+
+    renderApp('/orders/1042');
+
+    expect(await findPill(pill)).toBeVisible();
+    expect(cancelOffered()).toBe(offered);
+  });
+
+  it("offers no Cancel order on another customer's order", async () => {
+    rememberCustomers([{ id: 6, name: 'Grace' }], 6);
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+
+    renderApp('/orders/1042');
+
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(cancelOffered()).toBe(false);
+  });
+
+  it('hides Cancel order once the merchant starts preparing', async () => {
+    serveOrder(order({ id: 1042, customerId: 5, status: 'ACCEPTED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    expect(cancelOrder()).toBeVisible();
+
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'));
+
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(cancelOffered()).toBe(false);
+  });
+
+  it('cancels the order for the current customer, and shows it as Cancelled', async () => {
+    const { paths, answer } = holdCancel();
+    serveOrder(order({ id: 1042, customerId: 5, status: 'ACCEPTED' }));
+    const { stomp, user } = renderApp('/orders/1042');
+    expect(await findPill('Merchant accepted')).toBeVisible();
+
+    await user.click(cancelOrder());
+    answer();
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(paths).toEqual(['/api/order/v1/customers/5/orders/1042/cancel']);
+    expect(within(timeline()).getAllByRole('listitem')).toHaveLength(3);
+    expect(cancelOffered()).toBe(false);
+    expect(stomp.active).toBe(false);
+  });
+
+  it('moves focus to the order status and announces the cancellation once', async () => {
+    const { answer } = holdCancel();
+    serveOrder(order({ id: 1042, customerId: 5, status: 'ACCEPTED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    cancelOrder().focus();
+
+    await user.keyboard('{Enter}');
+    answer();
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Order status' })).toHaveFocus();
+    expect(screen.getByText('Order cancelled')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  // order-service answers 200 with the unchanged order when it is already cancelled, so the answer says nothing about
+  // who cancelled it: only a STATUS message does.
+  it('names who cancelled from the status message, which arrives before the answer', async () => {
+    const { answer } = holdCancel();
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { stomp, user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    await user.click(cancelOrder());
+    stomp.send(statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:05:00Z'));
+    answer();
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText('Cancelling order')).not.toBeInTheDocument();
+    });
+    expect(within(step('Cancelled')).getByText('12:05 PM · Merchant')).toBeVisible();
+    expect(within(timeline()).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('names nobody as the canceller when no status message arrived', async () => {
+    const { answer } = holdCancel();
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    await user.click(cancelOrder());
+    answer();
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(step('Cancelled')).not.toHaveTextContent(/Customer|Merchant|System/);
+  });
+
+  it('sends one cancel for a double press', async () => {
+    const { paths, answer } = holdCancel();
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    await user.dblClick(cancelOrder());
+
+    expect(screen.getByText('Cancelling order')).toHaveAttribute('role', 'status');
+    expect(cancelOrder()).toHaveAttribute('aria-disabled', 'true');
+    answer();
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(paths).toHaveLength(1);
+  });
+
+  it('says why when the merchant started preparing first, and loads the order again', async () => {
+    server.use(http.post(CANCEL, () => problem(409, 'INVALID_STATUS_TRANSITION')));
+    serveOrder(order({ id: 1042, customerId: 5, status: 'ACCEPTED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    // The merchant started preparing; no message has reached the page yet.
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PREPARING' }));
+
+    await user.click(cancelOrder());
+
+    expect(await screen.findByText(STARTED_PREPARING)).toHaveAttribute('aria-live', 'polite');
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(cancelOffered()).toBe(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Order status' })).toHaveFocus();
+  });
+
+  it('says the order could not be cancelled when the services cannot be reached, and lets the customer try again', async () => {
+    let calls = 0;
+    server.use(
+      http.post(CANCEL, () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.error() : cancelled();
+      }),
+    );
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    await user.click(cancelOrder());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRY_AGAIN);
+    await user.click(cancelOrder());
+
+    expect(await findPill('Cancelled')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stops asking to cancel again once the order has moved on', async () => {
+    server.use(http.post(CANCEL, () => HttpResponse.error()));
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { stomp, user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    await user.click(cancelOrder());
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRY_AGAIN);
+
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'));
+
+    expect(await findPill('Being prepared')).toBeVisible();
+    expect(cancelOffered()).toBe(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('stops asking to cancel again once the customer is switched', async () => {
+    rememberCustomers(
+      [
+        { id: 5, name: 'Ada' },
+        { id: 6, name: 'Grace' },
+      ],
+      5,
+    );
+    server.use(http.post(CANCEL, () => HttpResponse.error()));
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+    const { user } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    await user.click(cancelOrder());
+    expect(await screen.findByRole('alert')).toHaveTextContent(TRY_AGAIN);
+
+    act(() => {
+      switchCustomer(6);
+    });
+
+    await waitFor(() => {
+      expect(cancelOffered()).toBe(false);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
