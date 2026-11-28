@@ -1,5 +1,5 @@
 import type { components } from '../api/generated/order';
-import { statusText, type OrderStatus } from './orderStatus';
+import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type OrderStatus } from './orderStatus';
 
 type Order = components['schemas']['OrderResponse'];
 
@@ -34,7 +34,11 @@ export type LiveMessage = StatusMessage | LocationMessage;
 /** What the fold takes in: each live message, and the order each time it is loaded over REST. */
 export type TrackingEvent = LiveMessage | { type: 'ORDER'; order: Order };
 
-/** One step of the timeline: a status the order reached, with its time and actor when they are known. */
+/**
+ * One step of the timeline: a status the order reached, with its time and actor when they are known. Times come from
+ * STATUS messages, and Placed's from the order's `createdAt`; never from `updatedAt`, which also changes when a courier
+ * is assigned or unassigned.
+ */
 export interface Step {
   status: OrderStatus;
   at?: string | undefined;
@@ -74,8 +78,8 @@ const ACTOR_OF: Partial<Record<OrderStatus, Actor>> = {
 /**
  * The live tracking fold: folds one event into the tracking. Pure, so the rules are unit tested directly (spec #163,
  * testing seam 3). The status never moves backwards: a repeated or older status, from a message or from a reloaded
- * order, is ignored, and once the order is Delivered or Cancelled nothing changes it. So messages and loads may arrive
- * in any order, a message before the first load included.
+ * order, is ignored, and once the order is Delivered or Cancelled nothing moves it on (a cancelled order can still learn
+ * it had been accepted). So messages and loads may arrive in any order, a message before the first load included.
  */
 export function track(tracking: Tracking, event: TrackingEvent): Tracking {
   switch (event.type) {
@@ -89,7 +93,7 @@ export function track(tracking: Tracking, event: TrackingEvent): Tracking {
     case 'ORDER': {
       const { order } = event;
       const steps = order.status
-        ? advance(tracking.steps, { status: order.status, at: order.updatedAt, actor: ACTOR_OF[order.status] })
+        ? advance(tracking.steps, { status: order.status, actor: ACTOR_OF[order.status] })
         : tracking.steps;
       // The order says when it was placed, which a step filled in from a later message does not know.
       return {
@@ -127,18 +131,23 @@ export function describeStatus(tracking: Tracking): StatusWords | undefined {
   if (current.status === 'READY') {
     const courierOnTheWay = tracking.courier !== undefined || tracking.order?.courierId != null;
     const label = statusText('READY', courierOnTheWay);
-    return { label, note: courierOnTheWay ? label : 'Finding a courier' };
+    return { label, note: courierOnTheWay ? label : FINDING_A_COURIER };
   }
-  if (current.status === 'CANCELLED' && current.actor === 'SYSTEM') {
-    return { label: 'Cancelled: the merchant did not accept in time', note: 'The merchant did not accept in time.' };
-  }
+  if (current.status === 'CANCELLED' && current.actor === 'SYSTEM') return SYSTEM_CANCELLATION;
   return { label: statusText(current.status) };
 }
 
 /** Steps on to `step` unless it is not ahead of the current one, filling in the lifecycle steps passed on the way. */
 function advance(steps: Step[], step: Step): Step[] {
-  const current = steps.at(-1)?.status;
-  if (isFinalStatus(current)) return steps;
+  const last = steps.at(-1);
+  // An order is cancelled only from Placed or Accepted (order-service's OrderStatusRules). A cancellation folded before
+  // an older load or message can still learn the order had been accepted; nothing else changes a final order.
+  if (last?.status === 'CANCELLED') {
+    const learnsAccepted = step.status === 'ACCEPTED' && !steps.some((known) => known.status === 'ACCEPTED');
+    return learnsAccepted ? [...steps.slice(0, -1), step, last] : steps;
+  }
+  const current = last?.status;
+  if (current === 'DELIVERED') return steps;
   const from = current ? LIFECYCLE.indexOf(current) : -1;
   // A cancellation comes after whatever step the order was in, and an order is always placed before it is cancelled.
   const to = step.status === 'CANCELLED' ? Math.max(from + 1, 1) : LIFECYCLE.indexOf(step.status);
