@@ -651,7 +651,8 @@ describe('cancelling an order on the order page', () => {
     expect(paths).toEqual(['/api/order/v1/customers/5/orders/1042/cancel']);
     expect(within(timeline()).getAllByRole('listitem')).toHaveLength(3);
     expect(cancelOffered()).toBe(false);
-    expect(stomp.active).toBe(false);
+    // Still following, for the status message that names who cancelled.
+    expect(stomp.active).toBe(true);
   });
 
   it('moves focus to the order status and announces the cancellation once', async () => {
@@ -689,17 +690,46 @@ describe('cancelling an order on the order page', () => {
     expect(within(timeline()).getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('names nobody as the canceller when no status message arrived', async () => {
+  it('names the customer as the canceller from the status message that arrives after the answer', async () => {
     const { answer } = holdCancel();
     serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
-    const { user } = renderApp('/orders/1042');
+    const { stomp, user } = renderApp('/orders/1042');
     expect(await findPill('Waiting for the merchant')).toBeVisible();
 
     await user.click(cancelOrder());
     answer();
-
     expect(await findPill('Cancelled')).toBeVisible();
-    expect(step('Cancelled')).not.toHaveTextContent(/Customer|Merchant|System/);
+    stomp.send(statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z'));
+
+    expect(within(step('Cancelled')).getByText('12:05 PM · Customer')).toBeVisible();
+    expect(stomp.active).toBe(false);
+  });
+
+  it('stops waiting for the status message 15 s after the answer, naming nobody as the canceller', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { answer } = holdCancel();
+      serveOrder(order({ id: 1042, customerId: 5, status: 'PLACED' }));
+      const { stomp, user } = renderApp('/orders/1042');
+      expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+      await user.click(cancelOrder());
+      answer();
+      expect(await findPill('Cancelled')).toBeVisible();
+
+      act(() => {
+        vi.advanceTimersByTime(14_000);
+      });
+      expect(stomp.active).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+
+      expect(stomp.active).toBe(false);
+      expect(step('Cancelled')).not.toHaveTextContent(/Customer|Merchant|System/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sends one cancel for a double press', async () => {

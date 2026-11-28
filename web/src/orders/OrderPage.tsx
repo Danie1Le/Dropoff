@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Order } from '../api/clients';
 import { problemOf } from '../api/request';
@@ -18,6 +18,9 @@ import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
 import { useOrderTopic, type Connection } from './orderTopic';
 import { StatusPill } from './StatusPill';
+
+/** How long live tracking keeps following a cancelled order for its STATUS message after the cancel's answer (ms). */
+const CANCEL_MESSAGE_GRACE_MS = 15_000;
 
 /**
  * An order's page, at an address that can be reloaded or shared: the order tracked live (M9-5), with its status
@@ -50,7 +53,20 @@ function OrderTracking({ orderId }: { orderId: number }) {
   // Branch on the data, not the status: a failed background refetch sets the status to error but keeps the order
   // loaded, and the page keeps showing it.
   const notFound = !order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND';
-  const following = !notFound && !isFinal(tracking);
+  // The customer's own cancel is answered before, or after, the STATUS message that names who cancelled and when, so
+  // live tracking waits a while for that message after the answer (#191).
+  const [cancelAnswered, setCancelAnswered] = useState(false);
+  useEffect(() => {
+    if (!cancelAnswered) return;
+    const grace = setTimeout(() => {
+      setCancelAnswered(false);
+    }, CANCEL_MESSAGE_GRACE_MS);
+    return () => {
+      clearTimeout(grace);
+    };
+  }, [cancelAnswered]);
+  const awaitingCancelMessage = cancelAnswered && tracking.steps.at(-1)?.at === undefined;
+  const following = !notFound && (!isFinal(tracking) || awaitingCancelMessage);
   useOrderTopic(orderId, following, {
     // A courier location carries when it arrived: the map fades a courier that has gone quiet.
     onMessage: (message) => {
@@ -80,7 +96,13 @@ function OrderTracking({ orderId }: { orderId: number }) {
         )}
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
           {isLoaded(tracking) ? (
-            <OrderDetails tracking={tracking} menu={menu.data} />
+            <OrderDetails
+              tracking={tracking}
+              menu={menu.data}
+              onCancelled={() => {
+                setCancelAnswered(true);
+              }}
+            />
           ) : order.isError ? (
             <LoadFailed
               message="The order could not be loaded; check that the services are running, then reload it."
@@ -127,7 +149,15 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
  * the price it was ordered at, and the total is order-service's, never one added up here. Until the menu arrives (or
  * if it cannot be loaded) a line is named by its menu item id.
  */
-function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu | undefined }) {
+function OrderDetails({
+  tracking,
+  menu,
+  onCancelled,
+}: {
+  tracking: LoadedTracking;
+  menu: Menu | undefined;
+  onCancelled: () => void;
+}) {
   const { order } = tracking;
   // Where focus goes when Cancel order disappears with its outcome.
   const statusHeading = useRef<HTMLHeadingElement>(null);
@@ -150,6 +180,7 @@ function OrderDetails({ tracking, menu }: { tracking: LoadedTracking; menu: Menu
       <CancelOrder
         order={order}
         status={tracking.steps.at(-1)?.status}
+        onCancelled={onCancelled}
         onOutcome={() => statusHeading.current?.focus()}
       />
       <OrderTimeline tracking={tracking} headingRef={statusHeading} />

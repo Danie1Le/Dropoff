@@ -19,7 +19,8 @@ const NO_LONGER_CANCELLABLE = 'The merchant has started preparing this order, so
  * Cancel order (M9-7): offered to the order's own customer while the order is Placed or Accepted, the only statuses a
  * customer may cancel from. The cancelled order the service answers replaces the loaded one; who cancelled it is not
  * assumed, since order-service answers 200 with the unchanged order when someone else cancelled it first, so the
- * timeline learns it from the STATUS message only. A cancel that lost the race with the merchant says so, and the
+ * timeline learns it from the STATUS message only; `onCancelled` tells the page to keep following the order for that
+ * message, which may arrive after the answer. A cancel that lost the race with the merchant says so, and the
  * order is loaded again to show where it really is. `status` is the tracked status, which live messages keep newer
  * than the loaded `order`'s.
  *
@@ -29,10 +30,12 @@ const NO_LONGER_CANCELLABLE = 'The merchant has started preparing this order, so
 export function CancelOrder({
   order,
   status,
+  onCancelled,
   onOutcome,
 }: {
   order: Order;
   status: OrderStatus | undefined;
+  onCancelled: () => void;
   onOutcome: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -47,6 +50,7 @@ export function CancelOrder({
       ),
     onSuccess: (cancelled) => {
       queryClient.setQueryData(queryKey, cancelled);
+      onCancelled();
       onOutcome();
     },
     onError: (failure) => {
