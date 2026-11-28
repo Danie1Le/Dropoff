@@ -1,4 +1,4 @@
-import type { APIResponse } from '@playwright/test';
+import type { APIRequestContext, APIResponse } from '@playwright/test';
 import type { components as MerchantComponents } from '../src/api/generated/merchant';
 import type { components as OrderComponents } from '../src/api/generated/order';
 import { expect, test } from './fixtures';
@@ -15,6 +15,34 @@ type Offer = { offerId: number; orderId: number };
  */
 const KITCHEN = { lat: 30.2611, lng: -97.7522 };
 
+/**
+ * Waits until order-service has its own copy of `item` (ADR-0007), learnt over Kafka after merchant-service created
+ * it: until then an order for it is refused as MENU_ITEM_UNKNOWN. The probe orders the item from another open merchant,
+ * so once the copy exists it is refused as MENU_ITEM_WRONG_MERCHANT instead, and never places an order.
+ */
+async function untilOrderServiceKnows(request: APIRequestContext, item: MenuItem) {
+  const probe = await bodyOf<{ id: number }>(
+    request.post('/api/order/v1/customers', {
+      data: { name: 'Timeline Test Probe', address: '600 Congress Ave, Austin', ...KITCHEN },
+    }),
+  );
+  const merchants = await bodyOf<{ content?: Merchant[] }>(request.get('/api/merchant/v1/merchants?size=50'));
+  const elsewhere = merchants.content?.find((other) => other.open === true && other.id !== item.merchantId);
+  expect(elsewhere, 'another open merchant to probe with').toBeDefined();
+  await expect
+    .poll(
+      async () => {
+        const refused = await request.post('/api/order/v1/orders', {
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          data: { customerId: probe.id, merchantId: elsewhere?.id, lines: [{ menuItemId: item.id, quantity: 1 }] },
+        });
+        return ((await refused.json()) as { code?: string }).code;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe('MENU_ITEM_WRONG_MERCHANT');
+}
+
 /** The body of a 2xx response; anything else fails the test with the response's own words. */
 async function bodyOf<T>(pending: Promise<APIResponse>): Promise<T> {
   const response = await pending;
@@ -26,9 +54,9 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
   page,
   request,
 }) => {
-  // Kafka hand-offs and dispatch sit between the steps. The budget covers every wait below (140 s of polls plus 5 s per
+  // Kafka hand-offs and dispatch sit between the steps. The budget covers every wait below (170 s of polls plus 5 s per
   // assertion), so a stalled step fails with its own message rather than the test's timeout.
-  test.setTimeout(240_000);
+  test.setTimeout(270_000);
   // A merchant of its own, so no simulator merchant bot (they work only the merchants they seeded) accepts the order.
   const merchant = await bodyOf<Merchant>(
     request.post('/api/merchant/v1/merchants', {
@@ -36,7 +64,7 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
     }),
   );
   const merchantId = String(merchant.id);
-  await bodyOf<MenuItem>(
+  const taco = await bodyOf<MenuItem>(
     request.post(`/api/merchant/v1/merchants/${merchantId}/menu-items`, {
       data: { name: 'Test taco', priceCents: 499 },
     }),
@@ -45,6 +73,7 @@ test('an order placed in the app is tracked live to Delivered as the merchant an
   await expect
     .poll(async () => (await request.get(`/api/order/v1/merchants/${merchantId}/orders`)).status(), { timeout: 30_000 })
     .toBe(200);
+  await untilOrderServiceKnows(request, taco);
 
   // The customer orders in the browser, creating themselves on the way.
   await page.goto(`/merchants/${merchantId}`);
