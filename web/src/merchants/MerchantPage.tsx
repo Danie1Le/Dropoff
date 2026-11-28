@@ -144,8 +144,8 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     send({ body, key: keyFor(body) });
   }
 
-  const failureCode = place.error ? problemOf(place.error)?.code : undefined;
-  const failure = place.error ? (PLACE_ERRORS.get(failureCode ?? '')?.sentence ?? PLACE_FAILED) : null;
+  const failureCode = place.error && problemOf(place.error)?.code;
+  const failure = place.error && (PLACE_ERRORS.get(failureCode ?? '')?.sentence ?? PLACE_FAILED);
 
   return (
     <>
