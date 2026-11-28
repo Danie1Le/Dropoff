@@ -80,8 +80,7 @@ function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   return (
     <>
       <OrderRows orders={content} busy={orders.isPlaceholderData} />
-      {/* Numbered from the page shown, not the address, so it stays true while the next page loads. */}
-      <PageLinks page={meta.number + 1} totalPages={meta.totalPages} label="Order pages" />
+      <PageLinks shown={meta} label="Order pages" />
     </>
   );
 }
@@ -98,7 +97,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             key={order.id}
             aria-labelledby={labelId}
             // Two lines, the same at every width: order and total, then merchant and status.
-            className="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4"
+            className="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 transition duration-150 ease-out hover:-translate-y-0.5"
           >
             {/* The link covers the whole row, so the row opens from anywhere on it. */}
             <Link
@@ -123,7 +122,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
  * of several ids at once, so each merchant on the page is loaded once (not once per order) and kept across pages.
  */
 function useMerchantNames(orders: Order[]): Map<number | undefined, string | undefined> {
-  const ids = [...new Set(orders.map((order) => order.merchantId))].filter((id) => id !== undefined);
+  const ids = [...new Set(orders.flatMap((order) => order.merchantId ?? []))];
   return useQueries({
     queries: ids.map((id) => ({
       queryKey: ['merchant', id],

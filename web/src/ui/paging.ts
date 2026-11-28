@@ -1,9 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-/**
- * The 1-based page in the address (`?page=2`); anything that is not a page the services accept reads as 1. The
- * merchant list and Your orders page the same way.
- */
+/** The 1-based page in the address (`?page=2`) of a paged list; anything that is not a page the services accept reads as 1. */
 export function pageFrom(params: URLSearchParams): number {
   const page = Number(params.get('page'));
   // The services take a zero-based page that fits a Java int.

@@ -3,10 +3,13 @@ import { secondaryButton } from './buttons';
 import { textLink } from './link';
 
 /**
- * "Page 2 of 3" with links to the pages either side, kept in the address so a page can be reloaded or shared. `label`
- * names the navigation ("Merchant pages").
+ * "Page 2 of 3" with links to the pages either side, kept in the address so a page can be reloaded or shared. `shown`
+ * is the page metadata of the page on screen (Spring's zero-based `number`): numbering from it rather than the address
+ * keeps the line true while the next page loads. `label` names the navigation ("Merchant pages").
  */
-export function PageLinks({ page, totalPages, label }: { page: number; totalPages: number; label: string }) {
+export function PageLinks({ shown, label }: { shown: { number: number; totalPages: number }; label: string }) {
+  const page = shown.number + 1;
+  const { totalPages } = shown;
   return (
     <nav aria-label={label} className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted">

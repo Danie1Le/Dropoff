@@ -93,8 +93,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
           </li>
         ))}
       </ul>
-      {/* Numbered from the page shown, not the address, so it stays true while the next page loads. */}
-      <PageLinks page={meta.number + 1} totalPages={meta.totalPages} label="Merchant pages" />
+      <PageLinks shown={meta} label="Merchant pages" />
     </>
   );
 }
