@@ -122,8 +122,9 @@ the baseline.
 | Orders READY at run end (order_db `orders` count, `status = 'READY'`) | 15,697, 15,777, 15,847 | 15,777 |
 
 This p95 doesn't measure dispatch. The timer records an order only when a courier accepts it. With 30 couriers, all 30
-were BUSY at the end of every run, about 27 orders were dispatched in 10 minutes, and about 15,800 stayed READY at the end (the order_db count above;
-the Prometheus peak is lower, 13,669; the two are different sources, read at different times, and not reconciled here).
+were BUSY at the end of every run, about 27 orders were dispatched in 10 minutes, and about 15,800 stayed READY at the
+end (the order_db count above). The Prometheus peak is lower, 13,669. The two come from different sources, read at
+different times, and are not reconciled here.
 The few orders that got a courier turned READY just as a courier came free, so their p95 is a couple of seconds. The
 rest never got one: about 27 of roughly 16,500 placed orders (under 0.2%) were accepted by a courier.
 
@@ -134,8 +135,9 @@ courier-capacity number. M7-3/4 compare it only between runs with the same couri
 
 ### Top 5 queries by total time
 
-The median of the 3 runs for each statement. The five statements and their order were the same in all 3 runs of a scenario, except `place-orders` run 3, where ranks 3
-and 4 swap (`update order_lines` 2,988 ms above `insert into orders` 2,981 ms).
+Each row is the median of the 3 runs for that statement. The five statements and their order were the same in all 3
+runs of a scenario, except `place-orders` run 3, where ranks 3 and 4 swap (`update order_lines` 2,988 ms above
+`insert into orders` 2,981 ms).
 
 `place-orders` (one run places about 16,500 orders):
 
@@ -191,7 +193,11 @@ Three changes in one PR, all in order-service and all aimed at the targets above
 the existing tests pass unchanged, and two new `OrderListRepositoryIT` cases pin the history order (ties broken by the
 newest id) and the totals on every page.
 
-This PR departs from #122 ("each optimization its own PR", one thing at a time) and makes three changes. Re-measuring takes about an hour per scenario on this host, and the line change and the status change both sit on the same `POST /orders` path, so splitting them would have meant re-measuring `place-orders` for each. The k6 `place-orders` p50 gain therefore cannot be split between the two changes. The per-statement `pg_stat_statements` numbers below show each statement separately; use them as the evidence for each change.
+This PR departs from #122 ("each optimization its own PR", one thing at a time) and makes three changes. Re-measuring
+takes about an hour per scenario on this host, and the line change and the status change both sit on the same
+`POST /orders` path, so separate PRs would have meant re-measuring `place-orders` for each. As a result, the k6
+`place-orders` p50 gain cannot be split between the two changes. The per-statement `pg_stat_statements` numbers below
+show each statement separately; use them as the evidence for each change.
 
 | Change | Target it hits |
 |---|---|
@@ -282,8 +288,8 @@ With nothing to skip, the join only adds work. `OrderListRepositoryCustomImpl.fi
 0 and the join for every later page. The numbers above are from that version.
 
 Keyset paging (`WHERE (created_at, id) < ($1, $2)`) would make a deep page as cheap as page 0. It would also replace
-`?page=` with a cursor and drop the page count, which changes the API contract, so it wasn't used. The deferred join still walks the skipped index entries, so its cost grows with the offset, but it reads no
-table rows for them.
+`?page=` with a cursor and drop the page count, which changes the API contract, so it wasn't used. The deferred join
+still walks the skipped index entries, so its cost grows with the offset, but it reads no table rows for them.
 
 ### `place-orders`
 
@@ -298,15 +304,23 @@ table rows for them.
 After, runs 1, 2 and 3: p50 6.69, 6.72, 6.67 ms; p95 17.60, 19.42, 14.68 ms; p99 2,074.09, 1,260.54, 889.28 ms. k6
 dropped 206, 52 and 71 iterations.
 
-The p95 and p99 rise is most likely the host, not the change, but this was not proven. All 3 after-run p99 values (2,074.09, 1,260.54, 889.28 ms) exceed the baseline's worst (527 ms), and k6 dropped 206 / 52 / 71 iterations, against 29 / 64 / 0 in the baseline. One extra back-to-back pair on the same host state (n=1) points at the host:
+The p95 and p99 rise is most likely caused by the host rather than the change, but this was not proven. All 3
+after-run p99 values (2,074.09, 1,260.54, 889.28 ms) exceed the baseline's worst (527 ms), and k6 dropped 206 / 52 / 71
+iterations, against 29 / 64 / 0 in the baseline. One extra back-to-back pair on the same host state (n=1) points at the
+host:
 
 | Run | p50 | p95 | p99 |
 |---|---|---|---|
 | `main` (`ddca65c`), 1 run | 7.18 ms | 14.58 ms | 268.38 ms |
 | this branch, 1 run | 6.57 ms | 12.38 ms | 49.48 ms |
 
-In that pair this branch had a p99 of 49 ms against 268 ms on `main`. It is only one pair, but the tail cause is most likely host pauses on a machine short of memory (about 2 GB free, against 4.8 GB at the baseline: GC, Docker, paging), not the SQL. Two more back-to-back pairs would settle it; they were not run. p50 is the stable comparison: 6.57 to 6.72 ms on this branch in all four runs, against 7.06 to 7.33 ms in the baseline and 7.18 ms on `main`, about 0.4 ms (-5%) faster. Part of that is the DB time saved per order below (about
-0.19 ms for the line updates), and part is the two round trips those updates no longer make.
+In that pair this branch had a p99 of 49 ms against 268 ms on `main`. It is only one pair, but the slow tail most
+likely comes from host pauses on a machine short of memory (about 2 GB free, against 4.8 GB at the baseline: GC,
+Docker, paging) rather than from the SQL. Two more back-to-back pairs would settle it; they were not run.
+
+p50 is the stable comparison: 6.57 to 6.72 ms on this branch in all four runs, against 7.06 to 7.33 ms in the baseline
+and 7.18 ms on `main`, about 0.4 ms (-5%) faster. Part of that is the DB time saved per order below (about 0.19 ms for
+the line updates), and part is the two round trips those updates no longer make.
 
 `pg_stat_statements` for the targeted statements in order_db (calls / total / mean). "Control" is the `main` run of the
 pair above. The baseline's top 5 didn't list the line insert.

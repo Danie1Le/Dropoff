@@ -6,7 +6,7 @@ This is the build order for Dropoff. Every decision it relies on is settled in a
 
 1. Branch from `main` (`feat/…`, `chore/…`, `docs/…`). Use Conventional Commits.
 2. Write domain rules test-first (the order status rules, dispatch candidate selection). Plumbing gets tests after.
-3. Review the PR against the coding standards and the spec; every review comment gets a reply (fixed with the commit, or kept with the reason) and is resolved before merge.
+3. Review the PR against the coding standards and the spec. Every review comment gets a reply (fixed, with the commit, or kept, with the reason) and is resolved before merge.
 4. CI is green: Spotless, Error Prone + NullAway, unit tests (`*Test`), integration tests (`*IT`, Testcontainers).
 5. In `docs/roadmap.html`, set `done: true` on finished tasks and bump the "Data last synced" date.
 6. The PR is reviewed and merged.
@@ -44,7 +44,7 @@ Each PR lists its **scope**, **tests** and **decisions** (`#n` = ticket on the m
 
 These apply across many PRs, and #42 is the source for all of them.
 
-**Events.** Every event is a Java record with `eventId` (UUID) and `occurredAt`, plus the fields below. From M3-3 the records live in the top-level `io.github.danie1le.dropoff.contracts` package (records and enums only, no Spring, no dependency on another module, additive changes only), so a publisher and its listeners never depend on each other (ADR-0008):
+**Events.** Every event is a Java record with `eventId` (UUID) and `occurredAt`, plus the fields below. From M3-3 the records live in the top-level `io.github.danie1le.dropoff.contracts` package, so a publisher and its listeners never depend on each other (ADR-0008). That package holds records and enums only, with no Spring and no dependency on another module, and takes additive changes only:
 
 | Event | Fields | Published by | From |
 |---|---|---|---|
@@ -73,9 +73,9 @@ These apply across many PRs, and #42 is the source for all of them.
 
 **Customer body** (from `POST /api/v1/customers`, `GET` and `PATCH /api/v1/customers/{id}`): `{id, name, address, lat, lng}`.
 
-Location shape: a merchant's or customer's own location is flat (`address, lat, lng`), as in their request bodies; only an order's delivery address, a copy taken at placement, is nested as `deliveryAddress: {address, lat, lng}`. Events keep their own flat fields (see the table above).
+Location shape: a merchant's or customer's own location is flat (`address, lat, lng`), as in their request bodies. Only an order's delivery address, a copy taken at placement, is nested, as `deliveryAddress: {address, lat, lng}`. Events keep their own flat fields (see the table above).
 
-PATCH bodies: an absent or null field means unchanged; to change a location send address, lat and lng together. Text fields (names, addresses) are trimmed before they are stored: leading and trailing characters up to U+0020 (spaces, tabs, line breaks and other control characters) are removed, and a value that is empty after trimming is rejected as blank.
+PATCH bodies: an absent or null field means unchanged. To change a location, send address, lat and lng together. Text fields (names, addresses) are trimmed before they are stored: leading and trailing characters up to U+0020 (spaces, tabs, line breaks and other control characters) are removed, and a value that is empty after trimming is rejected as blank.
 
 **STOMP messages** on `/topic/orders/{id}`:
 - `{type: "STATUS", orderId, status, actor, at}`
@@ -398,7 +398,7 @@ Goal: three services talking through durable events. Each PR leaves a working sy
   - A Postgres init script creates the three databases and users. Run `docker compose down -v` and reseed, because the script runs only on an empty volume.
   - Each service has its own Flyway baseline in its own database. The remaining app keeps its current database until M5-6.
   - Drop the FKs between dispatch and order tables, both directions (including `orders.courier_id`).
-  - The simulator gets a base URL per service, and a `smoke --orders 5 --timeout 5m` mode: it seeds if there's no state file, runs its own merchant and courier bots, and exits non-zero unless all orders are DELIVERED, wrapped by `ops/smoke/full-flow.sh`.
+  - The simulator gets a base URL per service and a `smoke --orders 5 --timeout 5m` mode, wrapped by `ops/smoke/full-flow.sh`. Smoke seeds if there's no state file, runs its own merchant and courier bots, and exits non-zero unless all orders are DELIVERED.
 - Tests: service ITs; the smoke script, run manually.
 - Decisions: #16, #31, #42, ADR-0003, ADR-0007.
 
@@ -446,7 +446,7 @@ Goal: containers, published images and dashboards.
     user. The runtime is a `jlink` cut of Temurin 21 on Alpine, per #36 (amended): on the full
     `eclipse-temurin:21-jre-alpine` the service images measured 305-315 MB, over the 300 MB limit.
   - A Dockerfile for the simulator.
-  - Compose runs the images in profile `services`; profile `demo` adds the simulator, which seeds if there's no state
+  - Compose runs the images in profile `services`. Profile `demo` adds the simulator, which seeds if there's no state
     file and then runs. A plain `docker compose up` still starts only the infrastructure.
 - Tests: CI builds each image and checks it is under 300 MB.
 - Decisions: #33, #36, #42.
@@ -550,7 +550,7 @@ The web app lives in `web/` (React + TypeScript, Vite, Tailwind, React Router, T
 - Decisions: #153, #163, ADR-0009.
 
 **M9-2 End-to-end test harness in CI.**
-- Scope: Playwright against the Compose stack through nginx (`http://localhost:8080`, overridable); CI runs it in `build` after the smoke test, while the stack is up; report and traces uploaded on failure.
+- Scope: Playwright against the Compose stack through nginx (`http://localhost:8080`, overridable). CI runs it in `build` after the smoke test, while the stack is up, and uploads the report and traces on failure.
 - Tests: the merchant list loads through nginx and shows the seeded merchants. No map tiles, no fixed sleeps.
 - Decisions: #153, #163.
 
