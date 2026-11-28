@@ -9,10 +9,13 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
   forbidOnly: !!process.env['CI'],
+  // One stack, one writer: later specs create customers and orders on it, so files must not run in parallel.
+  workers: 1,
+  retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env['E2E_BASE_URL'] ?? 'http://localhost:8080',
-    trace: 'retain-on-failure',
+    trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });
