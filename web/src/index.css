@@ -61,6 +61,36 @@
   }
 }
 
+/* Leaflet's own CSS is unlayered, so it would beat the theme's utilities: the map takes the app's colours, type and
+   44px controls here instead (nothing under 13px). */
+.leaflet-container {
+  @apply bg-surface font-sans text-label;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  @apply bg-bg text-label text-ink;
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  @apply text-accent;
+}
+
+.leaflet-container .leaflet-bar a {
+  @apply size-11 bg-bg leading-11 text-ink hover:bg-surface;
+}
+
+.leaflet-container .leaflet-bar a.leaflet-disabled {
+  @apply opacity-40;
+}
+
+/* The tiles are drawn light: in the dark theme they are inverted, so the map matches the page and the accent circle
+   and markers stand out on it. */
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
