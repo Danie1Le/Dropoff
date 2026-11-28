@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type L from 'leaflet';
 import { useState, type SubmitEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { orderApi } from '../api/clients';
 import type { components } from '../api/generated/order';
 import { dataOf, problemOf } from '../api/request';
@@ -51,10 +51,13 @@ function focusFirst(errors: FieldErrors) {
 
 /**
  * Create customer (M9-3): a name, an address and a pin in the demo area. The new customer is remembered in this
- * browser and becomes the current one; then the merchants open, to order from.
+ * browser and becomes the current one; then the merchants open, to order from, or the page that sent the visitor here:
+ * the navigation state's `returnTo` names its path and the state to open it with, as a merchant's menu sends a visitor
+ * who places an order first and gets its chosen quantities back.
  */
 export function CreateCustomerPage() {
   const navigate = useNavigate();
+  const returnTo = (useLocation().state as { returnTo?: { pathname?: unknown; state?: unknown } } | null)?.returnTo;
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [pin, setPin] = useState<L.LatLng | null>(null);
@@ -68,7 +71,8 @@ export function CreateCustomerPage() {
     },
     onSuccess: (customer) => {
       addCustomer(customer);
-      void navigate('/');
+      const back = returnTo?.pathname;
+      void navigate(typeof back === 'string' && back.startsWith('/') ? back : '/', { state: returnTo?.state });
     },
     onError: (failure) => {
       const rejected = rejectedFields(failure) ?? {};

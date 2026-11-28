@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { CreateCustomerPage } from './customers/CreateCustomerPage';
 import { Layout } from './Layout';
 import { MerchantListPage } from './merchants/MerchantListPage';
+import { MerchantPage } from './merchants/MerchantPage';
 import { NotFoundPage } from './NotFoundPage';
 import { OrderPage } from './orders/OrderPage';
 
@@ -15,6 +16,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
           <Route element={<Layout />}>
             <Route index element={<MerchantListPage />} />
             <Route path="customers/new" element={<CreateCustomerPage />} />
+            <Route path="merchants/:id" element={<MerchantPage />} />
             <Route path="orders/:id" element={<OrderPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

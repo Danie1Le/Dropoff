@@ -18,6 +18,9 @@ interface Saved {
 const KEY = 'dropoff.customers';
 const NONE: Saved = { customers: [], currentId: null };
 
+/** Where Create customer lives, for the pages that send a visitor there. */
+export const CREATE_CUSTOMER_PATH = '/customers/new';
+
 const listeners = new Set<() => void>();
 let lastRaw: string | null = null;
 let last: Saved = NONE;

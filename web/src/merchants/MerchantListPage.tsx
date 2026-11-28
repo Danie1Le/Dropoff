@@ -104,11 +104,14 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
           <li
             key={m.id}
             aria-labelledby={`merchant-${String(m.id)}`}
-            className="flex flex-col gap-2 rounded-card border border-line bg-surface p-6"
+            className="relative flex flex-col gap-2 rounded-card border border-line bg-surface p-6 transition duration-150 ease-out hover:-translate-y-0.5"
           >
             <div className="flex items-start justify-between gap-4">
               <h2 id={`merchant-${String(m.id)}`} className="text-2xl font-medium">
-                {m.name}
+                {/* The link covers the whole card, so the card opens from anywhere on it. */}
+                <Link to={`/merchants/${String(m.id)}`} className="after:absolute after:inset-0 after:rounded-card">
+                  {m.name}
+                </Link>
               </h2>
               <span className={`mt-1 ${pill} ${m.open ? 'text-ink' : 'text-muted'}`}>
                 {m.open ? 'Open' : 'Closed'}
