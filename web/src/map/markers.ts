@@ -35,7 +35,9 @@ export const merchantSquare = L.divIcon({
 export function courierDot(lastSeenSeconds?: number): L.DivIcon {
   const lastSeen = lastSeenSeconds === undefined ? undefined : `Last seen ${String(lastSeenSeconds)} s ago`;
   return L.divIcon({
-    className: 'transition-transform duration-600 ease-linear',
+    // Above the merchant and the delivery address, whose spots the courier passes: Leaflet stacks markers by latitude
+    // with an inline z-index, which only an important rule overrides.
+    className: 'z-1000! transition-transform duration-600 ease-linear',
     html:
       `<span role="img" aria-label="Courier${lastSeen ? `, ${lastSeen.toLowerCase()}` : ''}" class="relative block size-4">` +
       `<span class="block size-4 rounded-full bg-accent ring-2 ring-bg${lastSeen ? ' opacity-40' : ''}"></span>` +
