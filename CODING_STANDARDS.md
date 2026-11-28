@@ -29,7 +29,7 @@ How code in Dropoff is written and reviewed. Decided in [Coding standards for co
 - Use records for DTOs, events and value objects. JPA entities are plain hand-written classes. No Lombok.
   _Why:_ records are immutable and need no annotation processor; entities stay explicit.
 - **(tool: Spring Modulith verification test)** A module's base package (`merchant`, `order`, `dispatch`) is its public API, and its sub-packages are internal. Other modules use only base-package types or events. Add `@NamedInterface` only when a real need appears.
-  _Why:_ modules depend on each other only through their public API, so the service split at M5 is mechanical.
+  _Why:_ module boundaries stay clean, so the service split at M5 is mechanical.
 
 ## Java
 

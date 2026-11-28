@@ -2,7 +2,7 @@
 
 Dropoff is a delivery-marketplace backend. Customers place orders, merchants prepare them, and couriers deliver them.
 The backend is split into three Spring Boot services that talk through REST and Kafka events. A React web app lets a
-customer order and watch the courier on a map. Everything runs locally with Docker Compose at no cost.
+customer order and watch the courier on a map. Dropoff runs locally with Docker Compose at no cost.
 
 ## Demo
 
@@ -20,7 +20,7 @@ recording. Rebuild it with `ops/media/capture.ps1` while the demo stack runs. To
 |---|---|
 | ![Swagger UI](docs/media/swagger-order.png) | ![k6 summary](docs/media/k6-summary.png) |
 
-The k6 summary was captured on a laptop with about 2 GB of free memory, so its p95 threshold fails. The clean
+The k6 summary was captured on a laptop with about 2 GB of free memory, and its p95 threshold fails. The clean
 baseline (the median of 3 runs, with every threshold passing) is in [docs/perf/README.md](docs/perf/README.md). To
 refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 
@@ -99,7 +99,7 @@ STOMP endpoint keeps its same-origin check. The services still publish their own
 
 ## Architecture
 
-There are three services and no gateway. Each owns its own database (`merchant_db`, `order_db`, `dispatch_db`) and logs in as its own
+Three services, no gateway. Each owns its own database (`merchant_db`, `order_db`, `dispatch_db`) and logs in as its own
 Postgres user. Services never read each other's tables; they exchange events (ADR-0007). The browser reaches them only
 through nginx, which serves the web app and proxies the APIs from one origin (ADR-0009).
 
