@@ -62,25 +62,31 @@
 }
 
 /* Leaflet's own CSS is unlayered, so it would beat the theme's utilities: the map takes the app's colours, type and
-   44px controls here instead (nothing under 13px). */
-.leaflet-container {
+   44px controls here instead (nothing under 13px). Every selector starts with `:root`, one more than Leaflet's, so the
+   override wins whichever stylesheet loads last (a lazily loaded map puts leaflet.css after this one). */
+:root .leaflet-container {
   @apply bg-surface font-sans text-label;
 }
 
-.leaflet-container .leaflet-control-attribution {
+:root .leaflet-container .leaflet-control-attribution {
   @apply bg-bg text-label text-ink;
 }
 
-.leaflet-container .leaflet-control-attribution a {
+:root .leaflet-container .leaflet-control-attribution a {
   @apply text-accent;
 }
 
-.leaflet-container .leaflet-bar a {
-  @apply size-11 bg-bg leading-11 text-ink hover:bg-surface;
+/* Controls take DESIGN.md's radius, line border and no shadow, replacing Leaflet's shadow and the touch border. */
+:root .leaflet-container .leaflet-bar {
+  @apply overflow-hidden rounded-control border border-line bg-bg shadow-none;
 }
 
-.leaflet-container .leaflet-bar a.leaflet-disabled {
-  @apply opacity-40;
+:root .leaflet-container .leaflet-bar a {
+  @apply size-11 border-line bg-bg leading-11 text-ink hover:bg-surface focus:bg-surface;
+}
+
+:root .leaflet-container .leaflet-bar a.leaflet-disabled {
+  @apply bg-bg opacity-40;
 }
 
 /* The tiles are drawn light: in the dark theme they are inverted, so the map matches the page and the accent circle
