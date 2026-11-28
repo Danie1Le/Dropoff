@@ -1,7 +1,8 @@
+import { ReconnectionTimeMode } from '@stomp/stompjs';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
 import { FakeStomp } from '../test/fakeStomp';
 import { problem, serveOrder } from '../test/handlers';
@@ -259,7 +260,8 @@ describe('live tracking on the order page', () => {
 
     expect(await findPill('Ready, finding a courier')).toBeVisible();
     expect(within(step('Ready')).getByText('Finding a courier')).toBeVisible();
-    expect(within(step('Ready')).getByText('12:09 PM · Merchant')).toBeVisible();
+    // The order changed at 12:09 because a courier was assigned or unassigned, not because it became Ready.
+    expect(within(step('Ready')).getByText('Merchant')).toBeVisible();
     stomp.send(locationMessage({ courierId: 7 }));
 
     expect(await findPill('Courier on the way to the merchant')).toBeVisible();
@@ -341,10 +343,77 @@ describe('live tracking on the order page', () => {
     stomp.send({ type: 'STATUS', orderId: 1042, status: 'ACCEPTED' });
     stomp.send({ ...locationMessage(), lat: 'north' });
     stomp.send({ type: 'PING' });
+    stomp.send(statusMessage('PREPARING', 'MERCHANT', 'not a time'));
+    stomp.send({ ...statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'), actor: 'ROBOT' });
+    stomp.send({ ...statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'), orderId: '1042' });
+    stomp.send({ ...locationMessage(), courierId: '7' });
+    stomp.send({ ...locationMessage(), at: 'yesterday' });
     stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
 
     expect(await findPill('Merchant accepted')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Live');
+  });
+
+  it("ignores a message about another order on this order's topic", async () => {
+    serveOrder(order({ id: 1042, status: 'PLACED' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+
+    stomp.send({ ...statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'), orderId: 999 });
+    stomp.send({ ...locationMessage(), orderId: 999 });
+    stomp.send(statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'));
+
+    expect(await findPill('Merchant accepted')).toBeVisible();
+    expect(within(step('Accepted')).getByText('12:01 PM · Merchant')).toBeVisible();
+  });
+
+  it('loads the order without waiting when the first connection stalls, and loads it again once subscribed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serveOrder(order({ id: 1042, status: 'PLACED' }));
+      const stomp = new FakeStomp({ autoConnect: false });
+      renderApp('/orders/1042', { stomp });
+      expect(screen.getByText('Connecting')).toHaveAttribute('role', 'status');
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+
+      expect(await findPill('Waiting for the merchant')).toBeVisible();
+      expect(screen.getByText('Reconnecting')).toHaveAttribute('role', 'status');
+      serveOrder(order({ id: 1042, status: 'ACCEPTED' }));
+      stomp.connect();
+
+      expect(await findPill('Merchant accepted')).toBeVisible();
+      expect(screen.getByText('Live')).toHaveAttribute('role', 'status');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up a stalled connection attempt and backs off up to 30 s between attempts', async () => {
+    serveOrder(order({ id: 1042 }));
+    const { stomp } = renderApp('/orders/1042');
+
+    expect(await findPill('Waiting for the merchant')).toBeVisible();
+    expect(stomp.config).toMatchObject({
+      connectionTimeout: 5000,
+      reconnectDelay: 2000,
+      reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
+      maxReconnectDelay: 30_000,
+    });
+  });
+
+  it('shows an error banner under the header, not a blank page, when the order cannot be drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    serveOrder(order({ id: 1042, createdAt: 'not a time' }));
+    renderApp('/orders/1042');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This page could not be shown. Reload the page to try again.',
+    );
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Your orders' })).toBeVisible();
   });
 
   it('follows the order its address names after moving to another order', async () => {

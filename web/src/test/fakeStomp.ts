@@ -15,7 +15,8 @@ export class FakeStomp {
   /** Whether the app's client is activated and not yet deactivated. */
   active = false;
 
-  private config: StompClientConfig = {};
+  /** The settings the app built its client with last. */
+  config: StompClientConfig = {};
   private readonly listeners = new Map<string, (message: IMessage) => void>();
   private readonly autoConnect: boolean;
   private readonly onSubscribe: (topic: string) => void;
