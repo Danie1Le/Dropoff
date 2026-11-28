@@ -17,3 +17,5 @@ ops/k6/results/
 # OS
 .DS_Store
 Thumbs.db
+playwright-report/
+test-results/

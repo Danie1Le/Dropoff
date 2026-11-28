@@ -44,8 +44,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    # The smoke test adds about 3 min and saving the images about 1 min to the 8 min a run took before M6-4; 30 leaves
-    # room for a slow runner.
+    # The smoke test adds about 3 min, the end-to-end tests about 2 min (more on a cold browser cache) and saving the
+    # images about 1 min to the 8 min a run took before M6-4; 30 leaves room for a slow runner.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +105,47 @@ jobs:
             -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
             -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: http://localhost:8080' || true)
           test "$handshake" = 101
+
+      # End-to-end tests (M9-2): a real browser against the same stack, through nginx on :8080, before it is torn down.
+      # The merchants it expects on the list are the ones the smoke test seeded.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install the web dependencies
+        working-directory: web
+        run: npm ci --no-audit --no-fund
+
+      # The Chromium download is tied to the exact Playwright version, so that version is the cache key. The system
+      # packages are not cached: `install --with-deps` below always adds them.
+      - name: Playwright version
+        id: playwright
+        working-directory: web
+        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: End-to-end tests (Playwright)
+        id: e2e
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Upload the end-to-end report
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
 
       # Torn down before the integration tests, which start their own containers.
       - name: Stop the service images
