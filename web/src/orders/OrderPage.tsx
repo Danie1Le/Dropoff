@@ -54,7 +54,8 @@ function OrderTracking({ orderId }: { orderId: number }) {
   // loaded, and the page keeps showing it.
   const notFound = !order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND';
   // The customer's own cancel is answered before, or after, the STATUS message that names who cancelled and when, so
-  // live tracking waits a while for that message after the answer (#191).
+  // live tracking waits a while for that message after the answer (#191). Only a STATUS message gives the Cancelled
+  // step its time, so a step with no time means the message has not arrived.
   const [cancelAnswered, setCancelAnswered] = useState(false);
   useEffect(() => {
     if (!cancelAnswered) return;
