@@ -1,9 +1,6 @@
-import type { components } from '../src/api/generated/merchant';
+import type { MenuItem, MerchantPage } from '../src/api/clients';
 import { formatCents } from '../src/ui/money';
 import { expect, test } from './fixtures';
-
-type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
-type MenuItem = components['schemas']['MenuItemResponse'];
 
 test('the merchant list loads through nginx and shows the seeded merchants', async ({ page, request }) => {
   // The first page as the services serve it through the same proxy; the page must show exactly these, in this order, each with its address and state.

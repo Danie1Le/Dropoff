@@ -3,7 +3,7 @@ import { glide } from '../ui/motion';
 
 /**
  * Map markers drawn as inline SVG or HTML in the theme's colours rather than Leaflet's default images, each with an
- * accessible name (DESIGN.md, Map).
+ * accessible name (docs/web/DESIGN.md, Map).
  */
 
 /** The delivery address: an accent pin whose tip marks the spot. */
@@ -30,8 +30,8 @@ export const merchantSquare = L.divIcon({
 });
 
 /**
- * The courier: an accent dot ringed in the page colour, which glides to each new location (DESIGN.md, Motion). Once it
- * has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
+ * The courier: an accent dot ringed in the page colour, which glides to each new location (docs/web/DESIGN.md,
+ * Motion). Once it has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
  */
 export function courierDot(lastSeenSeconds?: number): L.DivIcon {
   const dot = 'block size-4 rounded-full bg-accent ring-2 ring-bg';

@@ -135,7 +135,7 @@ export function CreateCustomerPage() {
   );
 }
 
-/** A labelled text input with its error sentence under it, checked on submit (DESIGN.md, Fields). */
+/** A labelled text input with its error sentence under it, checked on submit (docs/web/DESIGN.md, Fields). */
 function TextField({
   id,
   label,

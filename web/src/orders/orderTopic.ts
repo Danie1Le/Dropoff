@@ -1,6 +1,7 @@
 import { Client, ReconnectionTimeMode, type StompConfig } from '@stomp/stompjs';
 import { createContext, useContext, useEffect, useRef } from 'react';
-import { ACTORS, LIFECYCLE, type LiveMessage } from './liveTracking';
+import { LIFECYCLE, type LiveMessage } from './liveTracking';
+import { ACTORS } from './orderStatus';
 
 /** The part of a `@stomp/stompjs` client live tracking uses. */
 export type StompClient = Pick<Client, 'activate' | 'deactivate' | 'subscribe'>;

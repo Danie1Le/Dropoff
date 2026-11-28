@@ -1,19 +1,21 @@
 import { http, HttpResponse } from 'msw/http';
-import type { components as MerchantComponents } from '../api/generated/merchant';
-import type { components as OrderComponents } from '../api/generated/order';
+import type { Customer, MenuItem, Merchant, MerchantPage, Order } from '../api/clients';
 import { customer, merchant, menuItem, merchantPage, order } from './builders';
 import { server } from './server';
 
-type Merchant = MerchantComponents['schemas']['MerchantResponse'];
-type MenuItem = MerchantComponents['schemas']['MenuItemResponse'];
-type Order = OrderComponents['schemas']['OrderResponse'];
-type Customer = OrderComponents['schemas']['CustomerResponse'];
-type MerchantPage = MerchantComponents['schemas']['PagedModelMerchantResponse'];
+/** A field a VALIDATION_FAILED response rejects, and why, as the services name them. */
+interface FieldRejection {
+  field: string;
+  message: string;
+}
 
-/** A Problem Details response as the services send one: the status and the `code` the app reads. */
-export function problem(status: number, code: string) {
+/**
+ * A Problem Details response as the services send one: the status and the `code` the app reads, and for
+ * VALIDATION_FAILED the fields it rejects.
+ */
+export function problem(status: number, code: string, errors?: FieldRejection[]) {
   return HttpResponse.json(
-    { type: 'about:blank', title: 'Error', status, detail: `Failed with ${code}.`, code },
+    { type: 'about:blank', title: 'Error', status, detail: `Failed with ${code}.`, code, ...(errors && { errors }) },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   );
 }
@@ -49,7 +51,17 @@ export function serveMerchants(page: MerchantPage = merchantPage([])) {
   server.use(http.get('/api/merchant/v1/merchants', () => HttpResponse.json(page)));
 }
 
-/** Answers every create-customer request with `created`, as order-service does when the details are valid. */
-export function serveCreatedCustomer(created: Customer = customer()) {
-  server.use(http.post('/api/order/v1/customers', () => HttpResponse.json(created, { status: 201 })));
+/**
+ * Answers every create-customer request with `created`, as order-service does when the details are valid, or with
+ * whatever `created` responds when it is a function. Returns the request bodies, in the order they arrive.
+ */
+export function serveCreatedCustomer(created: Customer | (() => Response | Promise<Response>) = customer()) {
+  const bodies: unknown[] = [];
+  server.use(
+    http.post('/api/order/v1/customers', async ({ request }) => {
+      bodies.push(await request.json());
+      return typeof created === 'function' ? created() : HttpResponse.json(created, { status: 201 });
+    }),
+  );
+  return bodies;
 }

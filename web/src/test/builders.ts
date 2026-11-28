@@ -1,14 +1,6 @@
-import type { components } from '../api/generated/merchant';
-import type { components as OrderComponents } from '../api/generated/order';
-import type { Actor, LocationMessage, StatusMessage } from '../orders/liveTracking';
-import type { OrderStatus } from '../orders/orderStatus';
-
-type Merchant = components['schemas']['MerchantResponse'];
-type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
-type MenuItem = components['schemas']['MenuItemResponse'];
-type Customer = OrderComponents['schemas']['CustomerResponse'];
-type Order = OrderComponents['schemas']['OrderResponse'];
-type OrderPage = OrderComponents['schemas']['PagedModelOrderResponse'];
+import type { Customer, MenuItem, Merchant, MerchantPage, Order, OrderPage } from '../api/clients';
+import type { LocationMessage, StatusMessage } from '../orders/liveTracking';
+import type { Actor, OrderStatus } from '../orders/orderStatus';
 
 /** A merchant as merchant-service returns it; pass only the fields a test cares about. */
 export function merchant(overrides: Partial<Merchant> = {}): Merchant {

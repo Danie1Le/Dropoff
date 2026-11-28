@@ -1,13 +1,5 @@
-import type { components } from '../api/generated/order';
-import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type OrderStatus } from './orderStatus';
-
-type Order = components['schemas']['OrderResponse'];
-
-/** Who can change an order's status, as order-service names them. */
-export const ACTORS = ['CUSTOMER', 'MERCHANT', 'COURIER', 'SYSTEM'] as const;
-
-/** Who changed an order's status. */
-export type Actor = (typeof ACTORS)[number];
+import type { Order } from '../api/clients';
+import { FINDING_A_COURIER, SYSTEM_CANCELLATION, statusText, type Actor, type OrderStatus } from './orderStatus';
 
 /** The `STATUS` message on `/topic/orders/{id}`: the order moved to `status`, by `actor`, at `at` (ISO instant). */
 export interface StatusMessage {
@@ -157,9 +149,9 @@ export interface StatusWords {
 }
 
 /**
- * The current status in words, on `statusText`'s wording (DESIGN.md, Copy voice): a Ready order's courier is on the way
- * once a courier location has arrived (or the loaded order already names its courier), and a cancellation by the
- * system says the merchant did not accept in time.
+ * The current status in words, on `statusText`'s wording (docs/web/DESIGN.md, Copy voice): a Ready order's courier
+ * is on the way once a courier location has arrived (or the loaded order already names its courier), and a
+ * cancellation by the system says the merchant did not accept in time.
  */
 export function describeStatus(tracking: Tracking): StatusWords | undefined {
   const current = tracking.steps.at(-1);
