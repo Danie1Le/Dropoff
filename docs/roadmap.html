@@ -733,6 +733,7 @@ const ADRS = [
   ['0006', 'Spring Modulith event publication registry is the outbox', 'event_publication stores each event in the same transaction and is relayed to Kafka at M5, routed by an EventExternalizationConfiguration bean. A hand-written outbox table and relay job was rejected. order_events stays a separate audit history.', 'docs/adr/0006-modulith-registry-as-outbox.md'],
   ['0007', 'Service split: a database per service and local merchant and menu copies', 'One Postgres container, one database per service. order-service prices orders from merchant and menu-item copies fed by two compacted topics. Synchronous REST per order was rejected: ordering would stop when merchant-service is down.', 'docs/adr/0007-service-split-local-menu-copy.md'],
   ['0008', 'Cross-module events live in a shared contracts package from M3', 'Event records and Actor move to io.github.danie1le.dropoff.contracts (records and enums only, no Spring, no module dependencies), so order and dispatch never depend on each other and ModularityTest finds no cycle. M5-2 only turns the package into a Gradle module. Keeping events in their publisher with a Modulith exception, or putting them in common, was rejected.', 'docs/adr/0008-shared-contracts-package.md'],
+  ['0009', 'Web frontend is served same-origin behind nginx, with service-prefixed API paths', 'nginx serves the React app and proxies /api/merchant/v1, /api/order/v1 and /api/dispatch/v1 to each service, and /ws to order-service, so the browser sees one origin. No CORS, no allowed origins on /ws, StompClientGuard unchanged. Per-service CORS, path-pattern routing of the plain /api/v1 paths and Caddy were rejected.', 'docs/adr/0009-web-frontend-same-origin-proxy.md'],
 ];
 
 const ROUNDS = [
@@ -759,12 +760,14 @@ const GLOSSARY = [
     ['Delivery Address', "Where an order is delivered: the customer's address copied onto the order when it is placed; never changes afterward.", ['Shipping address', 'destination']],
     ['Order Status', 'Where an order is in its lifecycle: Placed, Accepted, Preparing, Ready, Picked Up, Delivered, or Cancelled.', ['State', 'stage', 'phase']],
     ['Cancellation', 'Ending an order before the merchant starts preparing it, by the customer, the merchant, or automatically when the merchant does not accept in time.', ['Refund', 'void', 'rejection']],
+    ['Live Tracking', "Following an order's status and its courier's location as they change, without asking again.", ['Live map', 'polling', 'order feed']],
   ]],
   ['Dispatch', [
     ['Dispatch', 'Choosing a courier for a ready order.', ['Assignment', 'matching', 'routing']],
     ['Offer', 'A proposal to one courier to deliver one ready order; the courier accepts or declines within 30 seconds.', ['Request', 'ping', 'attempt']],
     ['Reassignment', 'Dispatching an order again because its offer was declined or went unanswered, or its courier went offline before pickup.', ['Redispatch', 'retry']],
     ['Courier Status', 'Whether a courier can take work right now: Offline, Available, or Busy.', ['Online flag', 'online/offline']],
+    ['Courier Location', "The courier's last reported position.", ['GPS', 'position ping', 'coordinates']],
     ['Dispatch Radius', 'The distance from a merchant within which dispatch looks for available couriers.', ['Delivery radius', 'range', 'zone']],
   ]],
 ];
