@@ -1,6 +1,6 @@
 # Dropoff web: design system
 
-The design system for the web app (spec #163): one system for every screen. It is app UI, not a marketing site. Every screen follows this file; a deviation is a review finding.
+The design system for the web app: one system for every screen. It is app UI, not a marketing site, and every screen follows it.
 
 ## Look in one line
 White sheet, near-black ink, one blue for action and live state. Geist type. Rounded controls, calm motion. The map and the timeline are the product; chrome stays quiet.
