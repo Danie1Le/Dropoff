@@ -1,7 +1,8 @@
 # Dropoff
 
 A delivery-marketplace backend: customers place orders, merchants prepare them, and couriers deliver them, split into
-three Spring Boot services that talk through REST and Kafka events. It runs locally with Docker Compose at no cost.
+three Spring Boot services that talk through REST and Kafka events. A React web app lets a customer order and watch the
+courier on a map. It runs locally with Docker Compose at no cost.
 
 ## Demo
 
@@ -33,21 +34,76 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 - **Events:** services talk through Kafka (`order-events`, `courier-events`, `courier-locations`, `merchants`,
   `menu-items`), with a transactional outbox, idempotent consumers, retries and dead-letter topics.
 - **Live tracking:** STOMP over WebSocket (`ws://localhost:8082/ws`) pushes order status and courier location.
+- **Web app:** a React app on http://localhost:8080 to order from a menu and follow the order live on a map
+  ([details](#web-app)).
 - **OpenAPI:** every endpoint is documented in Swagger UI, one per service.
 - **Monitoring:** Micrometer metrics, Prometheus, and a provisioned Grafana dashboard with alert rules.
 - **Load tests:** k6 scripts and a measured before-and-after write-up of an optimization.
 - **Simulator:** customer, merchant and courier bots, plus a full-flow smoke test that CI runs.
 
+## Web app
+
+A customer opens http://localhost:8080 and picks a merchant, adds items from its menu, and places the order. The app
+then follows it: a timeline of the order's statuses with the time and who made each change, and a map with the
+merchant, the delivery address and the courier moving as location updates arrive. The customer can cancel the order
+while it is still Placed or Accepted, and **Your orders** lists their past orders, newest first.
+
+| Create customer, with a map pin | Merchant menu with an order |
+|---|---|
+| ![Create customer page with a pin on the map](docs/media/web-create-customer.png) | ![Menu with quantities and a running total](docs/media/web-menu.png) |
+
+| Live tracking, courier on the map | Your orders |
+|---|---|
+| ![Order page with the status timeline and the courier on the map](docs/media/web-tracking.png) | ![List of the customer's orders](docs/media/web-your-orders.png) |
+
+The same tracking page at phone width (390 px):
+
+![Order page on a phone](docs/media/web-tracking-phone.png)
+
+The screenshots come from the Compose stack below, with the simulator running so the merchant and courier bots work the
+order. The map tiles come from OpenStreetMap, so the map needs an internet connection.
+
+**Open it.** Start the demo profile (see the [quick start](#quick-start)) and go to http://localhost:8080. There is no
+login: a new customer is created in the app, their pin is limited to 8 km around downtown Austin (where the simulator
+puts its merchants), and the customers you created are remembered in the browser's local storage. The `web` container
+builds the app inside Docker, so you do not need Node to run it.
+
+**Dev mode.** To work on the app, build the jars as in the quick start and start the three services with
+`docker compose --profile services up -d --build`. Then:
+
+```bash
+cd web
+npm ci
+npm run dev        # http://localhost:5173, with hot reload
+npm test           # unit and screen tests (Vitest)
+npm run e2e        # end-to-end tests (Playwright), against the demo stack on :8080
+```
+
+Node comes from `web/.nvmrc`. Vite proxies `/api/<service>/v1/...` and `/ws` to the services on localhost, the same
+paths nginx proxies in Compose.
+
+**Same origin.** The browser only talks to nginx. nginx serves the built app and forwards `/api/merchant/v1/`,
+`/api/order/v1/`, `/api/dispatch/v1/` and `/ws` to the matching service, so the services need no CORS settings and the
+STOMP endpoint keeps its same-origin check. The services still publish their own ports. The reasons are in
+[ADR-0009](docs/adr/0009-web-frontend-same-origin-proxy.md).
+
 ## Architecture
 
 Three services, no gateway. Each owns its own database (`merchant_db`, `order_db`, `dispatch_db`) and logs in as its own
-Postgres user. Services never read each other's tables; they exchange events (ADR-0007).
+Postgres user. Services never read each other's tables; they exchange events (ADR-0007). The browser reaches them only
+through nginx, which serves the web app and proxies the APIs from one origin (ADR-0009).
 
 ```mermaid
 graph LR
+  Br["Browser"]
+  N["web: nginx :8080<br/>React app + proxy"]
   Sim["Simulator / curl / k6"]
 
   subgraph Services
+    M["merchant-service :8081"]
+    O["order-service :8082<br/>REST + STOMP /ws"]
+    D["dispatch-service :8083"]
+  end
     M["merchant-service :8081"]
     O["order-service :8082<br/>REST + STOMP /ws"]
     D["dispatch-service :8083"]
@@ -58,6 +114,11 @@ graph LR
   R[("Redis<br/>courier geo index")]
   P["Prometheus :9090"]
   G["Grafana :3000"]
+
+  Br -->|HTTP, WebSocket| N
+  N -->|/api/merchant/v1| M
+  N -->|/api/order/v1, /ws| O
+  N -->|/api/dispatch/v1| D
 
   Sim -->|REST| M
   Sim -->|REST| O
@@ -87,6 +148,8 @@ graph LR
   merchants and menu items, so ordering keeps working while merchant-service is down. It also owns the WebSocket.
 - **dispatch-service** owns couriers, offers and the Redis geo index. It reacts to `OrderReady`, offers the order to the
   nearest courier, and reassigns on a decline or a timeout.
+- **web** is nginx with the built React app in `web/`. It holds no data: it serves the app and proxies the three APIs
+  and `/ws`.
 
 ## Tech stack
 
@@ -99,7 +162,8 @@ graph LR
 | Cache and geo | Redis 8 (`GEOADD`, `GEOSEARCH`) |
 | Messaging | Kafka 4 in KRaft mode (no ZooKeeper) |
 | API docs | springdoc-openapi (Swagger UI) |
-| Testing | JUnit 5, Mockito, Testcontainers |
+| Web app | React 19, TypeScript, Vite, Tailwind, React Router, TanStack Query, Leaflet, STOMP over WebSocket; served by nginx |
+| Testing | JUnit 5, Mockito, Testcontainers; Vitest, React Testing Library and MSW; Playwright |
 | Load testing | k6 |
 | Containers | Docker, Docker Compose, images on GHCR |
 | CI/CD | GitHub Actions: checks, image build, Compose smoke test, integration tests, publish |
@@ -114,15 +178,18 @@ have none. Give Docker about 4 GB of memory: each service container is capped at
 git clone https://github.com/Danie1Le/Dropoff.git
 cd Dropoff
 
-# build the jars the images copy, then start infrastructure, the three services and the simulator
+# build the jars the images copy, then start infrastructure, the three services, the simulator and the web app
 ./gradlew :services:merchant:bootJar :services:order:bootJar :services:dispatch:bootJar :tools:simulator:installDist
 docker compose --profile demo up -d --build
 
 docker compose logs -f simulator     # seeds once, then the bots place and deliver orders
 ```
 
+Then open the web app at http://localhost:8080 (see [Web app](#web-app)). Its image builds the React app inside Docker.
+
 | What | URL |
 |---|---|
+| Web app | http://localhost:8080 |
 | merchant-service | http://localhost:8081 |
 | order-service | http://localhost:8082 (WebSocket at `ws://localhost:8082/ws`) |
 | dispatch-service | http://localhost:8083 |
@@ -137,7 +204,7 @@ Compose profiles:
 - no profile: only the infrastructure (Postgres, Redis, Kafka, Prometheus, Grafana), so you can run services from source
   with `./gradlew :services:<merchant|order|dispatch>:bootRun`.
 - `--profile services`: infrastructure plus the three service containers.
-- `--profile demo`: the same, plus the simulator.
+- `--profile demo`: the same, plus the simulator and the web app (nginx on `127.0.0.1:8080`).
 
 Stop everything and drop the data and the simulator's state:
 
@@ -213,6 +280,28 @@ scope and milestones in [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) and [docs/PLA
 
 Run one Gradle build at a time on a small machine, and `./gradlew --stop` when done.
 
+### Web app tests and CI time
+
+The web app has Vitest tests (pure logic, plus screens rendered with React Testing Library, a mock API and a fake STOMP
+client) and Playwright tests that drive a real browser against the Compose stack through nginx. The tests never load
+map tiles. These numbers were read from CI run
+[46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`, the head of `main`
+when they were taken) and from a local run on the Compose stack:
+
+| Measure | Value | Source |
+|---|---|---|
+| Unit and screen tests | 263 tests in 18 files (177 in 11 screen and component files, 86 in 7 logic files), 16.5 s | `npm test`, job `web` of run 46171490485 (the split is from `vitest --reporter=json` on the same commit) |
+| End-to-end tests | 9 tests, 17.3 s of test time (the CI step is 27 s with the browser setup); 22.5 s on a local machine | `npm run e2e`, job `build` of run 46171490485; the local run is against the Compose stack on Docker Desktop |
+| `web` job | 47 s | job `web` of run 46171490485 |
+| Total CI time (run start to last job end) | 9 min 6 s now, 9 min 39 s before the web app | run 46171490485, and run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
+
+The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
+`build` job: 27 s of end-to-end tests, 11 s to set up Node, install the web dependencies and restore the browser cache,
+10 s to check the app through nginx, and 8 s to check that a bad map tile URL fails the build. The total still came out
+33 s shorter, because the Gradle steps were faster on that run (the format, static checks and unit tests took 80 s,
+against 124 s on the earlier run) although the Java code is almost the same. Runner speed varies by that much from run
+to run, so the web app's cost is the 56 s, and the 33 s drop is run-to-run variation, not a speed-up.
+
 ## Performance
 
 The k6 scripts are in `ops/k6/`. The [performance write-up](docs/perf/README.md#summary) covers the setup, the
@@ -244,7 +333,8 @@ status, consumer lag and dead letters). Its alert rules show only in the Grafana
   shared broker relay.
 - **The simulator cannot resume deliveries on a second `run`.** Reset the databases (`docker compose down -v`) and delete
   `.simulator/state.json` first.
-- **No map UI.** Tracking is STOMP messages that `simulator watch` prints.
+- **The web app has no login.** A customer is a name and an address kept in the browser's local storage. The map tiles
+  come from OpenStreetMap, so the map needs an internet connection.
 - **Local only.** One Kafka broker, one Postgres, no hosted deploy.
 
 ## License
