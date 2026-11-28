@@ -9,6 +9,7 @@ server.listen({ onUnhandledFrame: 'error' });
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 afterAll(() => {

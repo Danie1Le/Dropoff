@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { switchCustomer, useCustomers } from './customerStore';
+
+const CREATE_PATH = '/customers/new';
+
+/**
+ * The current customer in the header. Its menu lists every customer created in this browser to switch to, and links
+ * to Create customer; with no customers yet it is that link alone.
+ */
+export function CustomerSwitcher() {
+  const { customers, current } = useCustomers();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+    };
+  }, [open]);
+
+  if (!current) {
+    return (
+      <Link to={CREATE_PATH} className="inline-flex min-h-11 items-center text-accent hover:underline">
+        Create customer
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      ref={root}
+      // On phones the menu spans the header (a sheet) rather than hanging off the toggle, which may sit at either edge.
+      className="sm:relative"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={toggle}
+        type="button"
+        aria-expanded={open}
+        aria-controls="customer-menu"
+        onClick={() => {
+          setOpen(!open);
+        }}
+        className="inline-flex min-h-11 items-center gap-2"
+      >
+        <span className="text-muted">Customer</span>{' '}
+        <span className="font-medium">{current.name}</span>
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className={open ? 'rotate-180' : undefined}>
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          id="customer-menu"
+          className="absolute inset-x-4 z-10 mt-2 rounded-panel border border-line bg-bg p-2 sm:inset-x-auto sm:top-full sm:right-0 sm:w-72"
+        >
+          <p className="px-3 py-2 text-label font-medium text-muted">Switch customer</p>
+          <ul>
+            {customers.map((customer) => {
+              const isCurrent = customer.id === current.id;
+              return (
+                <li key={customer.id}>
+                  <button
+                    type="button"
+                    aria-current={isCurrent ? 'true' : undefined}
+                    onClick={() => {
+                      switchCustomer(customer.id);
+                      setOpen(false);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left hover:bg-surface aria-[current=true]:text-accent"
+                  >
+                    {customer.name}
+                    {isCurrent && (
+                      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+                        <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2 border-t border-line pt-2">
+            <Link
+              to={CREATE_PATH}
+              onClick={() => {
+                setOpen(false);
+              }}
+              className="flex min-h-11 items-center rounded-control px-3 text-accent hover:bg-surface"
+            >
+              Create customer
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
