@@ -1,8 +1,13 @@
 import type { components } from '../api/generated/order';
-import type { Actor } from './liveTracking';
 
 /** An order status as order-service names it. */
 export type OrderStatus = NonNullable<components['schemas']['OrderResponse']['status']>;
+
+/** Who can change an order's status, as order-service names them. */
+export const ACTORS = ['CUSTOMER', 'MERCHANT', 'COURIER', 'SYSTEM'] as const;
+
+/** Who changed an order's status. */
+export type Actor = (typeof ACTORS)[number];
 
 /** How the app words each order status for the customer (docs/web/DESIGN.md, Copy voice). */
 const STATUS_TEXT: Record<OrderStatus, string> = {
