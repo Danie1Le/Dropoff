@@ -165,6 +165,13 @@ describe('live tracking fold', () => {
     expect(located.courier).toMatchObject({ courierId: 7, lat: 30.27, lng: -97.74 });
   });
 
+  it('reads Ready as a courier on the way when the loaded order already names its courier', () => {
+    const assigned = fold(loaded({ status: 'READY', courierId: 7 }));
+
+    expect(labelOf(assigned)).toBe('Courier on the way to the merchant');
+    expect(noteOf(assigned)).toBe('Courier on the way to the merchant');
+  });
+
   it('notes why the system cancelled, and nothing under other current steps', () => {
     const placed = fold(loaded({ status: 'PLACED' }));
     expect(noteOf(track(placed, statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z')))).toBe(
