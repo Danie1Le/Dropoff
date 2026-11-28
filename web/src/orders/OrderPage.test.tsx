@@ -440,6 +440,7 @@ describe('live tracking on the order page', () => {
 describe('cancelling an order on the order page', () => {
   const CANCEL = '/api/order/v1/customers/:customerId/orders/:orderId/cancel';
   const cancelOrder = () => screen.getByRole('button', { name: 'Cancel order' });
+  const cancelOffered = () => screen.queryByRole('button', { name: 'Cancel order' }) !== null;
   const cancelled = () => HttpResponse.json(order({ id: 1042, status: 'CANCELLED', updatedAt: '2026-11-28T12:05:00Z' }));
 
   /** Holds each cancel's answer until `answer()` is called, noting each request's path meanwhile. */
@@ -481,7 +482,7 @@ describe('cancelling an order on the order page', () => {
     renderApp('/orders/1042');
 
     expect(await findPill(pill)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Cancel order' }) !== null).toBe(offered);
+    expect(cancelOffered()).toBe(offered);
   });
 
   it("offers no Cancel order on another customer's order", async () => {
@@ -491,7 +492,7 @@ describe('cancelling an order on the order page', () => {
     renderApp('/orders/1042');
 
     expect(await findPill('Waiting for the merchant')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    expect(cancelOffered()).toBe(false);
   });
 
   it('hides Cancel order once the merchant starts preparing', async () => {
@@ -503,7 +504,7 @@ describe('cancelling an order on the order page', () => {
     stomp.send(statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'));
 
     expect(await findPill('Being prepared')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    expect(cancelOffered()).toBe(false);
   });
 
   it('cancels the order for the current customer, and shows the cancellation as a step by the customer', async () => {
@@ -519,7 +520,7 @@ describe('cancelling an order on the order page', () => {
     expect(paths).toEqual(['/api/order/v1/customers/5/orders/1042/cancel']);
     expect(within(step('Cancelled')).getByText('12:05 PM · Customer')).toBeVisible();
     expect(within(timeline()).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    expect(cancelOffered()).toBe(false);
     expect(stomp.active).toBe(false);
   });
 
@@ -570,7 +571,7 @@ describe('cancelling an order on the order page', () => {
       'The merchant has started preparing this order, so it can no longer be cancelled.',
     );
     expect(await findPill('Being prepared')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    expect(cancelOffered()).toBe(false);
   });
 
   it('says the order could not be cancelled when the services cannot be reached, and lets the customer try again', async () => {
