@@ -21,7 +21,7 @@ describe('live tracking fold', () => {
     expect(tracking.steps).toEqual([{ status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' }]);
   });
 
-  it('fills in the steps a loaded order has passed: the first and the current one with their times', () => {
+  it('fills in the steps a loaded order has passed, timed only at Placed', () => {
     const tracking = fold(
       loaded({ status: 'PREPARING', createdAt: '2026-11-28T12:00:00Z', updatedAt: '2026-11-28T12:03:00Z' }),
     );
@@ -29,8 +29,14 @@ describe('live tracking fold', () => {
     expect(tracking.steps).toEqual([
       { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
       { status: 'ACCEPTED', actor: 'MERCHANT' },
-      { status: 'PREPARING', at: '2026-11-28T12:03:00Z', actor: 'MERCHANT' },
+      { status: 'PREPARING', actor: 'MERCHANT' },
     ]);
+  });
+
+  it('never times a step by when the loaded order last changed: assigning a courier changes it too', () => {
+    const tracking = fold(loaded({ status: 'READY', courierId: 7, updatedAt: '2026-11-28T12:09:00Z' }));
+
+    expect(tracking.steps.at(-1)).toEqual({ status: 'READY', actor: 'MERCHANT' });
   });
 
   it('adds a step with its time and actor for each status message', () => {
@@ -90,7 +96,20 @@ describe('live tracking fold', () => {
     );
 
     expect(tracking.steps.map((step) => step.status)).toEqual(['PLACED', 'ACCEPTED', 'PREPARING', 'READY']);
-    expect(tracking.steps.at(-1)).toEqual({ status: 'READY', at: '2026-11-28T12:09:00Z', actor: 'MERCHANT' });
+    expect(tracking.steps.at(-1)).toEqual({ status: 'READY', actor: 'MERCHANT' });
+  });
+
+  it('fills in the time it was placed once the order loads after a message', () => {
+    const tracking = fold(
+      statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'),
+      loaded({ status: 'ACCEPTED', createdAt: '2026-11-28T12:00:00Z', updatedAt: '2026-11-28T12:01:00Z' }),
+    );
+
+    expect(tracking.steps).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'ACCEPTED', actor: 'MERCHANT' },
+      { status: 'PREPARING', at: '2026-11-28T12:02:00Z', actor: 'MERCHANT' },
+    ]);
   });
 
   it.each([
@@ -102,6 +121,7 @@ describe('live tracking fold', () => {
       final,
       statusMessage('READY', 'MERCHANT', '2026-11-28T12:31:00Z'),
       statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:31:00Z'),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:32:00Z'),
       locationMessage({ courierId: 7 }),
       loaded({ status: before }),
     );
@@ -138,10 +158,28 @@ describe('live tracking fold', () => {
     expect(tracking.steps.at(-1)?.actor).toBe('SYSTEM');
   });
 
-  it('names no actor for a cancellation it only knows from the loaded order', () => {
+  it('keeps the Accepted step an older load or message knows when the cancellation was folded first', () => {
+    const cancelled = statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z');
+
+    expect(fold(cancelled, loaded({ status: 'ACCEPTED' })).steps).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'ACCEPTED', actor: 'MERCHANT' },
+      { status: 'CANCELLED', at: '2026-11-28T12:05:00Z', actor: 'CUSTOMER' },
+    ]);
+    expect(
+      fold(cancelled, statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'), loaded({ status: 'ACCEPTED' }))
+        .steps,
+    ).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'ACCEPTED', at: '2026-11-28T12:01:00Z', actor: 'MERCHANT' },
+      { status: 'CANCELLED', at: '2026-11-28T12:05:00Z', actor: 'CUSTOMER' },
+    ]);
+  });
+
+  it('names no actor and no time for a cancellation it only knows from the loaded order', () => {
     const tracking = fold(loaded({ status: 'CANCELLED', updatedAt: '2026-11-28T12:05:00Z' }));
 
-    expect(tracking.steps.at(-1)).toEqual({ status: 'CANCELLED', at: '2026-11-28T12:05:00Z' });
+    expect(tracking.steps.at(-1)).toEqual({ status: 'CANCELLED' });
     expect(labelOf(tracking)).toBe('Cancelled');
   });
 

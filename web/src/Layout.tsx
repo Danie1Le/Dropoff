@@ -1,14 +1,16 @@
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { CustomerSwitcher } from './customers/CustomerSwitcher';
+import { PageErrorBoundary } from './ui/PageErrorBoundary';
 
 /** A header nav link: muted until it names the page shown. */
 const navLink = 'inline-flex min-h-11 items-center text-muted hover:text-ink aria-[current=page]:text-ink';
 
 /**
  * The frame around every route: a skip link, the header with the wordmark, nav and customer switcher, and the one
- * content container.
+ * content container, where a page that fails to render shows an error banner.
  */
 export function Layout() {
+  const { pathname } = useLocation();
   return (
     <>
       <a
@@ -36,7 +38,9 @@ export function Layout() {
         </div>
       </header>
       <main id="main" tabIndex={-1} className="mx-auto max-w-content px-4 py-8 sm:px-6">
-        <Outlet />
+        <PageErrorBoundary key={pathname}>
+          <Outlet />
+        </PageErrorBoundary>
       </main>
     </>
   );
