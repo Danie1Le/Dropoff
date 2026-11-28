@@ -110,7 +110,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             >
               Order {order.id}
             </Link>
-            <span className="justify-self-end font-mono tabular-nums">{formatCents(order.totalCents ?? 0)}</span>
+            <span className="justify-self-end tabular-nums">{formatCents(order.totalCents ?? 0)}</span>
             <span className="min-w-0">{merchantNames.get(order.merchantId) ?? `Merchant ${String(order.merchantId)}`}</span>
             <span className="justify-self-end">{order.status && <StatusPill label={statusText(order.status, order.courierId != null)} />}</span>
           </li>
