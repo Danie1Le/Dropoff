@@ -1,4 +1,5 @@
 import type { components } from '../api/generated/order';
+import type { Actor } from './liveTracking';
 
 /** An order status as order-service names it. */
 export type OrderStatus = NonNullable<components['schemas']['OrderResponse']['status']>;
@@ -22,6 +23,25 @@ const STATUS_TEXT: Record<OrderStatus, string> = {
 export function statusText(status: OrderStatus, courierAssigned = false): string {
   return status === 'READY' && courierAssigned ? 'Courier on the way to the merchant' : STATUS_TEXT[status];
 }
+
+/** Each status as a step of the order page's timeline. */
+export const STEP_NAME: Record<OrderStatus, string> = {
+  PLACED: 'Placed',
+  ACCEPTED: 'Accepted',
+  PREPARING: 'Preparing',
+  READY: 'Ready',
+  PICKED_UP: 'Picked up',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+};
+
+/** Who changed a status, as the timeline names them. */
+export const ACTOR_NAME: Record<Actor, string> = {
+  CUSTOMER: 'Customer',
+  MERCHANT: 'Merchant',
+  COURIER: 'Courier',
+  SYSTEM: 'System',
+};
 
 /** The order page's note under a Ready step while no courier has accepted the delivery yet. */
 export const FINDING_A_COURIER = 'Finding a courier';
