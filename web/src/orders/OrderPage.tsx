@@ -12,6 +12,7 @@ import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { pill } from '../ui/pill';
 import { describeStatus, isFinal, NOTHING_YET, track, type Tracking } from './liveTracking';
+import { OrderMap } from './OrderMap';
 import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
 import { useOrderTopic, type Connection } from './orderTopic';
@@ -52,7 +53,10 @@ function OrderTracking({ orderId }: { orderId: number }) {
   const notFound = !order.data && order.isError && problemOf(order.error)?.code === 'ORDER_NOT_FOUND';
   const following = !notFound && !isFinal(tracking);
   useOrderTopic(orderId, following, {
-    onMessage: receive,
+    // A courier location carries when it arrived: the map fades a courier that has gone quiet.
+    onMessage: (message) => {
+      receive(message.type === 'LOCATION' ? { ...message, receivedAt: Date.now() } : message);
+    },
     onConnection: setConnection,
     onSubscribedAfterGap: () => void queryClient.invalidateQueries({ queryKey: orderQuery(orderId).queryKey }),
   });
@@ -68,18 +72,26 @@ function OrderTracking({ orderId }: { orderId: number }) {
         <h1 className="text-h1 font-medium">{heading}</h1>
         {following && <ConnectionIndicator connection={connection} />}
       </div>
-      <div className="mt-6 max-w-2xl">
-        {isLoaded(tracking) ? (
-          <OrderDetails tracking={tracking} menu={menu.data} />
-        ) : order.isError ? (
-          <LoadFailed
-            message="The order could not be loaded; check that the services are running, then reload it."
-            query={order}
-            noun="order"
-          />
-        ) : (
-          <LoadingRows label="Loading order" />
+      {/* Map and details side by side from 1024 px; below that the map comes first (DESIGN.md, Tracking page). */}
+      <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:items-start">
+        {isLoaded(tracking) && (
+          <div className="lg:sticky lg:top-8 lg:col-start-2">
+            <OrderMap tracking={tracking} merchant={menu.data?.merchant} />
+          </div>
         )}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          {isLoaded(tracking) ? (
+            <OrderDetails tracking={tracking} menu={menu.data} />
+          ) : order.isError ? (
+            <LoadFailed
+              message="The order could not be loaded; check that the services are running, then reload it."
+              query={order}
+              noun="order"
+            />
+          ) : (
+            <LoadingRows label="Loading order" />
+          )}
+        </div>
       </div>
     </>
   );

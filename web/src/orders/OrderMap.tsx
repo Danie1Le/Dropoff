@@ -1,0 +1,61 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { components } from '../api/generated/merchant';
+import { courierDot, deliveryPin, merchantSquare } from '../map/markers';
+import { useLeafletMap } from '../map/useLeafletMap';
+import { useMarker } from '../map/useMarker';
+import { courierOnMap, isFinal, type Tracking } from './liveTracking';
+
+type Merchant = components['schemas']['MerchantResponse'];
+
+/**
+ * The order on a map (spec #163, DESIGN.md Map): the merchant, the delivery address and, from the first courier
+ * location on, the courier, which moves with each new location and shows when it was last seen once it goes quiet for
+ * 15 s. A line under the map says the same about the courier in text.
+ */
+export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant: Merchant | undefined }) {
+  const { ref, map } = useLeafletMap();
+  const now = useClock(isFinal(tracking) ? undefined : tracking.courier?.receivedAt);
+  const courier = courierOnMap(tracking, now);
+  const lastSeen = courier?.lastSeenSeconds;
+  const courierIcon = useMemo(() => courierDot(lastSeen), [lastSeen]);
+  useMarker(map, merchant, merchantSquare);
+  useMarker(map, tracking.order?.deliveryAddress, deliveryPin);
+  useMarker(map, courier, courierIcon);
+
+  const courierText = isFinal(tracking)
+    ? undefined
+    : !courier
+      ? 'The courier shows on the map once a courier location arrives.'
+      : lastSeen === undefined
+        ? 'Courier on the map, live.'
+        : `Courier last seen ${String(lastSeen)} s ago.`;
+  return (
+    <div>
+      <div
+        ref={ref}
+        role="region"
+        aria-label="Order map"
+        className="isolate aspect-[4/3] rounded-card border border-line bg-surface"
+      />
+      {courierText && <p className="mt-3 text-sm text-muted">{courierText}</p>}
+    </div>
+  );
+}
+
+/**
+ * The time now (ms since the epoch), read again every second from `since` on, so "last seen" counts up in step with
+ * when the last location arrived. Not read again while `since` is undefined.
+ */
+function useClock(since: number | undefined) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (since === undefined) return;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [since]);
+  return now;
+}

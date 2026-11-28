@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { DEMO_AREA, isInDemoArea } from '../map/demoArea';
 import { deliveryPin } from '../map/markers';
 import { useLeafletMap } from '../map/useLeafletMap';
+import { useMarker } from '../map/useMarker';
 import { secondaryButton } from '../ui/buttons';
 import { FieldError } from '../ui/FieldError';
 import { fieldErrorId } from '../ui/fieldErrorId';
@@ -54,13 +55,7 @@ export function PinPicker({
     };
   }, [map]);
 
-  useEffect(() => {
-    if (!map || !pin) return;
-    const marker = L.marker(pin, { icon: deliveryPin, interactive: false, keyboard: false }).addTo(map);
-    return () => {
-      marker.remove();
-    };
-  }, [map, pin]);
+  useMarker(map, pin, deliveryPin);
 
   return (
     <fieldset>

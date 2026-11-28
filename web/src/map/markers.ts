@@ -15,3 +15,36 @@ export const deliveryPin = L.divIcon({
   iconSize: [28, 36],
   iconAnchor: [14, 36],
 });
+
+/** The merchant: an ink rounded square with a fork, centred on the spot. */
+export const merchantSquare = L.divIcon({
+  className: '',
+  html:
+    '<svg role="img" aria-label="Merchant" viewBox="0 0 28 28" width="28" height="28" class="text-ink">' +
+    '<rect width="28" height="28" rx="8" fill="currentColor"/>' +
+    '<path d="M11 7v4a3 3 0 0 0 6 0V7M14 7v14" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-bg"/>' +
+    '</svg>',
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+});
+
+/**
+ * The courier: an accent dot ringed in the page colour, which glides to each new location (DESIGN.md, Motion). Once it
+ * has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
+ */
+export function courierDot(lastSeenSeconds?: number): L.DivIcon {
+  const lastSeen = lastSeenSeconds === undefined ? undefined : `Last seen ${String(lastSeenSeconds)} s ago`;
+  return L.divIcon({
+    className: 'transition-transform duration-600 ease-linear',
+    html:
+      `<span role="img" aria-label="Courier${lastSeen ? `, ${lastSeen.toLowerCase()}` : ''}" class="relative block size-4">` +
+      `<span class="block size-4 rounded-full bg-accent ring-2 ring-bg${lastSeen ? ' opacity-40' : ''}"></span>` +
+      (lastSeen
+        ? '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-bg px-2 ' +
+          `whitespace-nowrap text-label text-muted">${lastSeen}</span>`
+        : '') +
+      '</span>',
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+}
