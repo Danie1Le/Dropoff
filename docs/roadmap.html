@@ -262,7 +262,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 <!-- ROADMAP -->
 <section id="roadmap">
   <h2>Roadmap</h2>
-  <p class="lede">Planning first, then nine build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
+  <p class="lede">Planning first, then ten build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
   <div class="track" id="track"></div>
   <div class="toolbar">
     <button class="btn" id="reset" type="button">Reset my checkmarks</button>
@@ -475,7 +475,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 </section>
 
 <footer>
-  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2026-11-08. Update the arrays at the bottom of this file when tickets close or tasks land.
+  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2026-11-27. Update the arrays at the bottom of this file when tickets close or tasks land.
 </footer>
 </div>
 
@@ -509,6 +509,8 @@ const TICKETS = [
   { n: 37, title: 'README and demo content', type: 'grilling', state: 'closed', blockedBy: [33, 34, 35], gist: '15-section README with Mermaid diagram; <30 s GIF via simulator watch + Grafana; screenshots.' },
   { n: 38, title: 'Write docs/PLAN.md', type: 'task', state: 'closed', blockedBy: [31, 32, 33, 34, 35, 36, 37], gist: 'docs/PLAN.md written: M0–M8 as about 42 PRs with scope, tests and decisions; three gate passes, the last with no blocking holes.' },
   { n: 42, title: 'Gate findings: holes in the first PLAN.md draft', type: 'grilling', state: 'closed', gist: 'Dispatch-owned dispatch_orders; OrderPickedUp reaches dispatch; M5 in 6 working steps; all event payloads, error codes, response and STOMP shapes, courier rules and outbox settings defined.' },
+  { n: 153, title: 'Web frontend decisions', type: 'grilling', state: 'closed', gist: 'Vite + React + TypeScript in web/ with Tailwind, React Router, TanStack Query, STOMP and Leaflet; API types from OpenAPI; nginx serves it same-origin with service-prefixed proxy paths (ADR-0009); no backend changes; customer side only; Vitest + MSW + Playwright; a web CI job.' },
+  { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'open', blockedBy: [153], gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
 ];
 
 // Build milestones. GitHub milestone numbers are in `gh`. Set done: true as tasks land.
@@ -618,6 +620,17 @@ const MILESTONES = [
     { t: 'Screenshots: Swagger UI, Grafana dashboard, k6 summary (docs/media)', done: true },
     { t: 'Known gaps noted: no auth, no payments', done: true },
   ]},
+  { id: 'M9', name: 'Web frontend', gh: 10, needs: [153], goal: 'A customer orders and watches the delivery live in a browser.', items: [
+    { t: 'M9-1 web/ app (React + TypeScript, Vite, Tailwind, React Router, TanStack Query), API types from OpenAPI, merchant list; nginx in the demo profile on 127.0.0.1:8080 proxies the APIs same-origin (ADR-0009); web CI job; web image published', done: false },
+    { t: 'M9-2 Playwright end-to-end harness against the Compose stack through nginx, run in CI after the smoke test', done: false },
+    { t: 'M9-3 Create and switch customers: map pin limited to the Austin demo area, customers kept in local storage', done: false },
+    { t: "M9-4 Place an order from a merchant's menu: quantities, running total, Idempotency-Key reused on retry, errors as sentences", done: false },
+    { t: 'M9-5 Live status timeline over STOMP: pure fold, never backwards, actors, reconnect catch-up', done: false },
+    { t: 'M9-6 Courier on the map: Leaflet, OpenStreetMap tiles, courier marker from Courier Location, reassignment, 15 s fade', done: false },
+    { t: 'M9-7 Cancel an order while Placed or Accepted; a 409 explains itself', done: false },
+    { t: 'M9-8 Your orders: newest first, paged, each opens its tracking page', done: false },
+    { t: 'M9-9 README frontend section, screenshots and GIF, measured test counts and CI times', done: false },
+  ]},
 ];
 
 const FOG = [
@@ -630,7 +643,7 @@ const OUT_OF_SCOPE = [
   ['Maximum delivery distance check', 'no limit in v1; demo data stays in one city.'],
   ['API gateway', 'clients call each service on its own port (8081 merchant, 8082 order, 8083 dispatch).'],
   ['Image vulnerability scanning', 'not in CI for v1.'],
-  ['Stretch goals', 'ETA estimation, multi-order batching, surge pricing, Kotlin service, React/Leaflet map, hosted deploy, broadcast offers, road-distance routing.'],
+  ['Stretch goals', 'ETA estimation, multi-order batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing.'],
 ];
 
 const FLOW = [
@@ -759,7 +772,7 @@ const GLOSSARY = [
 const SCOPE = [
   ['Core (MVP)', 'ok', ['Merchants, menus, item availability', 'Orders with a status lifecycle', 'Couriers: status and location', 'Dispatch to nearest available courier (Redis geo)', 'REST APIs with OpenAPI', 'Validation and consistent errors']],
   ['Stand-out', 'acc', ['Kafka event-driven flow', 'Live tracking over WebSocket', 'Idempotent order creation', 'Reassignment, retries, dead-letter topic', 'k6 load tests', 'Before/after performance write-up', 'Prometheus + Grafana monitoring']],
-  ['Out of scope', 'blk', ['Auth (documented gap)', 'Payments and refunds', 'Max delivery distance', 'Radius widening', 'API gateway', 'ETA, batching, surge pricing', 'Kotlin service, React/Leaflet map', 'Hosted deploy', 'Road-distance routing']],
+  ['Out of scope', 'blk', ['Auth (documented gap)', 'Payments and refunds', 'Max delivery distance', 'Radius widening', 'API gateway', 'ETA, batching, surge pricing', 'Kotlin service', 'Hosted deploy', 'Road-distance routing']],
 ];
 
 /* ---------- RENDERING ---------- */
