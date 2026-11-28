@@ -75,6 +75,10 @@ jobs:
           docker compose --profile demo build
           ops/docker/check-image-sizes.sh
 
+      # The tile URL goes into the web image's Content-Security-Policy (M9-6): the build must refuse a bad one.
+      - name: Web image refuses a bad tile URL
+        run: ops/docker/check-tile-url.sh
+
       # Full-flow smoke test against the images just built (M6-4): Compose boots the three services, waits for their
       # healthchecks (so a jlink module missing at runtime, a bad healthcheck or a too-small memory limit fails here),
       # then the simulator image places 5 orders and exits non-zero unless all are DELIVERED within 5 minutes.

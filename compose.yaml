@@ -178,7 +178,8 @@ services:
   # Profile demo only (M9-1): the web app on http://localhost:8080. nginx serves it and proxies the three services
   # from the same origin (ADR-0009, web/nginx.conf). The image is built from web/ entirely in Docker, so it needs no
   # step on the host. To work on the app, run `npm run dev` in web/ instead: Vite proxies the same paths.
-  # VITE_TILE_URL and VITE_TILE_ATTRIBUTION, when set, build it for another map tile server (M9-6).
+  # VITE_TILE_URL (https://host[:port]/..., checked by the build) and VITE_TILE_ATTRIBUTION, when set in the environment,
+  # build it for another map tile server (M9-6). web/.env* is not part of the image build.
   web:
     image: ghcr.io/danie1le/dropoff-web:${DROPOFF_TAG:-local}
     build:
