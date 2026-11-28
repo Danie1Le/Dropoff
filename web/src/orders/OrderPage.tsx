@@ -10,6 +10,7 @@ import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
+import { statusText } from './orderStatus';
 import { StatusPill } from './StatusPill';
 
 type Order = components['schemas']['OrderResponse'];
@@ -64,7 +65,7 @@ function OrderDetails({ order, menu }: { order: Order; menu: Menu | undefined })
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {order.status && <StatusPill status={order.status} />}
+        {order.status && <StatusPill label={statusText(order.status)} />}
         {menu && (
           <p>
             From{' '}

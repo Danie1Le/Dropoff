@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { locationMessage, order, statusMessage } from '../test/builders';
+import { NOTHING_YET, describeStatus, isFinal, track, type Tracking, type TrackingEvent } from './liveTracking';
+
+/** Folds the events in the order they arrive, as the order page does. */
+function fold(...events: TrackingEvent[]): Tracking {
+  return events.reduce(track, NOTHING_YET);
+}
+
+const loaded = (overrides: Parameters<typeof order>[0]): TrackingEvent => ({ type: 'ORDER', order: order(overrides) });
+const labelOf = (tracking: Tracking) => describeStatus(tracking)?.label;
+const noteOf = (tracking: Tracking) => describeStatus(tracking)?.note;
+
+describe('live tracking fold', () => {
+  it('starts from the loaded order: Placed at the time it was placed, by the customer', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED', createdAt: '2026-11-28T12:00:00Z', updatedAt: '2026-11-28T12:00:00Z' }),
+    );
+
+    expect(tracking.order?.id).toBe(1042);
+    expect(tracking.steps).toEqual([{ status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' }]);
+  });
+
+  it('fills in the steps a loaded order has passed: the first and the current one with their times', () => {
+    const tracking = fold(
+      loaded({ status: 'PREPARING', createdAt: '2026-11-28T12:00:00Z', updatedAt: '2026-11-28T12:03:00Z' }),
+    );
+
+    expect(tracking.steps).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'ACCEPTED', actor: 'MERCHANT' },
+      { status: 'PREPARING', at: '2026-11-28T12:03:00Z', actor: 'MERCHANT' },
+    ]);
+  });
+
+  it('adds a step with its time and actor for each status message', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED' }),
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+      statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'),
+    );
+
+    expect(tracking.steps.slice(1)).toEqual([
+      { status: 'ACCEPTED', at: '2026-11-28T12:01:00Z', actor: 'MERCHANT' },
+      { status: 'PREPARING', at: '2026-11-28T12:02:00Z', actor: 'MERCHANT' },
+    ]);
+  });
+
+  it('counts a status message that arrives before the order is loaded', () => {
+    const tracking = fold(
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+      loaded({ status: 'PLACED', createdAt: '2026-11-28T12:00:00Z' }),
+    );
+
+    expect(tracking.steps).toEqual([
+      { status: 'PLACED', at: '2026-11-28T12:00:00Z', actor: 'CUSTOMER' },
+      { status: 'ACCEPTED', at: '2026-11-28T12:01:00Z', actor: 'MERCHANT' },
+    ]);
+    expect(labelOf(tracking)).toBe('Merchant accepted');
+  });
+
+  it('never moves backwards: an older status, from a message or a reloaded order, is ignored', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED' }),
+      statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'),
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+      loaded({ status: 'ACCEPTED', updatedAt: '2026-11-28T12:01:00Z' }),
+    );
+
+    expect(tracking.steps.map((step) => step.status)).toEqual(['PLACED', 'ACCEPTED', 'PREPARING']);
+    expect(tracking.steps[1]).toEqual({ status: 'ACCEPTED', actor: 'MERCHANT' });
+  });
+
+  it('ignores a repeated status, keeping the time it first arrived with', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED' }),
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:05:00Z'),
+      loaded({ status: 'ACCEPTED', updatedAt: '2026-11-28T12:01:00Z' }),
+    );
+
+    expect(tracking.steps).toHaveLength(2);
+    expect(tracking.steps[1]?.at).toBe('2026-11-28T12:01:00Z');
+  });
+
+  it('moves forward when a reloaded order is further along than the messages', () => {
+    const tracking = fold(
+      loaded({ status: 'ACCEPTED' }),
+      loaded({ status: 'READY', updatedAt: '2026-11-28T12:09:00Z' }),
+    );
+
+    expect(tracking.steps.map((step) => step.status)).toEqual(['PLACED', 'ACCEPTED', 'PREPARING', 'READY']);
+    expect(tracking.steps.at(-1)).toEqual({ status: 'READY', at: '2026-11-28T12:09:00Z', actor: 'MERCHANT' });
+  });
+
+  it.each([
+    ['Delivered', 'PICKED_UP', statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z')],
+    ['Cancelled', 'PLACED', statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:01:00Z')],
+  ] as const)('treats %s as final: nothing after it counts', (_, before, final) => {
+    const tracking = fold(
+      loaded({ status: before }),
+      final,
+      statusMessage('READY', 'MERCHANT', '2026-11-28T12:31:00Z'),
+      statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:31:00Z'),
+      locationMessage({ courierId: 7 }),
+      loaded({ status: before }),
+    );
+
+    expect(tracking.steps.at(-1)).toEqual({ status: final.status, at: final.at, actor: final.actor });
+    expect(tracking.steps.filter((step) => step.status === final.status)).toHaveLength(1);
+    expect(tracking.courier).toBeUndefined();
+    expect(isFinal(tracking)).toBe(true);
+  });
+
+  it('is not final while the order is on its way', () => {
+    expect(isFinal(fold(loaded({ status: 'PICKED_UP' })))).toBe(false);
+    expect(isFinal(NOTHING_YET)).toBe(false);
+  });
+
+  it('ends a cancellation after the step it was cancelled from, even before the order is loaded', () => {
+    expect(fold(statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z')).steps).toEqual([
+      { status: 'PLACED', actor: 'CUSTOMER' },
+      { status: 'CANCELLED', at: '2026-11-28T12:05:00Z', actor: 'SYSTEM' },
+    ]);
+    expect(
+      fold(loaded({ status: 'ACCEPTED' }), statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:02:00Z')).steps.map(
+        (step) => step.status,
+      ),
+    ).toEqual(['PLACED', 'ACCEPTED', 'CANCELLED']);
+  });
+
+  it('keeps who cancelled when the cancellation message arrives before the cancelled order is loaded', () => {
+    const tracking = fold(
+      statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z'),
+      loaded({ status: 'CANCELLED' }),
+    );
+
+    expect(tracking.steps.at(-1)?.actor).toBe('SYSTEM');
+  });
+
+  it('names no actor for a cancellation it only knows from the loaded order', () => {
+    const tracking = fold(loaded({ status: 'CANCELLED', updatedAt: '2026-11-28T12:05:00Z' }));
+
+    expect(tracking.steps.at(-1)).toEqual({ status: 'CANCELLED', at: '2026-11-28T12:05:00Z' });
+    expect(labelOf(tracking)).toBe('Cancelled');
+  });
+
+  it('reads a cancellation by the system as the merchant not accepting in time', () => {
+    expect(
+      labelOf(fold(loaded({ status: 'PLACED' }), statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z'))),
+    ).toBe('Cancelled: the merchant did not accept in time');
+    expect(
+      labelOf(fold(loaded({ status: 'PLACED' }), statusMessage('CANCELLED', 'MERCHANT', '2026-11-28T12:05:00Z'))),
+    ).toBe('Cancelled');
+  });
+
+  it('reads Ready as finding a courier until a courier location arrives', () => {
+    const ready = fold(loaded({ status: 'READY' }));
+    expect(labelOf(ready)).toBe('Ready, finding a courier');
+    expect(noteOf(ready)).toBe('Finding a courier');
+
+    const located = track(ready, locationMessage({ courierId: 7, lat: 30.27, lng: -97.74 }));
+    expect(labelOf(located)).toBe('Courier on the way to the merchant');
+    expect(noteOf(located)).toBe('Courier on the way to the merchant');
+    expect(located.courier).toMatchObject({ courierId: 7, lat: 30.27, lng: -97.74 });
+  });
+
+  it('notes why the system cancelled, and nothing under other current steps', () => {
+    const placed = fold(loaded({ status: 'PLACED' }));
+    expect(noteOf(track(placed, statusMessage('CANCELLED', 'SYSTEM', '2026-11-28T12:05:00Z')))).toBe(
+      'The merchant did not accept in time.',
+    );
+    expect(noteOf(track(placed, statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z')))).toBeUndefined();
+    expect(noteOf(fold(loaded({ status: 'PICKED_UP' })))).toBeUndefined();
+    expect(noteOf(NOTHING_YET)).toBeUndefined();
+  });
+
+  it('keeps the latest courier location', () => {
+    const tracking = fold(
+      loaded({ status: 'READY' }),
+      locationMessage({ courierId: 7, lat: 30.27 }),
+      locationMessage({ courierId: 7, lat: 30.28 }),
+    );
+
+    expect(tracking.courier?.lat).toBe(30.28);
+  });
+
+  it('has no status before anything has arrived', () => {
+    expect(NOTHING_YET.steps).toEqual([]);
+    expect(labelOf(NOTHING_YET)).toBeUndefined();
+  });
+});

@@ -1,5 +1,7 @@
 import type { components } from '../api/generated/merchant';
 import type { components as OrderComponents } from '../api/generated/order';
+import type { Actor, LocationMessage, StatusMessage } from '../orders/liveTracking';
+import type { OrderStatus } from '../orders/orderStatus';
 
 type Merchant = components['schemas']['MerchantResponse'];
 type MerchantPage = components['schemas']['PagedModelMerchantResponse'];
@@ -50,6 +52,24 @@ export function order(overrides: Partial<Order> = {}): Order {
     lines: [{ menuItemId: 11, quantity: 2, priceCents: 1099 }],
     createdAt: '2026-11-28T12:00:00Z',
     updatedAt: '2026-11-28T12:00:00Z',
+    ...overrides,
+  };
+}
+
+/** A STATUS message on the order's topic, as order-service pushes one: order 1042 moved to `status`. */
+export function statusMessage(status: OrderStatus, actor: Actor, at: string): StatusMessage {
+  return { type: 'STATUS', orderId: 1042, status, actor, at };
+}
+
+/** A LOCATION message on the order's topic: order 1042's courier is here; pass only the fields a test cares about. */
+export function locationMessage(overrides: Partial<LocationMessage> = {}): LocationMessage {
+  return {
+    type: 'LOCATION',
+    orderId: 1042,
+    courierId: 7,
+    lat: 30.2672,
+    lng: -97.7431,
+    at: '2026-11-28T12:10:00Z',
     ...overrides,
   };
 }
