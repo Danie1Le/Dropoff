@@ -151,15 +151,17 @@
   @apply bg-raised text-ink-2;
 }
 
-/* The tiles are muted to gray, so the courier is the one coloured thing on the map; in the dark theme they are also
-   inverted, so the map matches the page. */
+/* The tiles are muted to gray, so the courier is the one coloured thing on the map. In the dark theme they are also
+   mostly inverted, so the map matches the page: measured on real OpenStreetMap tiles of the demo area, land renders
+   #2b2b2b, residential #373737, water #464646, parks #4a4a4a and roads #1f1f1f, and the dark signal (#ff9f43) stays
+   at 4.3:1 or more against each (6.9:1 on land). A full invert would take land to about #0d0d0d. */
 .leaflet-tile-pane {
   filter: grayscale(1) contrast(0.92) brightness(1.04);
 }
 
 @media (prefers-color-scheme: dark) {
   .leaflet-tile-pane {
-    filter: grayscale(1) invert(1) brightness(0.82);
+    filter: grayscale(1) invert(0.88);
   }
 }
 
