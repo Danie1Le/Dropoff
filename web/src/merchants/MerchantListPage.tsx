@@ -12,6 +12,9 @@ import { ReloadButton } from '../ui/ReloadButton';
 /** Merchants per page: two columns of six rows from 1024px. */
 const PAGE_SIZE = 12;
 
+/** Placeholder rows per column while the first page loads: about half a page, so the screen is not left empty. */
+const PLACEHOLDER_ROWS = 3;
+
 /**
  * The page's two grouped lists (docs/web/DESIGN.md, Merchants): side by side from 1024px, and below that stacked with
  * a hairline between and squared inner corners, so they read as the one column of rows.
@@ -107,7 +110,7 @@ function MerchantRow({ merchant: m }: { merchant: Merchant }) {
       <div className="min-w-0 flex-1 break-words">
         <h2 id={headingId} className="text-headline">
           {/* A closed merchant stays a link; only its ink changes. */}
-          <Link to={`/merchants/${String(m.id)}`} className={`${rowLink} ${m.open ? '' : 'text-ink-2'}`}>
+          <Link to={`/merchants/${String(m.id)}`} className={m.open ? rowLink : `${rowLink} text-ink-2`}>
             {m.name}
           </Link>
         </h2>
@@ -132,7 +135,7 @@ function Loading() {
       <div className={columns}>
         {[0, 1].map((column) => (
           <ul key={column} aria-hidden="true" className={columnList}>
-            {Array.from({ length: PAGE_SIZE / 4 }, (_, i) => (
+            {Array.from({ length: PLACEHOLDER_ROWS }, (_, i) => (
               <li key={i} className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3 motion-safe:animate-pulse">
                 <div className="h-5 w-2/3 rounded-control bg-canvas" />
                 <div className="h-4 w-1/2 rounded-control bg-canvas" />
