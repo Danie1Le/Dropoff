@@ -33,8 +33,18 @@ export function CustomerSwitcher() {
 
   if (!current) {
     return (
-      <Link to={CREATE_CUSTOMER_PATH} state={createState} className={`${textLink} inline-flex min-h-11 items-center`}>
-        Create customer
+      // On phones a plus disc stands for the link, as the initials disc does for the customer, so the header stays one row.
+      <Link
+        to={CREATE_CUSTOMER_PATH}
+        state={createState}
+        className={`${textLink} inline-flex min-h-11 min-w-11 items-center justify-center`}
+      >
+        <span aria-hidden="true" className={`${disc} sm:hidden`}>
+          <svg viewBox="0 0 16 16" width="16" height="16">
+            <path d="M4 8h8M8 4v8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </span>
+        <span className="max-sm:sr-only">Create customer</span>
       </Link>
     );
   }
@@ -63,10 +73,7 @@ export function CustomerSwitcher() {
         className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control"
       >
         <span className="sr-only">Customer</span>{' '}
-        <span
-          aria-hidden="true"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-raised text-footnote font-semibold"
-        >
+        <span aria-hidden="true" className={`${disc} text-footnote font-semibold`}>
           {initials(current.name)}
         </span>
         <span className="font-semibold max-sm:sr-only">{current.name}</span>
@@ -128,6 +135,9 @@ export function CustomerSwitcher() {
     </div>
   );
 }
+
+/** The 32px disc that stands for the customer in the header on phones. */
+const disc = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-raised';
 
 const segmenter = new Intl.Segmenter();
 
