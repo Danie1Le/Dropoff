@@ -5,10 +5,13 @@ import {
   courierOnMap,
   describeStatus,
   isFinal,
+  routeStrip,
   track,
+  type StripLook,
   type Tracking,
   type TrackingEvent,
 } from './liveTracking';
+import type { OrderStatus } from './orderStatus';
 
 /** Folds the events in the order they arrive, as the order page does. */
 function fold(...events: TrackingEvent[]): Tracking {
@@ -360,5 +363,124 @@ describe('courier on the map', () => {
     );
 
     expect(courierOnMap(tracking, 0)).toBeUndefined();
+  });
+});
+
+describe('route strip', () => {
+  const AT_THE_MERCHANT: StripLook = {
+    merchant: 'current',
+    pin: 'ahead',
+    line: { reached: 'merchant', look: 'moving' },
+  };
+  const READY_WITHOUT_A_COURIER: StripLook = {
+    merchant: 'passed',
+    courier: 'finding',
+    pin: 'ahead',
+    line: { reached: 'third', look: 'moving' },
+  };
+  const COURIER_TO_THE_MERCHANT: StripLook = { ...READY_WITHOUT_A_COURIER, courier: 'on-the-way' };
+  const ON_ITS_WAY: StripLook = {
+    merchant: 'passed',
+    courier: 'on-the-way',
+    pin: 'ahead',
+    line: { reached: 'middle', look: 'moving' },
+  };
+  const DELIVERED: StripLook = { merchant: 'passed', pin: 'arrived', line: { reached: 'pin', look: 'arrived' } };
+  const STOPPED_AT_THE_MERCHANT: StripLook = {
+    merchant: 'stopped',
+    pin: 'stopped',
+    line: { reached: 'merchant', look: 'stopped' },
+  };
+  const cancelledAfter = (reached: StripLook['line']['reached']): StripLook => ({
+    merchant: 'stopped',
+    courier: 'stopped',
+    pin: 'stopped',
+    line: { reached, look: 'stopped' },
+  });
+  const cancelled = statusMessage('CANCELLED', 'CUSTOMER', '2026-11-28T12:05:00Z');
+
+  it('has no strip before anything has arrived', () => {
+    expect(routeStrip(NOTHING_YET)).toBeUndefined();
+  });
+
+  it.each<[OrderStatus, StripLook]>([
+    ['PLACED', AT_THE_MERCHANT],
+    ['ACCEPTED', AT_THE_MERCHANT],
+    ['PREPARING', AT_THE_MERCHANT],
+    ['READY', READY_WITHOUT_A_COURIER],
+    ['PICKED_UP', ON_ITS_WAY],
+    ['DELIVERED', DELIVERED],
+  ])('draws a %s order', (status, strip) => {
+    expect(routeStrip(fold(loaded({ status })))).toEqual(strip);
+  });
+
+  it('draws a Ready order the same whether it was loaded or reached by message', () => {
+    expect(
+      routeStrip(
+        fold(
+          loaded({ status: 'PLACED' }),
+          statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+          statusMessage('PREPARING', 'MERCHANT', '2026-11-28T12:02:00Z'),
+          statusMessage('READY', 'MERCHANT', '2026-11-28T12:03:00Z'),
+        ),
+      ),
+    ).toEqual(READY_WITHOUT_A_COURIER);
+  });
+
+  it('fills the courier dot once a courier location arrives or the loaded order names its courier', () => {
+    expect(routeStrip(fold(loaded({ status: 'READY' }), arrived({ courierId: 7 })))).toEqual(COURIER_TO_THE_MERCHANT);
+    expect(routeStrip(fold(loaded({ status: 'READY', courierId: 7 })))).toEqual(COURIER_TO_THE_MERCHANT);
+  });
+
+  it.each<[OrderStatus, StripLook]>([
+    ['PLACED', STOPPED_AT_THE_MERCHANT],
+    ['ACCEPTED', STOPPED_AT_THE_MERCHANT],
+    ['PREPARING', STOPPED_AT_THE_MERCHANT],
+    ['READY', cancelledAfter('third')],
+    ['PICKED_UP', cancelledAfter('middle')],
+  ])('stops the line where a %s order was cancelled, with no signal left', (status, strip) => {
+    expect(routeStrip(fold(loaded({ status }), cancelled))).toEqual(strip);
+  });
+
+  it('stops at the merchant for an order cancelled before it loaded, or known cancelled only from its load', () => {
+    expect(routeStrip(fold(cancelled))).toEqual(STOPPED_AT_THE_MERCHANT);
+    expect(routeStrip(fold(loaded({ status: 'CANCELLED' })))).toEqual(STOPPED_AT_THE_MERCHANT);
+  });
+
+  it('ignores repeated and older status messages, and a message that arrives before the load', () => {
+    const tracking = fold(
+      statusMessage('PICKED_UP', 'COURIER', '2026-11-28T12:20:00Z'),
+      loaded({ status: 'READY' }),
+      statusMessage('READY', 'MERCHANT', '2026-11-28T12:03:00Z'),
+      statusMessage('PICKED_UP', 'COURIER', '2026-11-28T12:20:00Z'),
+    );
+
+    expect(routeStrip(tracking)).toEqual(ON_ITS_WAY);
+  });
+
+  it('keeps a delivered strip delivered, whatever arrives after', () => {
+    const tracking = fold(
+      loaded({ status: 'PICKED_UP' }),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'),
+      statusMessage('PICKED_UP', 'COURIER', '2026-11-28T12:20:00Z'),
+      cancelled,
+      arrived({ courierId: 7, at: '2026-11-28T12:31:00Z' }),
+      loaded({ status: 'READY' }),
+    );
+
+    expect(routeStrip(tracking)).toEqual(DELIVERED);
+  });
+
+  it('keeps a cancelled strip where it stopped, whatever arrives after', () => {
+    const tracking = fold(
+      loaded({ status: 'PLACED' }),
+      cancelled,
+      statusMessage('ACCEPTED', 'MERCHANT', '2026-11-28T12:01:00Z'),
+      statusMessage('READY', 'MERCHANT', '2026-11-28T12:03:00Z'),
+      statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:30:00Z'),
+      arrived({ courierId: 7 }),
+    );
+
+    expect(routeStrip(tracking)).toEqual(STOPPED_AT_THE_MERCHANT);
   });
 });
