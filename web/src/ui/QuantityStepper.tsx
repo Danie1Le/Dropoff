@@ -61,7 +61,7 @@ function StepButton({
       onClick={() => {
         if (!disabled) onPress();
       }}
-      className="inline-flex size-11 items-center justify-center rounded-full border border-line transition duration-150 ease-out hover:bg-surface active:scale-[0.98] aria-disabled:opacity-40"
+      className="inline-flex size-11 items-center justify-center rounded-full border border-edge transition-colors duration-150 ease-out not-aria-disabled:hover:bg-raised aria-disabled:border-hairline aria-disabled:bg-raised aria-disabled:text-ink-2"
     >
       <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
         <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />

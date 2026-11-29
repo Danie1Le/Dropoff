@@ -1,2 +1,2 @@
-/** The one inline error banner (docs/web/DESIGN.md, Banners): danger text and a danger line on the surface ground. */
-export const errorBanner = 'rounded-panel border border-danger bg-surface p-4 text-danger';
+/** The one inline error banner (docs/web/DESIGN.md, Banners): alert text and an alert line on the raised ground. */
+export const errorBanner = 'rounded-panel border border-alert bg-raised p-4 text-alert';

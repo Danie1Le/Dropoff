@@ -1,5 +1,8 @@
-/** A linked card or row lifts 2px under the pointer (docs/web/DESIGN.md, Motion). */
-export const liftOnHover = 'transition duration-150 ease-out hover:-translate-y-0.5';
+/**
+ * A linked row on the raised ground turns canvas under the pointer; nothing moves (docs/web/DESIGN.md, Motion). Its text
+ * only gains contrast, in every appearance and in increased contrast.
+ */
+export const highlightOnHover = 'transition-colors duration-150 ease-out hover:bg-canvas';
 
 /** A map marker glides to each new spot over 600 ms, at an even pace (docs/web/DESIGN.md, Motion: the courier). */
 export const glide = 'transition-transform duration-600 ease-linear';
