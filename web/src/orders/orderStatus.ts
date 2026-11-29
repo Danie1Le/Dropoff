@@ -53,7 +53,7 @@ export const FINDING_A_COURIER = 'Finding a courier';
 
 /**
  * A cancellation by the system in words: the system cancels only an order the merchant did not accept in time. A
- * `label` for the status pill and a `note` under the timeline step.
+ * `label` for the status text and a `note` under the timeline step.
  */
 export const SYSTEM_CANCELLATION = {
   label: 'Cancelled: the merchant did not accept in time',

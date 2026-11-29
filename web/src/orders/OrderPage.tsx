@@ -88,7 +88,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
         <h1 className="text-title-1">{heading}</h1>
         {following && <ConnectionIndicator connection={connection} />}
       </div>
-      {/* Map and details side by side from 1024 px, the map first below that (docs/web/DESIGN.md, Tracking page). */}
+      {/* Map and details side by side from 1024 px, the map first below that (docs/web/DESIGN.md, Order tracking). */}
       <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:items-start">
         {isLoaded(tracking) && (
           <div className="lg:sticky lg:top-8 lg:col-start-2">
