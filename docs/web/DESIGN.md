@@ -35,17 +35,17 @@ Contrast, as WCAG ratios:
 | ink-2 on canvas / raised | 5.38 / 4.82 | 8.16 / 6.61 | 11.35 / 10.17, 12.47 / 10.10 | 4.5 |
 | alert on canvas / raised | 5.84 / 5.24 | 7.40 / 5.99 | same | 4.5 |
 | signal on canvas / raised | 4.14 / 3.71 | 10.29 / 8.34 | 6.63 / 5.94, 11.91 / 9.65 | 3 (graphics) |
-| signal on the muted map | 3.29 (on about #e5e5e5) | 5.57 (on about #3a3a3a) | 5.26 / 6.45 | 3 (graphics) |
+| signal on the muted map | 3.29 (on about #e5e5e5) | 6.94 on land (#2b2b2b), 4.34 at the lightest tone (parks, #4a4a4a) | 5.26 / 8.03 on land, 5.03 on parks | 3 (graphics) |
 | edge on canvas / raised | 3.62 / 3.25 | 5.05 / 4.09 | 16.83 / 19.29 (ink) | 3 (control boundary) |
 | hairline on canvas | 1.26 | 1.79 | 16.83 / 19.29 (ink) | decorative, exempt |
 
 Rules:
 
-- **Signal is never text** and never carries meaning alone: the status line and the timeline always say the same thing in words. Orange appears at most four times on a screen.
+- **Signal is never text** and never carries meaning alone: the status line and the timeline always say the same thing in words. Orange marks four kinds of thing and nothing else: the courier (on the map and on the route strip), the current step's ring, the live dot and the strip's fill. A screen may show the courier twice, so count kinds, not marks.
 - **Alert always comes with a sentence** that says what happened and what to do.
 - **Nothing is told by color alone.** Links are underlined, timeline dots also differ in shape, Open and Closed are words.
 - **Unavailable controls** take the raised fill with an ink-2 label (4.82:1 light, 6.61:1 dark), never reduced opacity, and keep a sentence nearby that says why.
-- No gradients, no shadows, no translucency or blur.
+- No gradients, no shadows, no translucent surfaces or blur. The one exception is the primary button's hover (below): an 85% ink fill over the ground behind it, a tint of a control rather than a see-through surface.
 
 ## Type
 
@@ -100,14 +100,16 @@ compact 390                                  regular 1440
 
 One of each kind, shared from `web/src/ui/`.
 
-- **Buttons** (`ui/buttons.ts`): 44 px tall, 24 px side padding, Headline label, 10 px radius, full width on phones. The **primary** button is ink-filled with a canvas label and marks the one main action of a view ("Place order", "Create customer"). The **secondary** button has an edge outline and an ink label. On hover the primary fill steps lighter and the secondary takes the raised ground. An **unavailable** button is `aria-disabled` (so it keeps focus), takes the raised fill with an ink-2 label, and ignores hover. Labels are a verb and an object.
+- **Buttons** (`ui/buttons.ts`): 44 px tall, 24 px side padding, Headline label, 10 px radius, full width on phones (except Place order in the order bar, under Merchant page). The **primary** button is ink-filled with a canvas label and marks the one main action of a view ("Place order", "Create customer"). The **secondary** button has an edge outline and an ink label. On hover the primary fill blends 15% toward the ground behind it (`hover:bg-ink/85`), so it steps lighter in light and darker in dark, and the secondary takes the raised ground. An **unavailable** button is `aria-disabled` (so it keeps focus), takes the raised fill with an ink-2 label, and ignores hover. Labels are a verb and an object.
 - **Pending button** (`ui/PendingButton.tsx`): a button for an action that takes a moment, with a status line beside it while it runs ("Placing order").
 - **Links** (`ui/link.ts`): ink, always underlined, the underline thicker on hover. A link never depends on color.
 - **Focus:** every control shows a 2 px ink ring with a 2 px offset (16.83:1 light, 19.29:1 dark). It is global, so no component draws its own.
 - **Fields:** a visible label above, 48 px tall, Body text, 10 px radius, an edge border. The error sentence sits under the field in alert (`ui/FieldError.tsx`), with `aria-invalid` and `aria-describedby`. Fields are checked on submit, never while typing, and the first failed field takes focus.
 - **Quantity stepper** (`ui/QuantityStepper.tsx`): minus, count, plus. The buttons are 44 px circles with an edge outline and an accessible name ("Remove one Margherita"); at a limit they are unavailable (raised fill, ink-2 icon). The count is tabular.
-- **Status pill** (`ui/pill.ts`): Footnote on the raised ground with a hairline; the caller picks the text color, which is ink-2 for an order's status. It is never a link and never colored.
-- **Grouped rows:** a list on the raised ground with 12 px corners, rows separated by hairlines, the leading text first and trailing details (status, total, chevron) on the right. When the whole row is the link, its ground turns canvas under the pointer (`ui/motion.ts`), so its text only gains contrast.
+- **Status text** (`orders/StatusPill.tsx`, which keeps its name and props): an order's status in words, plain Subhead ink-2 with no border, fill or color, the same in Your orders and on the order page. It is never a link.
+- **Connection indicator** (order page, `ui/pill.ts`): the page's one pill and its only `role="status"` region, shown while the page follows a live order. A fully round Footnote pill on the raised ground with a hairline, holding a dot and one word: "Connecting", "Live" or "Reconnecting". The dot is signal only while Live and ink-2 otherwise, and it does not pulse. It sits at the right end of the h1 row and wraps under the h1 when the row is too narrow.
+- **Grouped rows** (`ui/groupedRows.ts`, `ui/Chevron.tsx`): the one list shape, used by Merchants and Your orders. `groupedList` is the list: one block on the raised ground with 12 px corners and hairlines between rows. `groupedRow` is a row: at least 64 px tall with 16 px sides, leading text first and trailing details (status, total) on the right. `rowLink` goes on the row's one link and stretches it over the whole row, so the row opens from anywhere on it while the link's accessible name stays its own text. `Chevron` is the trailing ink-2 mark, hidden from assistive technology. Under the pointer a row's ground turns canvas (`ui/motion.ts`), so its text only gains contrast; that hover belongs on the raised ground only, since on the canvas it would change nothing. The screen lays out each row's content itself.
+- **Timeline** (order page, `orders/OrderTimeline.tsx`): the "Order status" h2 labels an ordered list of steps with the exact step names. A done step has a filled ink dot and a regular-weight name. The current step has a signal ring on its dot and an ink semibold name. A future step has a hollow ink-2 dot, a regular ink-2 name and "Not yet" for screen readers. Each reached step shows its time in tabular figures and its actor in Subhead ink-2 on one details line; the current customer's own steps say "You". The current step adds its note on the next line, under the details, in Body ink: at Ready, "Finding a courier" or "Courier on the way to the merchant"; at a cancellation by the system, "The merchant did not accept in time." A Cancelled order ends the list with its Cancelled step: no future steps follow it.
 - **Banners** (`ui/banner.ts`): the one inline error style: alert text and an alert line on the raised ground, above the form or section it concerns, with `role="alert"`. A failed load adds a button to reload it ("Reload merchants", `ui/LoadFailed.tsx`). No toasts, no modals.
 - **Loading** (`ui/LoadingRows.tsx`): placeholder rows in the list's own shape, raised blocks between hairlines, with a status line for screen readers ("Loading menu"). They do not pulse under reduced motion.
 - **Empty states:** one sentence and one action ("You have no orders yet. Browse merchants").
@@ -117,7 +119,7 @@ One of each kind, shared from `web/src/ui/`.
 
 Leaflet with OpenStreetMap tiles (the tile server comes from `VITE_TILE_URL`), with visible attribution.
 
-- **Muted tiles:** grayscale in light (`grayscale(1) contrast(.92) brightness(1.04)`, land about #e5e5e5) and grayscale inverted in dark (`grayscale(1) invert(1) brightness(.82)`, about #2a2a2a to #3a3a3a). Only the courier carries color.
+- **Muted tiles:** grayscale in light (`grayscale(1) contrast(.92) brightness(1.04)`, land about #e5e5e5) and grayscale, mostly inverted, in dark (`grayscale(1) invert(.88)`). Measured on real OpenStreetMap tiles of the demo area, the dark tiles render land #2b2b2b, residential #373737, water #464646, parks #4a4a4a and roads #1f1f1f; a full invert would take land to about #0d0d0d, darker than the raised frame. Only the courier carries color.
 - **Markers** (`map/markers.ts`), drawn inline rather than from Leaflet's images, each with an accessible name: the merchant is an ink rounded square with a canvas fork; the delivery address is an ink pin with a canvas center; the courier is a signal dot with a 2 px canvas ring. A courier with no location for 15 s fades and gets an ink-2 "Last seen 20 s ago" label.
 - **Controls:** 44 px zoom buttons on canvas with an edge border and 10 px radius; at a limit they take the raised fill and an ink-2 icon.
 - **Frame:** the map sits in a panel (12 px radius, hairline edge, raised ground while tiles load) with a fixed aspect, so it never collapses. The map is a labelled region, and the same facts are always in text beside it.
@@ -141,6 +143,7 @@ Merchants                       Title 1      Merchants                          
 ```
 
 - Grouped rows on the raised ground: one column below 1024 px, two from 1024 px. Each row is at least 64 px tall and the whole row is the link.
+- Built from the Grouped rows pieces: one `groupedList` per column (two lists side by side from 1024 px, as drawn), a `groupedRow` per merchant, `rowLink` on the name's link and the `Chevron`.
 - Each merchant is a list item with its name as a heading, in Headline. Under it, the address and "Open" or "Closed" in Subhead ink-2 are separate pieces of text; the dot between them is hidden from assistive technology.
 - A closed merchant's row is ink-2 throughout and still links to its page.
 - Loading placeholders take the row shape. Ten merchants fit in about 700 px at 390.
@@ -164,8 +167,11 @@ Menu                            Title 2      Menu                              �
 
 - The menu is a list of rows: the item name in Headline, the price in tabular figures, and the stepper. Each menu item is a list item.
 - **The order bar** is one element, restyled by width and never rendered twice. Below 1024 px it sticks to the bottom of the viewport (canvas ground, hairline above, `padding-bottom: env(safe-area-inset-bottom)`) with the total and Place order side by side, down to 320 px. From 1024 px it becomes a 352 px sticky summary column beside the menu, on the raised ground, listing the chosen lines, the total and Place order.
+- **Place order in the bar is the exception to "full width on phones".** Below 1024 px the total takes the free width on the left (at least about 120 px, Headline, tabular) and Place order keeps its content width on the right (at least about 160 px), so both fit on one 288 px row at 320 px. In the summary column, Place order spans the column's width.
+- **The bar grows; it never squeezes.** Its compact row is 72 px plus the safe area at rest. Extra lines go inside the bar, each on its own line above the total and Place order: "Choose at least one menu item." while nothing is chosen (Place order is then unavailable), and the pending status line ("Placing order", Subhead ink-2) while the order is being placed, in place of the line beside the button that the Pending button shows elsewhere. In the summary column the same lines sit above Place order.
+- **A failed order's banner** sits directly above the bar, in the same sticky block below 1024 px and at the top of the summary column from 1024 px, so it shows next to the button that failed. It is not part of the bar: when the failure is the merchant closing, the bar goes and the banner stays.
+- **A closed merchant has no order bar:** no total and no Place order, only the closed sentence. A merchant with no menu items has no bar either; its sentence is enough. Below 1024 px the page then needs no bottom space for the bar.
 - Each summary line is one phrase ("2 × Breakfast taco") and is not a list item inside the main region. The total is one piece of text ("Total $33.97").
-- With nothing chosen, the bar says "Choose at least one menu item." and Place order is unavailable.
 - A closed merchant and an empty menu keep their sentences.
 
 ### Create customer
@@ -204,7 +210,8 @@ Your orders                     Title 1      Your orders                        
 ```
 
 - Grouped rows capped at 760 px. Each row has "Order N" in Headline, then the merchant and the time placed in Subhead ink-2. The time comes from the order's creation time, as h:mm AM/PM in tabular figures.
-- The trailing side holds the status as plain ink-2 text (the neutral pill), the total in tabular figures, and a chevron.
+- The trailing side holds the status as Status text (plain Subhead ink-2, no border or fill), the total in tabular figures, and the chevron.
+- Built from the Grouped rows pieces: `groupedList` capped at 760 px, a `groupedRow` per order, `rowLink` on the "Order N" link and the `Chevron`.
 - The whole row is the link, and its accessible name is exactly "Order N".
 - No signal color appears on this screen.
 
@@ -230,8 +237,8 @@ compact 390 (first screen)                   regular 1440
 
 - The h1 "Order N" is set in Title 2. Directly under it comes the status sentence in Display, then "From <merchant>" in Subhead ink-2, then the route strip, and on a phone the map. At 390x844 the status line and the strip sit above y = 300.
 - At regular width the left column (5/12) holds the status line, strip, Cancel order, timeline, order lines and delivery address, and the right column (7/12) holds the map at the smaller of 100vh − 160 px and 720 px, sticky. The layout stacks by the main column's own width (a container query: below 880 px of content), not the viewport, so 200% text drops to the stacked layout.
-- The status line is not a status region; it announces changes politely (`aria-live="polite"`). The "Live" / "Connecting" indicator stays the page's only status region; its dot is signal when live and ink-2 otherwise, and it does not pulse.
-- The timeline keeps its "Order status" heading, which labels the list, and its step names. Done steps have a filled ink dot, the current step's name is ink semibold with a signal ring on its dot, and future steps have a hollow ink-2 dot. Each step shows its time in tabular figures and its actor in Subhead ink-2; the current customer's own steps say "You".
+- The status line is not a status region; it announces changes politely (`aria-live="polite"`). The Connection indicator (Components) stays the page's only status region, with its three words: "Connecting", "Live" and "Reconnecting".
+- The timeline follows the Timeline component: the "Order status" heading labels the list, only the current step's name is semibold, the current step's note sits under its details line, and a Cancelled order has no future steps.
 - Cancel order stays one press, as a secondary button with alert text and an alert edge.
 - Before the first courier location, the caption under the map reads "Courier assigned; their location shows here once it arrives."
 
@@ -241,13 +248,20 @@ A horizontal strip under the status line: merchant square, courier dot and deliv
 
 Its state is a pure function of the live-tracking state, next to the fold, and is tested like the fold.
 
-| Status | Strip |
-|---|---|
-| Placed, Accepted, Preparing | the merchant square has a signal ring; the line is dotted ink-2 |
-| Ready | the courier dot appears at the left third in signal, and the first segment fills |
-| Picked up | the courier dot sits mid-strip; merchant to courier is solid signal, and the rest is dotted |
-| Delivered | the whole line is solid ink and the pin is filled; no signal remains |
-| Cancelled | the line is dashed ink-2 and stops at the step where the order stopped |
+Fixed positions: the merchant square at the left end, the delivery pin at the right end, and the courier dot at the left third at Ready and at the middle at Picked up. The line runs from the merchant to the pin; where a courier dot shows, it splits into the first segment (merchant to courier) and the second (courier to pin).
+
+| Status | Merchant square | Courier dot | Delivery pin | Line |
+|---|---|---|---|---|
+| Placed, Accepted, Preparing | ink, with a signal ring | none | ink outline | dotted ink-2, merchant to pin |
+| Ready, finding a courier (no courier yet) | ink, no ring | at the left third: a hollow signal ring | ink outline | first segment solid signal; second dotted ink-2 |
+| Ready, courier on the way to the merchant (a courier is assigned or has a location) | ink, no ring | at the left third: a filled signal dot with a 2 px canvas ring, as on the map | ink outline | first segment solid signal; second dotted ink-2 |
+| Picked up | ink, no ring | at the middle: a filled signal dot with a 2 px canvas ring | ink outline | first segment solid signal; second dotted ink-2 |
+| Delivered | ink, no ring | none (the courier has reached the pin) | filled ink | solid ink, merchant to pin; no signal remains |
+| Cancelled while Placed, Accepted or Preparing | ink-2, no ring | none | ink-2 outline | dashed ink-2 from the merchant to the left third, then nothing |
+| Cancelled while Ready | ink-2, no ring | at the left third: a hollow ink-2 ring | ink-2 outline | dashed ink-2 from the merchant to the courier, then nothing |
+| Cancelled while Picked up | ink-2, no ring | at the middle: a hollow ink-2 ring | ink-2 outline | dashed ink-2 from the merchant to the courier, then nothing |
+
+"Finding a courier" and "courier on the way to the merchant" follow the same rule as the status line (`describeStatus`): a courier is on the way once a courier location has arrived or the loaded order names its courier. A cancelled strip has no signal at all, and its line stops where the order stopped, so it never looks like it is moving. Order-service cancels only Placed and Accepted orders, so the last two Cancelled rows are there only so the function is total.
 
 The glyphs are 16 to 20 px and the line flexes, so the strip fits at 320 px.
 
@@ -273,7 +287,7 @@ Quiet everywhere, with one orchestrated moment.
 
 Every UI change is checked against this list before its pull request opens.
 
-1. **Widths** 1440, 1024, 768, 390 and 320: no sideways scroll, nothing overlapping or clipped, buttons full width on phones, the header one row at 390.
+1. **Widths** 1440, 1024, 768, 390 and 320: no sideways scroll, nothing overlapping or clipped, buttons full width on phones (except Place order in the order bar), the header one row at 390.
 2. **Contrast** in light, dark and increased contrast: text 4.5:1 or better (the token table), control edges and signal graphics 3:1 or better.
 3. **Keyboard:** every control reachable in reading order with the ink focus ring visible, the skip link first, no `tabindex` above 0, menu toggles report their state.
 4. **Labels:** every control and field has a visible label or an accessible name; headings step h1, h2, h3; one h1 and one title per route; `<html lang="en">`.
