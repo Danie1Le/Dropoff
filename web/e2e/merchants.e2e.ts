@@ -85,6 +85,11 @@ test('on a phone, focusing or pressing Place order leaves a long menu where it w
   }));
   await page.route(`**/api/merchant/v1/merchants/${String(merchant.id)}`, (route) => route.fulfill({ json: merchant }));
   await page.route(`**/api/merchant/v1/merchants/${String(merchant.id)}/menu`, (route) => route.fulfill({ json: menu }));
+  // A current customer, and an order-service that turns the order down, so a press places nothing.
+  await page.addInitScript(() => {
+    localStorage.setItem('dropoff.customers', JSON.stringify({ customers: [{ id: 990001, name: 'Sam Lee' }], currentId: 990001 }));
+  });
+  await page.route('**/api/order/v1/orders', (route) => route.fulfill({ status: 500, json: { status: 500 } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/merchants/${String(merchant.id)}`);
   const place = page.getByRole('button', { name: 'Place order' });
@@ -103,6 +108,10 @@ test('on a phone, focusing or pressing Place order leaves a long menu where it w
   await page.getByRole('button', { name: 'Add one Dish 1', exact: true }).click();
   expect(await scrollAfter(0, () => place.focus())).toBe(0);
   expect(await scrollAfter(200, () => place.focus())).toBe(200);
+  // A press that fails shows its banner above the bar, and the menu stays where it was.
+  expect(await scrollAfter(200, () => place.click())).toBe(200);
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(200);
 });
 
 test('on a phone, tabbing down the menu never leaves a focused control behind the order bar', async ({ page, request }) => {

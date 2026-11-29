@@ -60,6 +60,7 @@ export function RouteStrip({ strip }: { strip: StripLook }) {
 function MerchantGlyph({ look }: { look: StripLook['merchant'] }) {
   return (
     <svg viewBox="-6 -6 40 40" className={`absolute top-0 left-0 size-6 -translate-1/2 ${inkOf(look)}`}>
+      {/* The ring's 3px stroke is centred 4.5px outside the square, so its corners round 3px wider. */}
       {look === 'current' && (
         <rect x="-4.5" y="-4.5" width="37" height="37" rx={SQUARE_RADIUS + 3} strokeWidth="3" className="fill-canvas stroke-signal" />
       )}
@@ -81,6 +82,7 @@ function PinGlyph({ look }: { look: StripLook['pin'] }) {
       ) : (
         <>
           <path d={PIN_PATH} strokeWidth="3" className="fill-canvas stroke-current" />
+          {/* The outline pin's dot sits in the same hole, 1px smaller, clear of the 3px outline. */}
           <circle cx={PIN_HOLE.cx} cy={PIN_HOLE.cy} r={PIN_HOLE.r - 1} fill="currentColor" />
         </>
       )}

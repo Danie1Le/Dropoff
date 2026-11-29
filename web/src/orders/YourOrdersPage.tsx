@@ -20,6 +20,9 @@ import { StatusPill } from './StatusPill';
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
 
+/** Placeholder rows while the first page loads: about a phone screen's worth. */
+const PLACEHOLDER_ROWS = 4;
+
 /** The list and its page links stop at 760px (docs/web/DESIGN.md, Your orders): longer rows are hard to scan across. */
 const listWidth = 'max-w-list';
 
@@ -59,7 +62,7 @@ export function YourOrdersPage() {
 function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   // Branch on the data, not the status: a failed background reload keeps the orders loaded, and the list stays.
   if (!orders.data) {
-    if (!orders.isError) return <GroupedLoadingRows label="Loading orders" rows={4} className={listWidth} />;
+    if (!orders.isError) return <GroupedLoadingRows label="Loading orders" rows={PLACEHOLDER_ROWS} className={listWidth} />;
     // Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now.
     return problemOf(orders.error)?.code === 'CUSTOMER_NOT_FOUND' ? (
       <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />

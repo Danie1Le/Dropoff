@@ -25,6 +25,7 @@ export function PendingButton({
   pendingText: string;
   /** Not available for another reason than pending, such as nothing chosen yet. */
   blocked?: boolean;
+  /** Whether the pending line is a status region; false on a page that already has its one status region. */
   announce?: boolean;
   variant?: keyof typeof VARIANT;
   type?: 'button' | 'submit';

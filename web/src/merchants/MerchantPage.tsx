@@ -290,7 +290,7 @@ function MerchantMenu({
  * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
  * focused control from hiding behind it; from 1024px the sticky summary column. The bar's own controls take a negative
  * scroll margin of the same height: they are always in view, so focusing or pressing Place order must not scroll the
- * page to the end (#217).
+ * page to the end.
  */
 function StickyBar({ children }: { children: ReactNode }) {
   const ref = useBarClearance<HTMLDivElement>();
