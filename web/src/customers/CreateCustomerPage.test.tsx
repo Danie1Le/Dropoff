@@ -170,8 +170,12 @@ describe('create customer', () => {
     await user.click(screen.getByRole('button', { name: 'Create customer' }));
 
     await waitFor(() => {
-      expect(map()).toHaveAccessibleDescription(CHOOSE_THE_SPOT);
+      expect(map()).toHaveAttribute('aria-describedby');
     });
+    const error = document.getElementById(map().getAttribute('aria-describedby') ?? '');
+    expect(error).toHaveTextContent(CHOOSE_THE_SPOT);
+    expect(error).toBeVisible();
+    expect(map()).toHaveAccessibleDescription(CHOOSE_THE_SPOT);
     expect(map()).toHaveFocus();
   });
 
