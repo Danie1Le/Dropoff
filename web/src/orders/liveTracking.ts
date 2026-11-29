@@ -157,12 +157,78 @@ export function describeStatus(tracking: Tracking): StatusWords | undefined {
   const current = tracking.steps.at(-1);
   if (!current) return undefined;
   if (current.status === 'READY') {
-    const courierOnTheWay = tracking.courier !== undefined || tracking.order?.courierId != null;
-    const label = statusText('READY', courierOnTheWay);
-    return { label, note: courierOnTheWay ? label : FINDING_A_COURIER };
+    const onTheWay = courierAssigned(tracking);
+    const label = statusText('READY', onTheWay);
+    return { label, note: onTheWay ? label : FINDING_A_COURIER };
   }
   if (current.status === 'CANCELLED' && current.actor === 'SYSTEM') return SYSTEM_CANCELLATION;
   return { label: statusText(current.status) };
+}
+
+/**
+ * Whether a courier has taken the delivery: a courier location has arrived, the loaded order names its courier, or
+ * the order has been picked up (an order loaded before its courier was assigned may learn that only from a message).
+ */
+export function courierAssigned(tracking: Tracking): boolean {
+  return (
+    tracking.courier !== undefined || tracking.order?.courierId != null || tracking.steps.at(-1)?.status === 'PICKED_UP'
+  );
+}
+
+/** A fixed place on the route strip: its merchant end, its left third, its middle, or its delivery pin end. */
+export type StripPlace = 'merchant' | 'third' | 'middle' | 'pin';
+
+/**
+ * The route strip's look (docs/web/DESIGN.md, The route strip): the merchant square, the courier dot (absent before
+ * Ready and once delivered), the delivery pin, and the line from the merchant to the place the order has `reached`
+ * (where the courier dot sits). A `moving` line is signal over a dotted line on to the pin, an `arrived` one solid
+ * ink, and a `stopped` one dashed ink-2 with nothing after it.
+ */
+export interface StripLook {
+  merchant: 'current' | 'passed' | 'stopped';
+  courier?: 'finding' | 'on-the-way' | 'stopped';
+  pin: 'ahead' | 'arrived' | 'stopped';
+  line: { reached: StripPlace; look: 'moving' | 'arrived' | 'stopped' };
+}
+
+/** Where on the strip an order is at each status. */
+const REACHED: Record<OrderStatus, StripPlace> = {
+  PLACED: 'merchant',
+  ACCEPTED: 'merchant',
+  PREPARING: 'merchant',
+  READY: 'third',
+  PICKED_UP: 'middle',
+  DELIVERED: 'pin',
+  CANCELLED: 'merchant',
+};
+
+/**
+ * The route strip for the tracking, or `undefined` before anything has arrived. Pure, on the fold's own steps, so a
+ * repeated, older or late message moves it no more than it moves the timeline, and a cancelled strip stops at the
+ * step the order was cancelled from.
+ */
+export function routeStrip(tracking: Tracking): StripLook | undefined {
+  const { steps } = tracking;
+  const current = steps.at(-1)?.status;
+  if (!current) return undefined;
+  if (current === 'CANCELLED') {
+    const reached = REACHED[steps.at(-2)?.status ?? 'PLACED'];
+    return {
+      merchant: 'stopped',
+      ...(reached !== 'merchant' && { courier: 'stopped' }),
+      pin: 'stopped',
+      line: { reached, look: 'stopped' },
+    };
+  }
+  if (current === 'DELIVERED') return { merchant: 'passed', pin: 'arrived', line: { reached: 'pin', look: 'arrived' } };
+  const reached = REACHED[current];
+  if (reached === 'merchant') return { merchant: 'current', pin: 'ahead', line: { reached, look: 'moving' } };
+  return {
+    merchant: 'passed',
+    courier: courierAssigned(tracking) ? 'on-the-way' : 'finding',
+    pin: 'ahead',
+    line: { reached, look: 'moving' },
+  };
 }
 
 /** Steps on to `step` unless it is not ahead of the current one, filling in the lifecycle steps passed on the way. */
