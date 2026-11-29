@@ -1,6 +1,7 @@
 /**
  * A linked row on the raised ground turns canvas under the pointer; nothing moves (docs/web/DESIGN.md, Motion). Its
- * text only gains contrast, in every appearance and in increased contrast.
+ * text only gains contrast, in every appearance and in increased contrast. Only for rows on the raised ground: on the
+ * canvas it would change nothing.
  */
 export const highlightOnHover = 'transition-colors duration-150 ease-out hover:bg-canvas';
 

@@ -9,7 +9,6 @@ import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
-import { highlightOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { statusText } from './orderStatus';
@@ -98,7 +97,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             key={order.id}
             aria-labelledby={labelId}
             // Two lines, the same at every width: order and total, then merchant and status.
-            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 ${highlightOnHover}`}
+            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4`}
           >
             {/* The link covers the whole row, so the row opens from anywhere on it. */}
             <Link

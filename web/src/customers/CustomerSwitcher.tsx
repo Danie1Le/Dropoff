@@ -136,7 +136,7 @@ export function CustomerSwitcher() {
   );
 }
 
-/** The 32px disc that stands for the customer in the header on phones. */
+/** The 32px round ground, on the raised fill, for the customer's initials and the Create customer plus. */
 const disc = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-raised';
 
 const segmenter = new Intl.Segmenter();
