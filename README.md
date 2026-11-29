@@ -290,15 +290,15 @@ Run one Gradle build at a time on a small machine, and `./gradlew --stop` when d
 
 The web app has Vitest tests (pure logic, plus screens rendered with React Testing Library, a mock API and a fake STOMP
 client) and Playwright tests that drive a real browser against the Compose stack through nginx. The tests never load
-map tiles. These numbers were read from CI run
-[46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`, the head of `main`
-when they were taken) and from a local run on the Compose stack:
+map tiles. The test numbers were read from CI run
+[46193502905](https://github.com/Danie1Le/Dropoff/actions/runs/46193502905) (commit `3c7577d`). The CI time
+comparison uses run [46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`):
 
 | Measure | Value | Source |
 |---|---|---|
-| Unit and screen tests | 263 tests in 18 files (177 in 11 screen and component files, 86 in 7 logic files), 16.5 s | `npm test`, job `web` of run 46171490485 (the split is from `vitest --reporter=json` on the same commit) |
-| End-to-end tests | 9 tests, 17.3 s of test time (the CI step is 27 s with the browser setup); 22.5 s on a local machine | `npm run e2e`, job `build` of run 46171490485; the local run is against the Compose stack on Docker Desktop |
-| `web` job | 47 s | job `web` of run 46171490485 |
+| Unit and screen tests | 294 tests in 22 files (188 in 13 screen and component files, 106 in 9 logic files), 22.8 s | `npm test`, job `web` of run 46193502905 (the split is from `vitest --reporter=json` on the same commit) |
+| End-to-end tests | 9 tests, 18.3 s of test time (the CI step is 30 s with the browser setup) | `npm run e2e`, job `build` of run 46193502905 |
+| `web` job | 55 s | job `web` of run 46193502905 |
 | Total CI time (first job start to last job end) | 542 s (9 min 2 s) now, 576 s (9 min 36 s) before the web app | job timestamps of run 46171490485, and of run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
 
 The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
@@ -309,6 +309,16 @@ same. The Gradle steps account for 76 s of that (format, static checks and unit 
 tests 108 s against 137 s, Gradle setup 7 s against 10 s), and the Compose smoke test (172 s against 182 s) and the
 image steps account for the rest. Runner speed varies that much between runs, so the web app costs 56 s, and the 34 s
 drop is run-to-run variation, not a speed-up.
+
+### Web app speed and size
+
+Measured on one machine against the Compose stack on Docker Desktop, with the simulator running, at commit `3c7577d`:
+
+| Measure | Value | How |
+|---|---|---|
+| Status change to screen | 109 ms median, 199 ms p95, 250 ms max, over 150 status changes | A Playwright script opened the tracking page of each of 50 orders, then sent Accept, Start preparing and Ready from inside the page. Each sample is the time from sending the request to the timeline showing the new step, both read with `performance.now()`. In 144 of the 150 the step was on screen before the HTTP answer arrived, so the live message adds no wait of its own. |
+| JavaScript and CSS, gzipped | 157 kB of JavaScript (113 kB app, 43 kB Leaflet) and 12 kB of CSS | `vite build` output |
+| Lighthouse accessibility | 100 on the merchant list and on the tracking page | Lighthouse 12.8.2, mobile defaults |
 
 ## Performance
 
