@@ -104,9 +104,10 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   const orderable = (item: MenuItem) => merchant.open === true && item.available === true;
   const quantityOf = (item: MenuItem) => quantities[item.id ?? 0] ?? 0;
   // A menu item that became unavailable keeps its quantity but drops out of the order.
-  const chosen = items.filter((item) => orderable(item) && quantityOf(item) > 0);
-  const lines = chosen.map((item) => ({ menuItemId: item.id ?? 0, quantity: quantityOf(item) }));
-  const totalCents = chosen.reduce((sum, item) => sum + (item.priceCents ?? 0) * quantityOf(item), 0);
+  const chosen = items
+    .filter((item) => orderable(item) && quantityOf(item) > 0)
+    .map((item) => ({ item, quantity: quantityOf(item) }));
+  const lines = chosen.map(({ item, quantity }) => ({ menuItemId: item.id ?? 0, quantity }));
 
   const place = useMutation({
     mutationFn: ({ body, key }: { body: PlaceOrder; key: string }) =>
@@ -201,19 +202,14 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
             {/* Not part of the bar, so it stays in view when the failure turns out to be the merchant closing. */}
             {failure &&
               (failureCode === 'CUSTOMER_UNKNOWN' ? (
-                <AskForCustomer sentence={failure} role="alert" className={`${besideBar} ${errorBanner}`} />
+                <AskForCustomer sentence={failure} role="alert" className={failureBanner} />
               ) : (
-                <p role="alert" className={`${besideBar} ${errorBanner}`}>
+                <p role="alert" className={failureBanner}>
                   {failure}
                 </p>
               ))}
             {merchant.open && (
-              <OrderBar
-                lines={chosen.map((item) => ({ item, quantity: quantityOf(item) }))}
-                totalCents={totalCents}
-                pending={place.isPending}
-                onPlace={placeOrder}
-              />
+              <OrderBar chosen={chosen} pending={place.isPending} onPlace={placeOrder} />
             )}
           </div>
         )}
@@ -222,8 +218,22 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   );
 }
 
+/** A menu item chosen for the order, with how many. */
+interface ChosenLine {
+  item: MenuItem;
+  quantity: number;
+}
+
+/** What one chosen line costs, in cents. */
+function lineCents({ item, quantity }: ChosenLine) {
+  return (item.priceCents ?? 0) * quantity;
+}
+
 /** A failure banner directly above the order bar, inside the bar's gutters below 1024px. */
-const besideBar = 'mx-4 mb-3 sm:mx-6 lg:mx-0 lg:mb-4';
+const failureBanner = `mx-4 mb-3 sm:mx-6 lg:mx-0 lg:mb-4 ${errorBanner}`;
+
+/** An extra line in the order bar (nothing chosen, placing): its own line above the total, so the bar grows. */
+const barLine = 'mb-3 lg:mt-4 lg:mb-0';
 
 /**
  * The order bar (docs/web/DESIGN.md, Merchant page): one element, restyled by width. Below 1024px it runs along the
@@ -234,16 +244,15 @@ const besideBar = 'mx-4 mb-3 sm:mx-6 lg:mx-0 lg:mb-4';
  * nothing then.
  */
 function OrderBar({
-  lines,
-  totalCents,
+  chosen,
   pending,
   onPlace,
 }: {
-  lines: { item: MenuItem; quantity: number }[];
-  totalCents: number;
+  chosen: ChosenLine[];
   pending: boolean;
   onPlace: () => void;
 }) {
+  const totalCents = chosen.reduce((sum, line) => sum + lineCents(line), 0);
   return (
     <section
       aria-labelledby="order-bar"
@@ -252,29 +261,30 @@ function OrderBar({
       <h2 id="order-bar" className="sr-only lg:not-sr-only lg:text-title-2">
         Your order
       </h2>
-      {lines.length > 0 && (
+      {chosen.length > 0 && (
         <div className="mt-4 hidden space-y-2 border-b border-hairline pb-4 lg:block">
-          {lines.map(({ item, quantity }) => (
-            <p key={item.id} className="flex justify-between gap-4">
-              <span>{`${String(quantity)} × ${item.name ?? ''}`}</span>
-              <span className="tabular-nums">{formatCents((item.priceCents ?? 0) * quantity)}</span>
+          {chosen.map((line) => (
+            <p key={line.item.id} className="flex justify-between gap-4">
+              <span>{`${String(line.quantity)} × ${line.item.name ?? ''}`}</span>
+              <span className="tabular-nums">{formatCents(lineCents(line))}</span>
             </p>
           ))}
         </div>
       )}
-      {lines.length === 0 && <p className="mb-3 lg:mt-4 lg:mb-0">Choose at least one menu item.</p>}
+      {chosen.length === 0 && <p className={barLine}>Choose at least one menu item.</p>}
       {pending && (
-        <p role="status" className="mb-3 text-subhead text-ink-2 lg:mt-4 lg:mb-0">
+        <p role="status" className={`${barLine} text-subhead text-ink-2`}>
           Placing order
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mt-4 lg:flex-col lg:items-stretch">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-3 lg:mt-4 lg:flex-col lg:items-stretch">
         <p className="text-headline tabular-nums">{`Total ${formatCents(totalCents)}`}</p>
         <button
           type="button"
-          aria-disabled={pending || lines.length === 0}
-          // Content width beside the total on a phone, the column's width from 1024px.
-          className={`${primaryButton} min-w-40 max-sm:w-auto lg:w-full`}
+          aria-disabled={pending || chosen.length === 0}
+          // Content width beside the total on a phone, the column's width from 1024px. On the raised column an
+          // unavailable button's raised fill would vanish, so there it keeps an edge.
+          className={`${primaryButton} min-w-40 max-sm:w-auto lg:aria-disabled:border lg:aria-disabled:border-edge`}
           onClick={onPlace}
         >
           Place order
