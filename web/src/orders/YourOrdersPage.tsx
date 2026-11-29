@@ -5,9 +5,10 @@ import { dataOf, problemOf } from '../api/request';
 import { AskForCustomer } from '../customers/AskForCustomer';
 import { useCustomers } from '../customers/customerStore';
 import { merchantQuery } from '../merchants/useMenu';
+import { Chevron } from '../ui/Chevron';
+import { groupedList, groupedRow, rowLink } from '../ui/groupedRows';
 import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
-import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
@@ -16,6 +17,12 @@ import { StatusPill } from './StatusPill';
 
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
+
+/** The list and its page links stop at 760px (docs/web/DESIGN.md, Your orders): longer rows are hard to scan across. */
+const column = 'max-w-[760px]';
+
+/** When an order was placed, as the clock reads where the customer is: `10:35 PM`. */
+const TIME_PLACED = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /** Your orders (M9-8): the current customer's orders, newest first as order-service lists them, a page at a time. */
 export function YourOrdersPage() {
@@ -53,7 +60,7 @@ export function YourOrdersPage() {
 function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   // Branch on the data, not the status: a failed background reload keeps the orders loaded, and the list stays.
   if (!orders.data) {
-    if (!orders.isError) return <LoadingRows label="Loading orders" />;
+    if (!orders.isError) return <Loading />;
     // Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now.
     return problemOf(orders.error)?.code === 'CUSTOMER_NOT_FOUND' ? (
       <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />
@@ -78,42 +85,80 @@ function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   }
   if (content.length === 0) return <PastLastPage noun="order" />;
   return (
-    <>
+    <div className={column}>
       <OrderRows orders={content} busy={orders.isPlaceholderData} />
       <PageLinks shown={meta} label="Order pages" />
-    </>
+    </div>
   );
 }
 
-/** One row per order: a link to the order, its merchant, status and order-service's total. */
+/**
+ * One row per order (docs/web/DESIGN.md, Your orders): "Order N", the row's one link, then its merchant and the time it
+ * was placed. Status, order-service's total and the chevron trail. From 640px they sit in one line to the right; below,
+ * the total tops the row and the status takes a line of its own, so a long status never squeezes the names.
+ */
 function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
   const merchantNames = useMerchantNames(orders);
   return (
-    <ul aria-busy={busy} className="divide-y divide-hairline border-y border-hairline">
+    <ul aria-busy={busy} className={groupedList}>
       {orders.map((order) => {
         const labelId = `order-${String(order.id)}`;
         return (
           <li
             key={order.id}
             aria-labelledby={labelId}
-            // Two lines, the same at every width: order and total, then merchant and status.
-            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4`}
+            className={`${groupedRow} grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_fit-content(45%)_auto_auto] sm:gap-x-4`}
           >
-            {/* The link covers the whole row, so the row opens from anywhere on it. */}
             <Link
               id={labelId}
               to={`/orders/${String(order.id)}`}
-              className={`${textLink} justify-self-start font-semibold after:absolute after:inset-0`}
+              className={`${rowLink} col-start-1 row-start-1 justify-self-start break-words text-headline`}
             >
               Order {order.id}
             </Link>
-            <span className="justify-self-end tabular-nums">{formatCents(order.totalCents ?? 0)}</span>
-            <span className="min-w-0">{merchantNames.get(order.merchantId) ?? `Merchant ${String(order.merchantId)}`}</span>
-            <span className="justify-self-end">{order.status && <StatusPill label={statusText(order.status, order.courierId != null)} />}</span>
+            <p className="col-start-1 row-start-2 break-words text-subhead text-ink-2">
+              <span>{merchantNames.get(order.merchantId) ?? `Merchant ${String(order.merchantId)}`}</span>
+              {order.createdAt && (
+                <>
+                  <span aria-hidden="true">{' · '}</span>
+                  <time dateTime={order.createdAt} className="tabular-nums">
+                    {TIME_PLACED.format(new Date(order.createdAt))}
+                  </time>
+                </>
+              )}
+            </p>
+            <div className="col-start-1 row-start-3 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:text-right">
+              {order.status && <StatusPill label={statusText(order.status, order.courierId != null)} />}
+            </div>
+            <span className="col-start-2 row-start-1 justify-self-end tabular-nums sm:col-start-3 sm:row-span-2">
+              {formatCents(order.totalCents ?? 0)}
+            </span>
+            <span className="col-start-3 row-span-3 row-start-1 flex sm:col-start-4 sm:row-span-2">
+              <Chevron />
+            </span>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Placeholder rows in the list's shape while the first page loads; the status line tells screen readers why. */
+function Loading() {
+  return (
+    <div className={column}>
+      <p role="status" className="sr-only">
+        Loading orders
+      </p>
+      <ul aria-hidden="true" className={groupedList}>
+        {Array.from({ length: 4 }, (_, i) => (
+          <li key={i} className="flex min-h-16 animate-pulse flex-col justify-center gap-2 px-4 py-3">
+            <div className="h-4 w-1/3 rounded-control bg-canvas" />
+            <div className="h-4 w-1/2 rounded-control bg-canvas" />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
