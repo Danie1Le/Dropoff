@@ -72,3 +72,37 @@ test("keyboard focus on a merchant's link rings the whole row, not only the name
   await expect(row).toHaveCSS('outline-width', '2px');
   await expect(link).toHaveCSS('outline-style', 'none');
 });
+
+test('on a phone, tabbing down the menu never leaves a focused control behind the order bar', async ({ page, request }) => {
+  const merchants = ((await (await request.get('/api/merchant/v1/merchants?page=0&size=12')).json()) as MerchantPage).content;
+  const open = merchants.find((merchant) => merchant.open);
+  expect(open, 'no open merchant: start the demo profile so the simulator seeds them').toBeDefined();
+  // Short enough that the menu runs past the fold, so the next stepper is scrolled to where the bar sits.
+  await page.setViewportSize({ width: 390, height: 480 });
+
+  await page.goto(`/merchants/${String(open?.id)}`);
+  await expect(page.getByRole('region', { name: 'Your order' })).toBeVisible();
+  const hidden: string[] = [];
+  let scrolled = false;
+  for (let presses = 0; presses < 60; presses++) {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const element = document.activeElement;
+      const bar = document.querySelector('section[aria-labelledby="order-bar"]');
+      const box = element?.getBoundingClientRect();
+      return {
+        label: element?.getAttribute('aria-label') ?? element?.textContent ?? '',
+        bottom: box?.bottom ?? 0,
+        barTop: bar?.getBoundingClientRect().top ?? 0,
+        scrollY: window.scrollY,
+      };
+    });
+    if (focus.label === 'Place order') break;
+    if (!/^(Add|Remove) one /u.test(focus.label)) continue;
+    scrolled ||= focus.scrollY > 0;
+    if (focus.bottom > focus.barTop) hidden.push(focus.label);
+  }
+
+  expect(scrolled, 'the menu fits the screen: shorten the viewport so tabbing scrolls').toBe(true);
+  expect(hidden, 'focused steppers behind the order bar').toEqual([]);
+});

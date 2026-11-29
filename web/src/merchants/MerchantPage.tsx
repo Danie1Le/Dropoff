@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { orderApi, type Merchant, type MenuItem } from '../api/clients';
 import type { components } from '../api/generated/order';
@@ -9,12 +9,13 @@ import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../cust
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
 import { errorBanner } from '../ui/banner';
-import { primaryButton } from '../ui/buttons';
+import { primaryButton, unavailableOnRaisedFromLg } from '../ui/buttons';
 import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { QuantityStepper } from '../ui/QuantityStepper';
+import { useBarClearance } from '../ui/useBarClearance';
 import { useOnePress } from '../ui/useOnePress';
 import {
   forgetDraft,
@@ -196,9 +197,8 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
             </ul>
           )}
         </section>
-        {/* Sticks to the bottom of the viewport below 1024px; from 1024px it is the sticky summary column. */}
         {(failure || merchant.open) && (
-          <div className="sticky bottom-0 -mx-4 mt-6 bg-canvas sm:-mx-6 lg:top-22 lg:bottom-auto lg:mx-0 lg:mt-0">
+          <StickyBar>
             {/* Not part of the bar, so it stays in view when the failure turns out to be the merchant closing. */}
             {failure &&
               (failureCode === 'CUSTOMER_UNKNOWN' ? (
@@ -211,10 +211,23 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
             {merchant.open && (
               <OrderBar chosen={chosen} pending={place.isPending} onPlace={placeOrder} />
             )}
-          </div>
+          </StickyBar>
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
+ * focused control from hiding behind it; from 1024px the sticky summary column.
+ */
+function StickyBar({ children }: { children: ReactNode }) {
+  const ref = useBarClearance<HTMLDivElement>();
+  return (
+    <div ref={ref} className="sticky bottom-0 -mx-4 mt-6 bg-canvas sm:-mx-6 lg:top-22 lg:bottom-auto lg:mx-0 lg:mt-0">
+      {children}
+    </div>
   );
 }
 
@@ -282,9 +295,8 @@ function OrderBar({
         <button
           type="button"
           aria-disabled={pending || chosen.length === 0}
-          // Content width beside the total on a phone, the column's width from 1024px. On the raised column an
-          // unavailable button's raised fill would vanish, so there it keeps an edge.
-          className={`${primaryButton} min-w-40 max-sm:w-auto lg:aria-disabled:border lg:aria-disabled:border-edge`}
+          // Content width beside the total on a phone, the column's width from 1024px, where the column is the raised ground.
+          className={`${primaryButton} min-w-40 max-sm:w-auto ${unavailableOnRaisedFromLg}`}
           onClick={onPlace}
         >
           Place order

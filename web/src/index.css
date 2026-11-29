@@ -113,6 +113,17 @@
 }
 
 @layer base {
+  /* Below 1024px a focused control scrolls into view above the order bar (useBarClearance sets its height). */
+  html {
+    scroll-padding-bottom: var(--bar-clearance, 0px);
+  }
+
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-bottom: 0;
+    }
+  }
+
   body {
     @apply bg-canvas font-sans text-body text-ink antialiased;
   }
