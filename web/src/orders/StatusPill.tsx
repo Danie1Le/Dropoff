@@ -5,5 +5,5 @@ import { pill } from '../ui/pill';
  * Wording: `statusText`.
  */
 export function StatusPill({ label }: { label: string }) {
-  return <span className={`${pill} text-accent`}>{label}</span>;
+  return <span className={`${pill} text-ink-2`}>{label}</span>;
 }

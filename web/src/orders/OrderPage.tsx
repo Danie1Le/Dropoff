@@ -85,7 +85,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
     <>
       <title>{`${heading} · Dropoff`}</title>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-h1 font-medium">{heading}</h1>
+        <h1 className="text-title-1">{heading}</h1>
         {following && <ConnectionIndicator connection={connection} />}
       </div>
       {/* Map and details side by side from 1024 px, the map first below that (docs/web/DESIGN.md, Tracking page). */}
@@ -138,7 +138,7 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
     <p role="status" className={`${pill} items-center gap-2`}>
       <span
         aria-hidden="true"
-        className={`size-2 rounded-full ${connection === 'live' ? 'bg-accent motion-safe:animate-pulse' : 'bg-muted'}`}
+        className={`size-2 rounded-full ${connection === 'live' ? 'bg-signal motion-safe:animate-pulse' : 'bg-ink-2'}`}
       />
       {CONNECTION_TEXT[connection]}
     </p>
@@ -186,10 +186,10 @@ function OrderDetails({
       />
       <OrderTimeline tracking={tracking} headingRef={statusHeading} />
       <section aria-labelledby="order-lines" className="mt-8">
-        <h2 id="order-lines" className="text-2xl font-medium">
+        <h2 id="order-lines" className="text-title-2">
           Order lines
         </h2>
-        <ul className="mt-4 divide-y divide-line border-y border-line">
+        <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
           {order.lines?.map((line) => {
             const labelId = `line-${String(line.menuItemId)}`;
             return (
@@ -202,10 +202,10 @@ function OrderDetails({
             );
           })}
         </ul>
-        <p className="mt-4 text-lg font-medium tabular-nums">Total {formatCents(order.totalCents ?? 0)}</p>
+        <p className="mt-4 text-headline tabular-nums">Total {formatCents(order.totalCents ?? 0)}</p>
       </section>
       <section aria-labelledby="delivery-address" className="mt-8">
-        <h2 id="delivery-address" className="text-2xl font-medium">
+        <h2 id="delivery-address" className="text-title-2">
           Delivery address
         </h2>
         <p className="mt-2">{order.deliveryAddress?.address}</p>

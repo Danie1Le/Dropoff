@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { merchantApi, type MerchantPage } from '../api/clients';
 import { dataOf } from '../api/request';
 import { LoadFailed } from '../ui/LoadFailed';
-import { liftOnHover } from '../ui/motion';
+import { highlightOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { pill } from '../ui/pill';
@@ -26,7 +26,7 @@ export function MerchantListPage() {
   return (
     <>
       <title>Merchants · Dropoff</title>
-      <h1 ref={heading} tabIndex={-1} className="text-h1 font-medium">
+      <h1 ref={heading} tabIndex={-1} className="text-title-1">
         Merchants
       </h1>
       <div className="mt-8">
@@ -74,16 +74,16 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
           <li
             key={m.id}
             aria-labelledby={`merchant-${String(m.id)}`}
-            className={`relative flex flex-col gap-2 rounded-card border border-line bg-surface p-6 ${liftOnHover}`}
+            className={`relative flex flex-col gap-2 rounded-panel border border-hairline bg-raised p-6 ${highlightOnHover}`}
           >
             <div className="flex items-start justify-between gap-4">
-              <h2 id={`merchant-${String(m.id)}`} className="text-2xl font-medium">
+              <h2 id={`merchant-${String(m.id)}`} className="text-title-2">
                 {/* The link covers the whole card, so the card opens from anywhere on it. */}
-                <Link to={`/merchants/${String(m.id)}`} className="after:absolute after:inset-0 after:rounded-card">
+                <Link to={`/merchants/${String(m.id)}`} className="after:absolute after:inset-0 after:rounded-panel">
                   {m.name}
                 </Link>
               </h2>
-              <span className={`mt-1 ${pill} ${m.open ? 'text-ink' : 'text-muted'}`}>
+              <span className={`mt-1 ${pill} ${m.open ? 'text-ink' : 'text-ink-2'}`}>
                 {m.open ? 'Open' : 'Closed'}
               </span>
             </div>
@@ -105,9 +105,9 @@ function Loading() {
       </p>
       <ul aria-hidden="true" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: PAGE_SIZE / 2 }, (_, i) => (
-          <li key={i} className="flex animate-pulse flex-col gap-4 rounded-card border border-line p-6">
-            <div className="h-8 w-2/3 rounded-control bg-surface" />
-            <div className="h-6 w-1/2 rounded-control bg-surface" />
+          <li key={i} className="flex animate-pulse flex-col gap-4 rounded-panel border border-hairline p-6">
+            <div className="h-8 w-2/3 rounded-control bg-raised" />
+            <div className="h-6 w-1/2 rounded-control bg-raised" />
           </li>
         ))}
       </ul>

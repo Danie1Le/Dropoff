@@ -105,7 +105,7 @@ export function CreateCustomerPage() {
   return (
     <>
       <title>Create customer · Dropoff</title>
-      <h1 className="text-h1 font-medium">Create customer</h1>
+      <h1 className="text-title-1">Create customer</h1>
       <form noValidate onSubmit={submit} className="mt-8 flex max-w-2xl flex-col gap-6">
         <TextField
           id="name"
@@ -160,7 +160,7 @@ function TextField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="font-semibold">
         {label}
       </label>
       <input
@@ -173,7 +173,7 @@ function TextField({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="h-12 rounded-control border border-line bg-bg px-4 aria-invalid:border-danger"
+        className="h-12 rounded-control border border-edge bg-canvas px-4 aria-invalid:border-alert"
       />
       <FieldError fieldId={id} error={error} />
     </div>

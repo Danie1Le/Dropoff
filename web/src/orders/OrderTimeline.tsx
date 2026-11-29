@@ -23,13 +23,13 @@ export function OrderTimeline({
   const note = describeStatus(tracking)?.note;
   return (
     <section aria-labelledby="order-status" className="mt-8">
-      <h2 id="order-status" ref={headingRef} tabIndex={-1} className="text-2xl font-medium">
+      <h2 id="order-status" ref={headingRef} tabIndex={-1} className="text-title-2">
         Order status
       </h2>
       <ol aria-labelledby="order-status" className="mt-4">
         {steps.map((step) => (
           <TimelineStep key={step.status} status={step.status} state={step === current ? 'current' : 'done'}>
-            <p className="text-sm text-muted tabular-nums">{detailsOf(step)}</p>
+            <p className="text-subhead text-ink-2 tabular-nums">{detailsOf(step)}</p>
             {step === current && note && <p className="mt-1">{note}</p>}
           </TimelineStep>
         ))}
@@ -45,8 +45,8 @@ export function OrderTimeline({
 
 const DOT = {
   done: 'bg-ink',
-  current: 'bg-accent ring-2 ring-accent ring-offset-2 ring-offset-bg',
-  upcoming: 'border border-muted',
+  current: 'bg-signal ring-2 ring-signal ring-offset-2 ring-offset-canvas',
+  upcoming: 'border border-ink-2',
 };
 
 /** One step: its dot on the line, its name, and whatever the caller says about it. */
@@ -66,12 +66,12 @@ function TimelineStep({
         <span className="flex h-6 items-center">
           <span className={`size-3 rounded-full ${DOT[state]}`} />
         </span>
-        <span className="w-px grow bg-line group-last:hidden" />
+        <span className="w-px grow bg-hairline group-last:hidden" />
       </div>
       <div className="pb-6 group-last:pb-0">
         <p
           id={nameId}
-          className={`font-medium ${state === 'current' ? 'text-accent' : state === 'upcoming' ? 'text-muted' : ''}`}
+          className={`font-semibold ${state === 'current' ? 'text-ink' : state === 'upcoming' ? 'text-ink-2' : ''}`}
         >
           {STEP_NAME[status]}
         </p>

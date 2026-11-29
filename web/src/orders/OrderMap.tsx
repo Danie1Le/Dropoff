@@ -29,9 +29,9 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
         ref={ref}
         role="region"
         aria-label="Order map"
-        className="isolate aspect-[4/3] rounded-card border border-line bg-surface"
+        className="isolate aspect-[4/3] rounded-panel border border-hairline bg-raised"
       />
-      {courierText && <p className="mt-3 text-sm text-muted">{courierText}</p>}
+      {courierText && <p className="mt-3 text-subhead text-ink-2">{courierText}</p>}
     </div>
   );
 }
