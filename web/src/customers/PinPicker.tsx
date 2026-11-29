@@ -84,7 +84,7 @@ export function PinPicker({
           className="isolate aspect-[4/3] rounded-panel border border-hairline bg-raised"
         />
       </div>
-      <div className="mt-3 flex flex-col gap-3">
+      <div className="mt-3 flex flex-col items-start gap-3">
         <button
           type="button"
           className={secondaryButton}
