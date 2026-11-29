@@ -24,7 +24,7 @@ Six color tokens and two line tokens, defined once in `web/src/index.css` for li
 | signal | graphics only: courier dot, current-step ring, live dot, route-strip fill | #d94f00 | #ff9f43 | #a33a0a / #ffb36b |
 | alert | field errors, error banners, Cancel order | #c41e3a | #ff6482 | unchanged |
 | edge (line) | control boundaries: fields, secondary buttons, stepper, map controls | #86868b | #7c7c80 | equals ink |
-| hairline (line) | decorative rules: rows, the header, the pill | #e5e5ea | #38383a | the standard edge value (#86868b / #7c7c80) |
+| hairline (line) | decorative rules: rows, the header, the pill | #e5e5ea | #38383a | equals edge, so ink |
 
 Contrast, as WCAG ratios:
 
@@ -37,7 +37,7 @@ Contrast, as WCAG ratios:
 | signal on canvas / raised | 4.14 / 3.71 | 10.29 / 8.34 | 6.63 / 5.94, 11.91 / 9.65 | 3 (graphics) |
 | signal on the muted map | 3.29 (on about #e5e5e5) | 5.57 (on about #3a3a3a) | 5.26 / 6.45 | 3 (graphics) |
 | edge on canvas / raised | 3.62 / 3.25 | 5.05 / 4.09 | 16.83 / 19.29 (ink) | 3 (control boundary) |
-| hairline on canvas | 1.26 | 1.79 | 3.62 / 5.05 | decorative, exempt |
+| hairline on canvas | 1.26 | 1.79 | 16.83 / 19.29 (ink) | decorative, exempt |
 
 Rules:
 
@@ -107,7 +107,7 @@ One of each kind, shared from `web/src/ui/`.
 - **Fields:** a visible label above, 48 px tall, Body text, 10 px radius, an edge border. The error sentence sits under the field in alert (`ui/FieldError.tsx`), with `aria-invalid` and `aria-describedby`. Fields are checked on submit, never while typing, and the first failed field takes focus.
 - **Quantity stepper** (`ui/QuantityStepper.tsx`): minus, count, plus. The buttons are 44 px circles with an edge outline and an accessible name ("Remove one Margherita"); at a limit they are unavailable (raised fill, ink-2 icon). The count is tabular.
 - **Status pill** (`ui/pill.ts`): Footnote on the raised ground with a hairline; the caller picks the text color, which is ink-2 for an order's status. It is never a link and never colored.
-- **Grouped rows:** a list on the raised ground with 12 px corners, rows separated by hairlines, the leading text first and trailing details (status, total, chevron) on the right. When the whole row is the link, its ground turns canvas under the pointer (`ui/motion.ts`).
+- **Grouped rows:** a list on the raised ground with 12 px corners, rows separated by hairlines, the leading text first and trailing details (status, total, chevron) on the right. When the whole row is the link, its ground turns canvas under the pointer (`ui/motion.ts`), so its text only gains contrast.
 - **Banners** (`ui/banner.ts`): the one inline error style: alert text and an alert line on the raised ground, above the form or section it concerns, with `role="alert"`. A failed load adds a button to reload it ("Reload merchants", `ui/LoadFailed.tsx`). No toasts, no modals.
 - **Loading** (`ui/LoadingRows.tsx`): placeholder rows in the list's own shape, raised blocks between hairlines, with a status line for screen readers ("Loading menu"). They do not pulse under reduced motion.
 - **Empty states:** one sentence and one action ("You have no orders yet. Browse merchants").
@@ -257,7 +257,7 @@ Quiet everywhere, with one orchestrated moment.
 
 - **The moment:** when a STATUS message advances the order, the strip's fill extends to its next position (240 ms, ease-out), the status line crossfades to its new text (150 ms) and the new step's ring appears (150 ms).
 - **The courier** glides to each new location over 600 ms, at an even pace.
-- **Everything else is static.** Controls change color on hover over 150 ms ease-out; a linked row's ground changes instead of lifting. Nothing scales on press, nothing fades in on scroll, and nothing loops: the live dot does not pulse.
+- **Everything else is static.** Controls change color on hover over 150 ms ease-out; a linked row changes its ground and stays where it is. Nothing scales on press, nothing fades in on scroll, and nothing loops: the live dot does not pulse.
 - **Reduced motion** (`prefers-reduced-motion: reduce`): every transition and animation is off, the strip and the status line jump, the courier jumps, and nothing waits on an animation.
 
 ## Copy voice
