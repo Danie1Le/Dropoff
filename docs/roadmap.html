@@ -512,6 +512,7 @@ const TICKETS = [
   { n: 42, title: 'Gate findings: holes in the first PLAN.md draft', type: 'grilling', state: 'closed', gist: 'Dispatch-owned dispatch_orders; OrderPickedUp reaches dispatch; M5 in 6 working steps; all event payloads, error codes, response and STOMP shapes, courier rules and outbox settings defined.' },
   { n: 153, title: 'Web frontend decisions', type: 'grilling', state: 'closed', gist: 'Vite + React + TypeScript in web/ with Tailwind, React Router, TanStack Query, STOMP and Leaflet; API types from OpenAPI; nginx serves it same-origin with service-prefixed proxy paths (ADR-0009); no backend changes; customer side only; Vitest + MSW + Playwright; a web CI job.' },
   { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'open', blockedBy: [153], tracksBuild: true, gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
+  { n: 199, title: 'Spec: web app redesign, compression and README refresh', type: 'task', state: 'open', tracksBuild: true, gist: 'Redesign of the web app to the Human Interface Guidelines, nginx compression for text responses, and a README refresh. Built as M10-1 to M10-8 (#200-#207).' },
 ];
 
 // Build milestones. GitHub milestone numbers are in `gh`. Set done: true as tasks land.
@@ -632,7 +633,7 @@ const MILESTONES = [
     { t: 'M9-8 Your orders: newest first, paged, each opens its tracking page', done: true },
     { t: 'M9-9 README frontend section, screenshots, measured test counts and CI times', done: true },
   ]},
-  { id: 'M10', name: 'Web redesign', gh: 11, needs: [], goal: 'The web app follows the Human Interface Guidelines, loads less, and the README shows it as it ships.', items: [
+  { id: 'M10', name: 'Web redesign', gh: 11, needs: [199], goal: 'The web app follows the Human Interface Guidelines, loads less, and the README shows it as it ships.', items: [
     { t: 'M10-1 Design tokens (light, dark, increased contrast), system fonts, one-row header, shared buttons and links; docs/web/DESIGN.md is the design system', done: true },
     { t: 'M10-2 nginx gzip for text responses; CI fails if the main bundle is served uncompressed', done: true },
     { t: 'M10-3 Merchants as a grouped list, two columns from 1024 px', done: true },
