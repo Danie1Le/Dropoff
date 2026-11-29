@@ -22,7 +22,6 @@ const PAGE_SIZE = 20;
 /** The list and its page links stop at 760px (docs/web/DESIGN.md, Your orders): longer rows are hard to scan across. */
 const listWidth = 'max-w-[760px]';
 
-
 /** Your orders (M9-8): the current customer's orders, newest first as order-service lists them, a page at a time. */
 export function YourOrdersPage() {
   const { current: customer } = useCustomers();
