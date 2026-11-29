@@ -33,6 +33,17 @@ describe('PendingButton', () => {
     expect(button).toBeEnabled();
   });
 
+  it('keeps the pending line out of the status role on a page that has its one status region', () => {
+    render(
+      <PendingButton pending pendingText="Sending" announce={false}>
+        Send
+      </PendingButton>,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByText('Sending')).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('is aria-disabled while blocked, without a status line', () => {
     render(
       <PendingButton pending={false} pendingText="Sending" blocked>
