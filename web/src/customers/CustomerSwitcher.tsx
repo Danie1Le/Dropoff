@@ -75,7 +75,7 @@ export function CustomerSwitcher() {
           viewBox="0 0 16 16"
           width="16"
           height="16"
-          className={`max-sm:hidden ${open ? 'rotate-180' : ''}`.trim()}
+          className={open ? 'rotate-180 max-sm:hidden' : 'max-sm:hidden'}
         >
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
@@ -129,13 +129,14 @@ export function CustomerSwitcher() {
   );
 }
 
+const segmenter = new Intl.Segmenter();
+
 /** "SL" for "Sam Lee": the first letters of the first and last words of a name, or of its only word. */
 function initials(name: string): string {
   const words = name.trim().split(/\s+/);
-  const ends = words.length > 1 ? [words[0], words.at(-1)] : words;
-  const letters = new Intl.Segmenter();
-  return ends
-    .map((word = '') => Array.from(letters.segment(word))[0]?.segment ?? '')
+  const firstAndLast = words.length > 1 ? [words[0], words.at(-1)] : words;
+  return firstAndLast
+    .map((word = '') => Array.from(segmenter.segment(word))[0]?.segment ?? '')
     .join('')
     .toUpperCase();
 }

@@ -138,7 +138,7 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
     <p role="status" className={`${pill} items-center gap-2`}>
       <span
         aria-hidden="true"
-        className={`size-2 rounded-full ${connection === 'live' ? 'bg-signal motion-safe:animate-pulse' : 'bg-ink-2'}`}
+        className={`size-2 rounded-full ${connection === 'live' ? 'bg-signal' : 'bg-ink-2'}`}
       />
       {CONNECTION_TEXT[connection]}
     </p>

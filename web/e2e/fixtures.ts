@@ -38,9 +38,9 @@ function blankTileImages(isTile: (href: string) => boolean, blank: string) {
 }
 
 /**
- * The end-to-end `test`: nothing outside the app's own origin is fetched (the app uses system fonts, so a font request
- * from anywhere else would fail too), an image set to a map tile is swapped for an empty one before it is requested, and a test fails if any page
- * still requests a map tile from anywhere (by `fetch`, an `src` attribute, CSS). Tests need no network beyond the stack
+ * The end-to-end `test`: nothing outside the app's own origin is fetched (the app uses system fonts, so a font from
+ * anywhere else would fail too), an image set to a map tile is swapped for an empty one before it is requested, and a
+ * test fails if any page still requests a map tile from anywhere (by `fetch`, an `src` attribute, CSS). Tests need no network beyond the stack
  * and never load tiles (spec #163). The guard sits on the browser context, so every page of the test is covered,
  * whether the test opens it with `context.newPage()` or the app opens it as a popup. A context a test makes itself with
  * `browser.newContext()` is not: build it from the `context` fixture instead.

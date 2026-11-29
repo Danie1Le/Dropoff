@@ -43,16 +43,16 @@ describe('customer switcher', () => {
   });
 
   it.each([
-    ['Sam Lee', 'SL'],
-    ['Cher', 'C'],
-    ['Ana María de la Cruz', 'AC'],
-    ['  élodie   martin ', 'ÉM'],
-  ])('shows %j as the initials %s while the button keeps the full name', (name, initials) => {
+    ['Sam Lee', 'SL', 'Customer Sam Lee'],
+    ['Cher', 'C', 'Customer Cher'],
+    ['Ana María de la Cruz', 'AC', 'Customer Ana María de la Cruz'],
+    ['  élodie   martin ', 'ÉM', 'Customer élodie martin'],
+  ])('shows %j as the initials %s while the button keeps the full name', (name, initials, buttonName) => {
     rememberCustomers([{ id: 1, name }], 1);
 
     renderApp(QUIET_PAGE);
 
-    const toggle = screen.getByRole('button', { name: `Customer ${name.trim().replace(/\s+/g, ' ')}` });
+    const toggle = screen.getByRole('button', { name: buttonName });
     expect(within(toggle).getByText(initials)).toBeInTheDocument();
   });
 

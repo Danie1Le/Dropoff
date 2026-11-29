@@ -34,13 +34,13 @@
   }
 }
 
-/* Increased contrast: control edges take ink, and decorative rules take the standard edge value. */
+/* Increased contrast: control edges and decorative rules both take ink. */
 @media (prefers-contrast: more) {
   :root {
     --ink-2: #3a3a3c;
     --signal: #a33a0a;
     --edge: var(--ink);
-    --hairline: #86868b;
+    --hairline: var(--edge);
   }
 }
 
@@ -48,7 +48,6 @@
   :root {
     --ink-2: #c7c7cc;
     --signal: #ffb36b;
-    --hairline: #7c7c80;
   }
 }
 
