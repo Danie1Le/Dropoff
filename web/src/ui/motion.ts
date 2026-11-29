@@ -1,9 +1,15 @@
 /**
- * A linked row on the raised ground turns canvas under the pointer; nothing moves (docs/web/DESIGN.md, Motion). Its
- * text only gains contrast, in every appearance and in increased contrast. Only for rows on the raised ground: on the
- * canvas it would change nothing.
+ * How a control changes colour under the pointer and while pressed: over 150 ms, ease-out (docs/web/DESIGN.md,
+ * Motion). Every hover and pressed style rides on it; reduced motion makes the change instant.
  */
-export const highlightOnHover = 'transition-colors duration-150 ease-out hover:bg-canvas';
+export const colorChange = 'transition-colors duration-150 ease-out';
+
+/**
+ * A linked row on the raised ground turns canvas under the pointer and while pressed; nothing moves
+ * (docs/web/DESIGN.md, Motion). Its text only gains contrast, in every appearance and in increased contrast. Only for
+ * rows on the raised ground: on the canvas it would change nothing.
+ */
+export const highlightOnHover = `${colorChange} hover:bg-canvas active:bg-canvas`;
 
 /** The route strip's fill and courier dot move on to the order's new place over 240 ms (Motion: the moment). */
 export const stripAdvance = 'duration-240 ease-out';

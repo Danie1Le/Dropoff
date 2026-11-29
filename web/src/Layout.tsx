@@ -1,10 +1,10 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CustomerSwitcher } from "./customers/CustomerSwitcher";
+import { colorChange } from "./ui/motion";
 import { PageErrorBoundary } from "./ui/PageErrorBoundary";
 
 /** A header nav link: ink-2 until it names the page shown, then ink and semibold. */
-const navLink =
-  "inline-flex min-h-11 items-center text-ink-2 hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink";
+const navLink = `inline-flex min-h-11 items-center text-ink-2 ${colorChange} hover:text-ink active:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink`;
 
 /**
  * The frame around every route: a skip link, the header with the wordmark, nav and customer switcher, and the one

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { textLink } from '../ui/link';
+import { colorChange } from '../ui/motion';
 import { CREATE_CUSTOMER_PATH, createCustomerState, switchCustomer, useCustomers } from './customerStore';
+
+/** A row of the switcher's menu, on the canvas: it takes the raised ground under the pointer and while pressed. */
+const menuRowPress = `${colorChange} hover:bg-raised active:bg-raised`;
 
 /**
  * The current customer in the header. Its menu lists every customer created in this browser to switch to, and links
@@ -105,7 +109,7 @@ export function CustomerSwitcher() {
                       switchCustomer(customer.id);
                       setOpen(false);
                     }}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left hover:bg-raised aria-[current=true]:font-semibold"
+                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left ${menuRowPress} aria-[current=true]:font-semibold`}
                   >
                     {customer.name}
                     {isCurrent && (
@@ -125,7 +129,7 @@ export function CustomerSwitcher() {
               onClick={() => {
                 setOpen(false);
               }}
-              className={`${textLink} flex min-h-11 items-center rounded-control px-3 hover:bg-raised`}
+              className={`${textLink} flex min-h-11 items-center rounded-control px-3 ${menuRowPress}`}
             >
               Create customer
             </Link>

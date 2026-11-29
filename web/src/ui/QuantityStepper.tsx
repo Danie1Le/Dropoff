@@ -1,4 +1,5 @@
 import { unavailable } from './buttons';
+import { colorChange } from './motion';
 
 /**
  * Minus / number / plus for how many of something (docs/web/DESIGN.md, Quantity stepper): 44px round buttons named
@@ -63,7 +64,7 @@ function StepButton({
       onClick={() => {
         if (!disabled) onPress();
       }}
-      className={`inline-flex size-11 items-center justify-center rounded-full border border-edge transition-colors duration-150 ease-out not-aria-disabled:hover:bg-raised ${unavailable}`}
+      className={`inline-flex size-11 items-center justify-center rounded-full border border-edge ${colorChange} not-aria-disabled:hover:bg-raised not-aria-disabled:active:bg-raised ${unavailable}`}
     >
       <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
         <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
