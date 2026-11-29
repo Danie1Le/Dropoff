@@ -112,7 +112,7 @@ jobs:
           curl -fsS -D - -o /dev/null "http://localhost:8080$asset" \
             | grep -qi '^cache-control: public, max-age=31536000, immutable'
           # The main bundle comes back gzip-encoded for a client that accepts it, so a first load stays small (#201).
-          # Each step fails the job: with no bundle named in the page the request would fetch / (HTML, always gzipped).
+          # The page must name the bundle: an empty name would request / (HTML, always gzipped) and pass without a check.
           page=$(curl -fsS http://localhost:8080/)
           bundle=$(echo "$page" | sed -n 's|.*\(/assets/index-[^"]*\.js\).*|\1|p' | head -n 1)
           test -n "$bundle" || { echo "no /assets/index-*.js in the page"; exit 1; }
