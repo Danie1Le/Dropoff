@@ -49,7 +49,7 @@ the merchant through the courier to the delivery address that fills as the order
 statuses, each with its time and who made the change when the page knows them. A map shows the merchant, the delivery
 address and the courier, which moves as location updates arrive. The customer can cancel the order while it is still
 Placed or Accepted, and **Your orders** lists their orders, newest first, with the merchant and the time each was
-placed. The app follows Apple's Human Interface Guidelines in light and dark mode; its design system is
+placed. The app has a light and a dark theme and follows Apple's Human Interface Guidelines; its design system is
 [docs/web/DESIGN.md](docs/web/DESIGN.md).
 
 ![Demo: a customer drops a pin on the Austin map, orders from a menu, then watches the route strip fill and the courier cross the map until the order is delivered](docs/media/web-demo.gif)
@@ -306,18 +306,19 @@ Run one Gradle build at a time on a small machine, and `./gradlew --stop` when d
 
 The web app has Vitest tests (pure logic, plus screens rendered with React Testing Library, a mock API and a fake STOMP
 client) and Playwright tests that drive a real browser against the Compose stack through nginx. The tests never load
-map tiles. The test numbers were read from CI run
-[46193502905](https://github.com/Danie1Le/Dropoff/actions/runs/46193502905) (commit `3c7577d`). The CI time
-comparison uses run [46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`):
+map tiles. The test numbers and the `web` job time were read from CI run
+[46264396783](https://github.com/Danie1Le/Dropoff/actions/runs/46264396783) on 2026-11-29 (commit `8cad78d`, the
+web app as of `ac5ced5`). The comparison of total CI time with and without the web app was made when the app was added
+in M9, with run [46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`):
 
 | Measure | Value | Source |
 |---|---|---|
-| Unit and screen tests | 294 tests in 22 files (188 in 13 screen and component files, 106 in 9 logic files), 22.8 s | `npm test`, job `web` of run 46193502905 (the split is from `vitest --reporter=json` on the same commit) |
-| End-to-end tests | 9 tests, 18.3 s of test time (the CI step is 30 s with the browser setup) | `npm run e2e`, job `build` of run 46193502905 |
-| `web` job | 55 s | job `web` of run 46193502905 |
-| Total CI time (first job start to last job end) | 542 s (9 min 2 s) now, 576 s (9 min 36 s) before the web app | job timestamps of run 46171490485, and of run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
+| Unit and screen tests | 358 tests in 27 files (225 in 17 screen and component files, 133 in 10 logic files), 16.2 s | `npm test`, job `web` of run 46264396783 (the split is from `vitest --reporter=json` on the same commit) |
+| End-to-end tests | 13 tests, 19.8 s of test time (the CI step is 31 s with the browser setup) | `npm run e2e`, job `build` of run 46264396783 |
+| `web` job | 42 s | job `web` of run 46264396783 |
+| Total CI time (first job start to last job end) | 527 s (8 min 47 s) on run 46264396783; at M9, 542 s (9 min 2 s) with the web app and 576 s (9 min 36 s) before it | job timestamps of runs 46264396783 and 46171490485, and of run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
 
-The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
+The `web` job runs in parallel with `build`, so it adds nothing to the total. At M9 the web app added 56 s of steps to the
 `build` job: 27 s of end-to-end tests, 11 s to set up Node, install the web dependencies and restore the browser cache,
 10 s to check the app through nginx, and 8 s to check that a bad map tile URL fails the build. The total still came out
 34 s shorter, because the other steps ran about 94 s faster on the later run even though the Java code is almost the
