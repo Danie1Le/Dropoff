@@ -92,7 +92,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
         <div className="grid gap-x-8 @two-columns:grid-cols-12 @two-columns:grid-rows-[auto_1fr] @two-columns:items-start">
           <div className="min-w-0 @two-columns:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h1 className="text-title-2">{heading}</h1>
+              <h1 className="text-title-2 tabular-nums">{heading}</h1>
               {following && <ConnectionIndicator connection={connection} />}
             </div>
             {isLoaded(tracking) ? (

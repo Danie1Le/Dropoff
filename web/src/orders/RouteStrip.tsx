@@ -1,4 +1,4 @@
-import { courierDotLook, FORK_PATH, PIN_PATH } from '../map/markers';
+import { courierDotLook, FORK_PATH, PIN_HOLE, PIN_PATH, SQUARE_RADIUS } from '../map/markers';
 import { stripAdvance } from '../ui/motion';
 import type { StripLook, StripPlace } from './liveTracking';
 
@@ -61,9 +61,9 @@ function MerchantGlyph({ look }: { look: StripLook['merchant'] }) {
   return (
     <svg viewBox="-6 -6 40 40" className={`absolute top-0 left-0 size-6 -translate-1/2 ${inkOf(look)}`}>
       {look === 'current' && (
-        <rect x="-4.5" y="-4.5" width="37" height="37" rx="11" strokeWidth="3" className="fill-canvas stroke-signal" />
+        <rect x="-4.5" y="-4.5" width="37" height="37" rx={SQUARE_RADIUS + 3} strokeWidth="3" className="fill-canvas stroke-signal" />
       )}
-      <rect width="28" height="28" rx="8" fill="currentColor" />
+      <rect width="28" height="28" rx={SQUARE_RADIUS} fill="currentColor" />
       <path d={FORK_PATH} fill="none" strokeWidth="2" strokeLinecap="round" className="stroke-canvas" />
     </svg>
   );
@@ -76,12 +76,12 @@ function PinGlyph({ look }: { look: StripLook['pin'] }) {
       {look === 'arrived' ? (
         <>
           <path d={PIN_PATH} fill="currentColor" />
-          <circle cx="14" cy="13.5" r="5" className="fill-canvas" />
+          <circle {...PIN_HOLE} className="fill-canvas" />
         </>
       ) : (
         <>
           <path d={PIN_PATH} strokeWidth="3" className="fill-canvas stroke-current" />
-          <circle cx="14" cy="13.5" r="4" fill="currentColor" />
+          <circle cx={PIN_HOLE.cx} cy={PIN_HOLE.cy} r={PIN_HOLE.r - 1} fill="currentColor" />
         </>
       )}
     </svg>

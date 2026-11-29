@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { StatusPill } from './StatusPill';
 
 describe('StatusPill', () => {
-  it('shows the status as quiet text with no pill around it', () => {
+  it('shows the status as plain text, neither a status region nor a control', () => {
     render(<StatusPill label="Merchant accepted" />);
 
-    const status = screen.getByText('Merchant accepted', { exact: true });
-    expect(status).toHaveClass('text-ink-2');
-    expect(status.className).not.toMatch(/\b(border|bg-|rounded)/);
+    expect(screen.getByText('Merchant accepted', { exact: true })).toBeVisible();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
