@@ -72,6 +72,40 @@ describe('Your orders', () => {
     expect(within(older).getByText('$21.98')).toBeVisible();
   });
 
+  // Vitest runs with TZ=UTC (vite.config.ts), so these instants read the same on every machine.
+  it.each([
+    ['evening', '2026-11-28T22:35:00Z', '10:35 PM'],
+    ['just after midnight', '2026-11-28T00:05:00Z', '12:05 AM'],
+  ])('shows when the order was placed beside its merchant: %s', async (_, createdAt, shown) => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    serveOrderPages({ 0: orderPage([order({ id: 1042, merchantId: 1, createdAt })]) });
+    serveMerchantsById({ 1: 'Pizza Palace' });
+
+    renderApp('/orders');
+
+    const row = await screen.findByRole('listitem', { name: 'Order 1042' });
+    const time = within(row).getByText(shown);
+    expect(time).toHaveAttribute('datetime', createdAt);
+    expect(await within(row).findByText('Pizza Palace')).toBeVisible();
+    // The time stays out of the link, whose name is the order alone.
+    expect(within(row).getByRole('link')).toHaveAccessibleName('Order 1042');
+  });
+
+  it('leaves the time out when the order has no creation time', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    const unstamped = order({ id: 1042, merchantId: 1 });
+    delete unstamped.createdAt;
+    serveOrderPages({ 0: orderPage([unstamped]) });
+    serveMerchantsById({ 1: 'Pizza Palace' });
+
+    renderApp('/orders');
+
+    const row = await screen.findByRole('listitem', { name: 'Order 1042' });
+    expect(await within(row).findByText('Pizza Palace')).toBeVisible();
+    expect(row.querySelector('time')).toBeNull();
+    expect(row).not.toHaveTextContent('·');
+  });
+
   it('loads each merchant named on the page once, however many orders it has', async () => {
     rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
     serveOrderPages({
