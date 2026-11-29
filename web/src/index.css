@@ -1,62 +1,125 @@
 @import 'tailwindcss';
 
-/* Design tokens: one source for light and dark. Components use the theme names below, never raw values. */
+/*
+ * Design tokens (docs/web/DESIGN.md, Color): the only place a colour value appears in the app. Each token keeps its hue
+ * in light and dark and changes only lightness; increased contrast strengthens ink-2, signal and the two lines.
+ * Components use the theme names below (bg-canvas, text-ink-2, border-edge ...), never raw values.
+ */
 :root {
-  --bg: #ffffff;
-  --surface: #f4f4f4;
-  --ink: #111111;
-  --muted: #6b6b6b;
-  --accent: #1a4be0;
-  --accent-ink: #ffffff;
-  --danger: #b3261e;
-  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --canvas: #ffffff;
+  --raised: #f2f2f7;
+  --ink: #1d1d1f;
+  --ink-2: #6a6a6f;
+  --signal: #d94f00;
+  --alert: #c41e3a;
+  --edge: #86868b;
+  --hairline: #e5e5ea;
+
+  /* The two type styles that change size with the width (docs/web/DESIGN.md, Type). */
+  --display-size: 1.75rem;
+  --display-line: 2.125rem;
+  --body-size: 1.0625rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0d14;
-    --surface: #131824;
-    --ink: #e9edf3;
-    --muted: #9aa3b2;
-    --accent: #5ab9fc;
-    --accent-ink: #0a0d14;
-    --danger: #ff8a80;
-    --line: color-mix(in srgb, var(--ink) 14%, transparent);
+    --canvas: #000000;
+    --raised: #1c1c1e;
+    --ink: #f5f5f7;
+    --ink-2: #a1a1a6;
+    --signal: #ff9f43;
+    --alert: #ff6482;
+    --edge: #7c7c80;
+    --hairline: #38383a;
+  }
+}
+
+/* Increased contrast: control edges take ink, and decorative rules take the standard edge value. */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: #3a3a3c;
+    --signal: #a33a0a;
+    --edge: var(--ink);
+    --hairline: #86868b;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --ink-2: #c7c7cc;
+    --signal: #ffb36b;
+    --hairline: #7c7c80;
+  }
+}
+
+@media (width >= 40rem) {
+  :root {
+    --display-size: 2.125rem;
+    --display-line: 2.5625rem;
+  }
+}
+
+@media (width >= 64rem) {
+  :root {
+    --body-size: 1rem;
   }
 }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
+  /* Only the tokens: Tailwind's own palette and type sizes are switched off, so nothing else can be used. */
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-raised: var(--raised);
   --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-danger: var(--danger);
-  --color-line: var(--line);
+  --color-ink-2: var(--ink-2);
+  --color-signal: var(--signal);
+  --color-alert: var(--alert);
+  --color-edge: var(--edge);
+  --color-hairline: var(--hairline);
 
-  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  /* System faces only, nothing downloaded. The rounded face is for the tracking status line alone. */
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  --font-display:
+    ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto,
+    sans-serif;
 
-  --text-h1: 2rem;
-  --text-h1--line-height: 2.5rem;
-  --text-h1--letter-spacing: -0.035em;
-  --text-label: 0.8125rem;
-  --text-label--line-height: 1.125rem;
+  /* The type scale, in rem so the browser's text size scales it. */
+  --text-*: initial;
+  --text-display: var(--display-size);
+  --text-display--line-height: var(--display-line);
+  --text-display--font-weight: 700;
+  --text-title-1: 1.75rem;
+  --text-title-1--line-height: 2.125rem;
+  --text-title-1--font-weight: 700;
+  --text-title-2: 1.375rem;
+  --text-title-2--line-height: 1.75rem;
+  --text-title-2--font-weight: 600;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--font-weight: 600;
+  --text-body: var(--body-size);
+  --text-body--line-height: 1.5rem;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+  --text-footnote--font-weight: 500;
 
   --radius-control: 10px;
-  --radius-panel: 16px;
-  --radius-card: 24px;
+  --radius-panel: 12px;
 
   --container-content: 1120px;
 }
 
 @layer base {
   body {
-    @apply bg-bg font-sans text-base text-ink antialiased;
+    @apply bg-canvas font-sans text-body text-ink antialiased;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 }
@@ -65,38 +128,39 @@
    44px controls here instead (nothing under 13px). Every selector starts with `:root`, one more than Leaflet's, so the
    override wins whichever stylesheet loads last (a lazily loaded map puts leaflet.css after this one). */
 :root .leaflet-container {
-  @apply bg-surface font-sans text-label;
+  @apply bg-raised font-sans text-footnote;
 }
 
 :root .leaflet-container .leaflet-control-attribution {
-  @apply bg-bg text-label text-ink;
+  @apply bg-canvas text-footnote text-ink;
 }
 
 :root .leaflet-container .leaflet-control-attribution a {
-  @apply text-accent;
+  @apply text-ink underline;
 }
 
-/*
- * Controls take the radius, line border and no shadow of docs/web/DESIGN.md, replacing Leaflet's shadow and the
- * touch border.
- */
+/* Controls take the control radius and the edge line, replacing Leaflet's shadow and touch border. */
 :root .leaflet-container .leaflet-bar {
-  @apply overflow-hidden rounded-control border border-line bg-bg shadow-none;
+  @apply overflow-hidden rounded-control border border-edge bg-canvas shadow-none;
 }
 
 :root .leaflet-container .leaflet-bar a {
-  @apply size-11 border-line bg-bg leading-11 text-ink hover:bg-surface focus:bg-surface;
+  @apply size-11 border-edge bg-canvas leading-11 text-ink hover:bg-raised focus:bg-raised;
 }
 
 :root .leaflet-container .leaflet-bar a.leaflet-disabled {
-  @apply bg-bg opacity-40;
+  @apply bg-raised text-ink-2;
 }
 
-/* The tiles are drawn light: in the dark theme they are inverted, so the map matches the page and the accent circle
-   and markers stand out on it. */
+/* The tiles are muted to gray, so the courier is the one coloured thing on the map; in the dark theme they are also
+   inverted, so the map matches the page. */
+.leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.92) brightness(1.04);
+}
+
 @media (prefers-color-scheme: dark) {
   .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.9);
+    filter: grayscale(1) invert(1) brightness(0.82);
   }
 }
 
