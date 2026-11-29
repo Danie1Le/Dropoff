@@ -1,21 +1,26 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { orderApi, type Merchant, type MenuItem } from '../api/clients';
-import type { components } from '../api/generated/order';
-import { dataOf, problemOf } from '../api/request';
-import { AskForCustomer } from '../customers/AskForCustomer';
-import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../customers/customerStore';
-import { NotFoundPage } from '../NotFoundPage';
-import { routeId } from '../routeId';
-import { errorBanner } from '../ui/banner';
-import { LoadFailed } from '../ui/LoadFailed';
-import { textLink } from '../ui/link';
-import { LoadingRows } from '../ui/LoadingRows';
-import { formatCents } from '../ui/money';
-import { PendingButton } from '../ui/PendingButton';
-import { QuantityStepper } from '../ui/QuantityStepper';
-import { useOnePress } from '../ui/useOnePress';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { orderApi, type Merchant, type MenuItem } from "../api/clients";
+import type { components } from "../api/generated/order";
+import { dataOf, problemOf } from "../api/request";
+import { AskForCustomer } from "../customers/AskForCustomer";
+import {
+  CREATE_CUSTOMER_PATH,
+  createCustomerState,
+  useCustomers,
+} from "../customers/customerStore";
+import { NotFoundPage } from "../NotFoundPage";
+import { routeId } from "../routeId";
+import { errorBanner } from "../ui/banner";
+import { primaryButton, unavailableOnRaisedFromLg } from "../ui/buttons";
+import { LoadFailed } from "../ui/LoadFailed";
+import { textLink } from "../ui/link";
+import { LoadingRows } from "../ui/LoadingRows";
+import { formatCents } from "../ui/money";
+import { QuantityStepper } from "../ui/QuantityStepper";
+import { useBarClearance } from "../ui/useBarClearance";
+import { useOnePress } from "../ui/useOnePress";
 import {
   forgetDraft,
   MAX_QUANTITY,
@@ -24,13 +29,15 @@ import {
   saveQuantities,
   savedQuantities,
   type Attempt,
-} from './orderDraft';
-import { merchantQuery, useMenu } from './useMenu';
+} from "./orderDraft";
+import { merchantQuery, useMenu } from "./useMenu";
 
-type PlaceOrder = components['schemas']['PlaceOrder'];
+type PlaceOrder = components["schemas"]["PlaceOrder"];
 
-const PLACE_FAILED = 'The order could not be placed; check that the services are running, then place it again.';
-const MENU_CHANGED = 'The menu changed while you were ordering. Check your order, then place it again.';
+const PLACE_FAILED =
+  "The order could not be placed; check that the services are running, then place it again.";
+const MENU_CHANGED =
+  "The menu changed while you were ordering. Check your order, then place it again.";
 
 /**
  * What the customer reads when order-service turns the order down, by Problem Details `code`; any other failure reads
@@ -38,19 +45,37 @@ const MENU_CHANGED = 'The menu changed while you were ordering. Check your order
  * again and shows the closed merchant or the unavailable menu item.
  */
 const PLACE_ERRORS = new Map([
-  ['MERCHANT_CLOSED', { reload: true, sentence: 'This merchant closed while you were ordering. Pick another merchant.' }],
-  ['MERCHANT_UNKNOWN', { reload: false, sentence: 'This merchant no longer exists. Pick another merchant.' }],
   [
-    'MENU_ITEM_UNAVAILABLE',
-    { reload: true, sentence: 'A menu item in your order is no longer available. Check your order, then place it again.' },
+    "MERCHANT_CLOSED",
+    {
+      reload: true,
+      sentence:
+        "This merchant closed while you were ordering. Pick another merchant.",
+    },
   ],
-  ['MENU_ITEM_UNKNOWN', { reload: true, sentence: MENU_CHANGED }],
-  ['MENU_ITEM_WRONG_MERCHANT', { reload: true, sentence: MENU_CHANGED }],
   [
-    'CUSTOMER_UNKNOWN',
+    "MERCHANT_UNKNOWN",
     {
       reload: false,
-      sentence: 'Dropoff does not know the current customer. Create a customer, then place the order again.',
+      sentence: "This merchant no longer exists. Pick another merchant.",
+    },
+  ],
+  [
+    "MENU_ITEM_UNAVAILABLE",
+    {
+      reload: true,
+      sentence:
+        "A menu item in your order is no longer available. Check your order, then place it again.",
+    },
+  ],
+  ["MENU_ITEM_UNKNOWN", { reload: true, sentence: MENU_CHANGED }],
+  ["MENU_ITEM_WRONG_MERCHANT", { reload: true, sentence: MENU_CHANGED }],
+  [
+    "CUSTOMER_UNKNOWN",
+    {
+      reload: false,
+      sentence:
+        "Dropoff does not know the current customer. Create a customer, then place the order again.",
     },
   ],
 ]);
@@ -60,12 +85,23 @@ export function MerchantPage() {
   const merchantId = routeId(useParams().id);
   const menu = useMenu(merchantId);
 
-  if (merchantId === null || (!menu.data && menu.isError && problemOf(menu.error)?.code === 'MERCHANT_NOT_FOUND')) {
+  if (
+    merchantId === null ||
+    (!menu.data &&
+      menu.isError &&
+      problemOf(menu.error)?.code === "MERCHANT_NOT_FOUND")
+  ) {
     return <NotFoundPage heading="Merchant not found" />;
   }
   // A reload that fails keeps the menu shown, and with it the quantities chosen so far.
   if (menu.data) {
-    return <MerchantMenu merchantId={merchantId} merchant={menu.data.merchant} items={menu.data.items} />;
+    return (
+      <MerchantMenu
+        merchantId={merchantId}
+        merchant={menu.data.merchant}
+        items={menu.data.items}
+      />
+    );
   }
   return (
     <>
@@ -93,31 +129,53 @@ export function MerchantPage() {
  * retry never makes a second order (spec #163). The last attempt is kept with the draft (orderDraft) so a reload
  * reuses its key; the ref keeps it when storage is blocked.
  */
-function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; merchant: Merchant; items: MenuItem[] }) {
+function MerchantMenu({
+  merchantId,
+  merchant,
+  items,
+}: {
+  merchantId: number;
+  merchant: Merchant;
+  items: MenuItem[];
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
   const { current: customer } = useCustomers();
-  const [quantities, setQuantities] = useState(() => savedQuantities(merchantId));
+  const [quantities, setQuantities] = useState(() =>
+    savedQuantities(merchantId),
+  );
   const attempt = useRef<Attempt | null>(savedAttempt(merchantId));
 
-  const orderable = (item: MenuItem) => merchant.open === true && item.available === true;
+  const orderable = (item: MenuItem) =>
+    merchant.open === true && item.available === true;
   const quantityOf = (item: MenuItem) => quantities[item.id ?? 0] ?? 0;
   // A menu item that became unavailable keeps its quantity but drops out of the order.
-  const chosen = items.filter((item) => orderable(item) && quantityOf(item) > 0);
-  const lines = chosen.map((item) => ({ menuItemId: item.id ?? 0, quantity: quantityOf(item) }));
-  const totalCents = chosen.reduce((sum, item) => sum + (item.priceCents ?? 0) * quantityOf(item), 0);
+  const chosen = items
+    .filter((item) => orderable(item) && quantityOf(item) > 0)
+    .map((item) => ({ item, quantity: quantityOf(item) }));
+  const lines = chosen.map(({ item, quantity }) => ({
+    menuItemId: item.id ?? 0,
+    quantity,
+  }));
 
   const place = useMutation({
     mutationFn: ({ body, key }: { body: PlaceOrder; key: string }) =>
-      dataOf(orderApi.POST('/orders', { params: { header: { 'Idempotency-Key': key } }, body })),
+      dataOf(
+        orderApi.POST("/orders", {
+          params: { header: { "Idempotency-Key": key } },
+          body,
+        }),
+      ),
     onSuccess: (order) => {
       forgetDraft(merchantId);
       void navigate(`/orders/${String(order.id)}`);
     },
     onError: (failure) => {
-      if (PLACE_ERRORS.get(problemOf(failure)?.code ?? '')?.reload) {
-        void queryClient.invalidateQueries({ queryKey: merchantQuery(merchantId).queryKey });
+      if (PLACE_ERRORS.get(problemOf(failure)?.code ?? "")?.reload) {
+        void queryClient.invalidateQueries({
+          queryKey: merchantQuery(merchantId).queryKey,
+        });
       }
     },
   });
@@ -137,7 +195,9 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     if (lines.length === 0) return;
     if (!customer) {
       // Back to this menu once the customer is created, where the quantities chosen are kept (orderDraft).
-      void navigate(CREATE_CUSTOMER_PATH, { state: createCustomerState(location.pathname) });
+      void navigate(CREATE_CUSTOMER_PATH, {
+        state: createCustomerState(location.pathname),
+      });
       return;
     }
     const body = { customerId: customer.id, merchantId, lines };
@@ -145,76 +205,179 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   }
 
   const failureCode = place.error && problemOf(place.error)?.code;
-  const failure = place.error && (PLACE_ERRORS.get(failureCode ?? '')?.sentence ?? PLACE_FAILED);
+  const failure =
+    place.error &&
+    (PLACE_ERRORS.get(failureCode ?? "")?.sentence ?? PLACE_FAILED);
 
   return (
     <>
-      <title>{`${merchant.name ?? 'Merchant'} · Dropoff`}</title>
+      <title>{`${merchant.name ?? "Merchant"} · Dropoff`}</title>
       <h1 className="text-title-1">{merchant.name}</h1>
-      <p className="mt-2">{merchant.address}</p>
-      <section aria-labelledby="menu" className="mt-8 max-w-2xl">
-        <h2 id="menu" className="text-title-2">
-          Menu
-        </h2>
-        {!merchant.open && (
-          <p className="mt-4">
-            This merchant is closed. Pick another merchant to order from.{' '}
-            <Link to="/" className={textLink}>
-              Browse merchants
-            </Link>
-          </p>
-        )}
-        {items.length === 0 ? (
-          <p className="mt-4">
-            This merchant has no menu items yet.{' '}
-            <Link to="/" className={textLink}>
-              Browse merchants
-            </Link>
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
-            {items.map((item) => (
-              <MenuRow
-                key={item.id}
-                item={item}
-                quantity={orderable(item) ? quantityOf(item) : null}
-                // What is being placed is what the page shows: no changes until the answer arrives.
-                locked={place.isPending}
-                onQuantity={(quantity) => {
-                  const next = { ...quantities, [item.id ?? 0]: quantity };
-                  setQuantities(next);
-                  saveQuantities(merchantId, next);
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        {/* Outside the order form, so it stays in view when the failure turns out to be the merchant closing. */}
-        {failure &&
-          (failureCode === 'CUSTOMER_UNKNOWN' ? (
-            <AskForCustomer sentence={failure} role="alert" className={`mt-6 ${errorBanner}`} />
+      <p className="mt-2 text-subhead text-ink-2">
+        <span>{merchant.address}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{merchant.open ? "Open" : "Closed"}</span>
+      </p>
+      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-between">
+        <section aria-labelledby="menu" className="max-w-2xl">
+          <h2 id="menu" className="text-title-2">
+            Menu
+          </h2>
+          {!merchant.open && (
+            <p className="mt-4">
+              This merchant is closed. Pick another merchant to order from.{" "}
+              <Link to="/" className={textLink}>
+                Browse merchants
+              </Link>
+            </p>
+          )}
+          {items.length === 0 ? (
+            <p className="mt-4">
+              This merchant has no menu items yet.{" "}
+              <Link to="/" className={textLink}>
+                Browse merchants
+              </Link>
+            </p>
           ) : (
-            <p role="alert" className={`mt-6 ${errorBanner}`}>
-              {failure}
+            <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
+              {items.map((item) => (
+                <MenuRow
+                  key={item.id}
+                  item={item}
+                  quantity={orderable(item) ? quantityOf(item) : null}
+                  // What is being placed is what the page shows: no changes until the answer arrives.
+                  locked={place.isPending}
+                  onQuantity={(quantity) => {
+                    const next = { ...quantities, [item.id ?? 0]: quantity };
+                    setQuantities(next);
+                    saveQuantities(merchantId, next);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+        {(failure || merchant.open) && (
+          <StickyBar>
+            {/* Not part of the bar, so it stays in view when the failure turns out to be the merchant closing. */}
+            {failure &&
+              (failureCode === "CUSTOMER_UNKNOWN" ? (
+                <AskForCustomer
+                  sentence={failure}
+                  role="alert"
+                  className={failureBanner}
+                />
+              ) : (
+                <p role="alert" className={failureBanner}>
+                  {failure}
+                </p>
+              ))}
+            {merchant.open && (
+              <OrderBar
+                chosen={chosen}
+                pending={place.isPending}
+                onPlace={placeOrder}
+              />
+            )}
+          </StickyBar>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
+ * focused control from hiding behind it; from 1024px the sticky summary column.
+ */
+function StickyBar({ children }: { children: ReactNode }) {
+  const ref = useBarClearance<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      className="sticky bottom-0 -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A menu item chosen for the order, with how many. */
+interface ChosenLine {
+  item: MenuItem;
+  quantity: number;
+}
+
+/** What one chosen line costs, in cents. */
+function lineCents({ item, quantity }: ChosenLine) {
+  return (item.priceCents ?? 0) * quantity;
+}
+
+/** A failure banner directly above the order bar, inside the bar's gutters below 1024px. */
+const failureBanner = `ms-(--gutter-start) me-(--gutter-end) mb-3 lg:ms-0 lg:me-0 lg:mb-4 ${errorBanner}`;
+
+/** An extra line in the order bar (nothing chosen, placing): its own line above the total, so the bar grows. */
+const barLine = "mb-3 lg:mt-4 lg:mb-0";
+
+/**
+ * The order bar (docs/web/DESIGN.md, Merchant page): one element, restyled by width. Below 1024px it runs along the
+ * bottom of the viewport, above the safe area, with the total and Place order side by side; from 1024px it is a
+ * summary column that also lists the chosen lines. The lines are paragraphs, not list items, so the main region's list
+ * items stay the menu. Extra lines (nothing chosen, placing) sit above the total, so the bar grows rather than
+ * squeezing. Place order is aria-disabled while nothing is chosen or the order is being placed, and `onPlace` must send
+ * nothing then.
+ */
+function OrderBar({
+  chosen,
+  pending,
+  onPlace,
+}: {
+  chosen: ChosenLine[];
+  pending: boolean;
+  onPlace: () => void;
+}) {
+  const totalCents = chosen.reduce((sum, line) => sum + lineCents(line), 0);
+  return (
+    <section
+      aria-labelledby="order-bar"
+      className="border-t border-hairline ps-(--gutter-start) pe-(--gutter-end) pt-3 pb-[calc(--spacing(3)+env(safe-area-inset-bottom))] lg:rounded-panel lg:border-t-0 lg:bg-raised lg:p-6 lg:ps-6 lg:pe-6"
+    >
+      <h2 id="order-bar" className="sr-only lg:not-sr-only lg:text-title-2">
+        Your order
+      </h2>
+      {chosen.length > 0 && (
+        <div className="mt-4 hidden space-y-2 border-b border-hairline pb-4 lg:block">
+          {chosen.map((line) => (
+            <p key={line.item.id} className="flex justify-between gap-4">
+              <span>{`${String(line.quantity)} × ${line.item.name ?? ""}`}</span>
+              <span className="tabular-nums">
+                {formatCents(lineCents(line))}
+              </span>
             </p>
           ))}
-        {merchant.open && (
-          <div className="mt-6 flex flex-col gap-4">
-            <p className="text-headline tabular-nums">Total {formatCents(totalCents)}</p>
-            {lines.length === 0 && <p>Choose at least one menu item.</p>}
-            <PendingButton
-              variant="primary"
-              pending={place.isPending}
-              pendingText="Placing order"
-              blocked={lines.length === 0}
-              onClick={placeOrder}
-            >
-              Place order
-            </PendingButton>
-          </div>
-        )}
-      </section>
-    </>
+        </div>
+      )}
+      {chosen.length === 0 && (
+        <p className={barLine}>Choose at least one menu item.</p>
+      )}
+      {pending && (
+        <p role="status" className={`${barLine} text-subhead text-ink-2`}>
+          Placing order
+        </p>
+      )}
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-3 lg:mt-4 lg:flex-col lg:items-stretch">
+        <p className="text-headline tabular-nums">{`Total ${formatCents(totalCents)}`}</p>
+        <button
+          type="button"
+          aria-disabled={pending || chosen.length === 0}
+          // Content width beside the total on a phone, the column's width from 1024px, where the column is the raised ground.
+          className={`${primaryButton} min-w-40 max-sm:w-auto ${unavailableOnRaisedFromLg}`}
+          onClick={onPlace}
+        >
+          Place order
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -235,18 +398,26 @@ function MenuRow({
 }) {
   const nameId = `menu-item-${String(item.id)}`;
   return (
-    <li aria-labelledby={nameId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+    <li
+      aria-labelledby={nameId}
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
+    >
       <div className="flex min-h-11 flex-col justify-center">
-        <span id={nameId} className="font-semibold">
+        <span id={nameId} className="text-headline">
           {item.name}
         </span>
-        {!item.available && <span className="text-footnote text-ink-2">Unavailable</span>}
+        {!item.available && (
+          <span className="text-footnote text-ink-2">Unavailable</span>
+        )}
       </div>
-      <div className="flex items-center gap-4">
-        <span className="tabular-nums">{formatCents(item.priceCents ?? 0)}</span>
+      {/* Wraps at large text sizes instead of running off the screen. */}
+      <div className="flex flex-wrap items-center justify-end gap-x-4">
+        <span className="tabular-nums">
+          {formatCents(item.priceCents ?? 0)}
+        </span>
         {quantity !== null && (
           <QuantityStepper
-            name={item.name ?? ''}
+            name={item.name ?? ""}
             quantity={quantity}
             max={MAX_QUANTITY}
             disabled={locked}

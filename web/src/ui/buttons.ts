@@ -5,6 +5,13 @@
 export const unavailable = 'aria-disabled:bg-raised aria-disabled:text-ink-2';
 
 /**
+ * An unavailable button's edge from 1024px, for one that sits on the raised ground (the order bar's summary column):
+ * there the raised fill of `unavailable` would vanish, so the button keeps an edge outline in
+ * the `edge` token.
+ */
+export const unavailableOnRaisedFromLg = 'lg:aria-disabled:border lg:aria-disabled:border-edge';
+
+/**
  * Classes shared by the design's one button pair, on a button or a link: 44px tall, a Headline label, full width on
  * phones.
  */
