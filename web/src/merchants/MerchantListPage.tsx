@@ -5,6 +5,7 @@ import { dataOf } from '../api/request';
 import { Chevron } from '../ui/Chevron';
 import { groupedList, groupedRow, rowLink } from '../ui/groupedRows';
 import { LoadFailed } from '../ui/LoadFailed';
+import { GroupedLoadingRows } from '../ui/LoadingRows';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { ReloadButton } from '../ui/ReloadButton';
@@ -59,7 +60,7 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
         noun="merchants"
       />
     ) : (
-      <Loading />
+      <GroupedLoadingRows label="Loading merchants" rows={PLACEHOLDER_ROWS} lists={2} className={columns} listClassName={columnList} />
     );
   }
   const { content, page: meta } = merchants.data;
@@ -122,28 +123,5 @@ function MerchantRow({ merchant: m }: { merchant: Merchant }) {
       </div>
       <Chevron />
     </li>
-  );
-}
-
-/** Placeholder rows in the list's shape while the first page loads; the status line tells screen readers why. */
-function Loading() {
-  return (
-    <>
-      <p role="status" className="sr-only">
-        Loading merchants
-      </p>
-      <div className={columns}>
-        {[0, 1].map((column) => (
-          <ul key={column} aria-hidden="true" className={columnList}>
-            {Array.from({ length: PLACEHOLDER_ROWS }, (_, i) => (
-              <li key={i} className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3 animate-pulse">
-                <div className="h-4 w-2/3 rounded-control bg-canvas" />
-                <div className="h-4 w-1/2 rounded-control bg-canvas" />
-              </li>
-            ))}
-          </ul>
-        ))}
-      </div>
-    </>
   );
 }
