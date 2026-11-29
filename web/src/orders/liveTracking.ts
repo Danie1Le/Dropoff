@@ -142,7 +142,7 @@ export function courierOnMap(tracking: Tracking, now: number): CourierOnMap | un
   return quietFor < QUIET_AFTER_MS ? shown : { ...shown, lastSeenSeconds: Math.floor(quietFor / 1000) };
 }
 
-/** The current status in words: a `label` for the status pill, and a `note` the timeline adds under the step. */
+/** The current status in words: a `label` for the status text, and a `note` the timeline adds under the step. */
 export interface StatusWords {
   label: string;
   note?: string;
