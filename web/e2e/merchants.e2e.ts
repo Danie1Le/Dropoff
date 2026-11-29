@@ -12,17 +12,17 @@ test('the merchant list loads through nginx and shows the seeded merchants', asy
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Merchants' })).toBeVisible();
-  const cards = page.getByRole('main').getByRole('listitem');
-  await expect(cards).toHaveCount(merchants.length);
+  const rows = page.getByRole('main').getByRole('listitem');
+  await expect(rows).toHaveCount(merchants.length);
   for (const [i, merchant] of merchants.entries()) {
-    const card = cards.nth(i);
-    await expect(card.getByRole('heading', { level: 2 })).toHaveText(merchant.name ?? '');
-    await expect(card.getByText(merchant.address ?? '', { exact: true })).toBeVisible();
-    await expect(card.getByText(merchant.open ? 'Open' : 'Closed', { exact: true })).toBeVisible();
+    const row = rows.nth(i);
+    await expect(row.getByRole('heading', { level: 2 })).toHaveText(merchant.name ?? '');
+    await expect(row.getByText(merchant.address ?? '', { exact: true })).toBeVisible();
+    await expect(row.getByText(merchant.open ? 'Open' : 'Closed', { exact: true })).toBeVisible();
   }
 });
 
-test("a merchant's card opens its menu, each menu item with its price", async ({ page, request }) => {
+test("a merchant's row opens its menu, each menu item with its price", async ({ page, request }) => {
   const merchants = ((await (await request.get('/api/merchant/v1/merchants?page=0&size=12')).json()) as MerchantPage).content;
   const first = merchants[0];
   expect(first, 'no merchants: start the demo profile so the simulator seeds them').toBeDefined();
@@ -55,4 +55,20 @@ test('on a phone, Place order is on the first screen once a menu item is chosen'
 
   await expect(page.getByRole('button', { name: 'Place order' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(`Total ${formatCents(item?.priceCents ?? 0)}`, { exact: true })).toBeInViewport();
+});
+
+test("keyboard focus on a merchant's link rings the whole row, not only the name", async ({ page }) => {
+  await page.goto('/');
+  const row = page.getByRole('main').getByRole('listitem').first();
+  const link = row.getByRole('link');
+  await expect(link).toBeVisible();
+  for (let presses = 0; presses < 20 && !(await link.evaluate((el) => el === document.activeElement)); presses++) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(link).toBeFocused();
+
+  // The ring is the row's 2px outline; the link's own outline (the width of its text) is off.
+  await expect(row).toHaveCSS('outline-style', 'solid');
+  await expect(row).toHaveCSS('outline-width', '2px');
+  await expect(link).toHaveCSS('outline-style', 'none');
 });
