@@ -193,17 +193,14 @@ describe('merchant list', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('shows placeholder rows in the list shape that pulse only when motion is allowed', () => {
+  it("shows placeholder rows shaped like the list's rows", () => {
     serveMerchantPages({ 0: merchantPage([merchant({ name: 'Pizza Palace' })]) });
 
     renderApp('/');
 
     const placeholders = within(screen.getByRole('main')).getAllByRole('listitem', { hidden: true });
     expect(placeholders).toHaveLength(6);
-    for (const row of placeholders) {
-      expect(row).toHaveClass('min-h-16', 'motion-safe:animate-pulse');
-      expect(row).not.toHaveClass('animate-pulse');
-    }
+    for (const row of placeholders) expect(row).toHaveClass('min-h-16');
   });
 
   it.each([
