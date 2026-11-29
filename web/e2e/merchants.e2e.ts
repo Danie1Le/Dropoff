@@ -40,3 +40,19 @@ test("a merchant's card opens its menu, each menu item with its price", async ({
     await expect(rows.nth(i)).toContainText(formatCents(item.priceCents ?? 0));
   }
 });
+
+test('on a phone, Place order is on the first screen once a menu item is chosen', async ({ page, request }) => {
+  const merchants = ((await (await request.get('/api/merchant/v1/merchants?page=0&size=12')).json()) as MerchantPage).content;
+  const open = merchants.find((merchant) => merchant.open);
+  expect(open, 'no open merchant: start the demo profile so the simulator seeds them').toBeDefined();
+  const menu = (await (await request.get(`/api/merchant/v1/merchants/${String(open?.id)}/menu`)).json()) as MenuItem[];
+  const item = menu.find((menuItem) => menuItem.available);
+  expect(item, 'the open merchant has no available menu item').toBeDefined();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.goto(`/merchants/${String(open?.id)}`);
+  await page.getByRole('button', { name: `Add one ${item?.name ?? ''}` }).click();
+
+  await expect(page.getByRole('button', { name: 'Place order' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(`Total ${formatCents(item?.priceCents ?? 0)}`, { exact: true })).toBeInViewport();
+});
