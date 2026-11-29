@@ -339,9 +339,8 @@ drop is run-to-run variation, not a speed-up.
 
 ### Web app speed and size
 
-Measured on 2026-11-29 on one machine, against the Compose stack on Docker Desktop with the simulator stopped, so only the
-scripts placed orders and moved them along, at commit `ac5ced5` (the web image built from that commit, the services from
-the `main` images). These are lab numbers from a local stack, not from a hosted site:
+Measured on 2026-11-29 on one machine, against the Compose stack on Docker Desktop, at commit `ac5ced5` (the web image
+built from that commit, the services from the `main` images). These are lab numbers from a local stack, not from a hosted site:
 
 | Measure | Value | How |
 |---|---|---|
