@@ -7,7 +7,8 @@ const VARIANT = { primary: primaryButton, secondary: secondaryButton, alert: ale
  * It is aria-disabled, not disabled, while pending or `blocked`, so it keeps focus; the caller's `onClick` must send
  * nothing in those states (a press is not swallowed here, since a submit button has no `onClick` to guard).
  * `className` is for the row's margin. On a page that already has its one status region (the order page's Connection
- * indicator, docs/web/DESIGN.md) `announce={false}` makes the pending line a polite live paragraph instead.
+ * indicator, docs/web/DESIGN.md) `announce={false}` makes the pending line a polite live paragraph, mounted from the
+ * start and empty until pending, instead.
  */
 export function PendingButton({
   children,
@@ -42,7 +43,14 @@ export function PendingButton({
       >
         {children}
       </button>
-      {pending && <p {...(announce ? { role: 'status' } : { 'aria-live': 'polite' })}>{pendingText}</p>}
+      {announce ? (
+        pending && <p role="status">{pendingText}</p>
+      ) : (
+        // Always mounted, so the text put in it is announced; a live region inserted already filled often is not.
+        <p aria-live="polite" className={pending ? undefined : 'sr-only'}>
+          {pending && pendingText}
+        </p>
+      )}
     </div>
   );
 }
