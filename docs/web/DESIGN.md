@@ -92,7 +92,7 @@ compact 390                                  regular 1440
 
 - **Header:** one row, 56 px tall below 1024 px and 64 px from 1024 px, with a hairline under it. The wordmark "Dropoff" (Headline, bold) sits left; the nav and the customer button sit right. Below about 360 px, or at large text sizes, the row wraps instead of clipping.
 - **Nav:** "Merchants" and "Your orders", in Body ink-2; the page shown is ink and semibold. Each link is a 44 px target.
-- **Customer button:** a 32 px initials disc ("SL") on the raised ground. Below 640 px the disc is the whole button, inside a 44 px target; from 640 px the name and a chevron follow it. Its accessible name is always "Customer <name>", and it reports `aria-expanded`. With no customer yet, it is the link "Create customer".
+- **Customer button:** a 32 px initials disc ("SL") on the raised ground. Below 640 px the disc is the whole button, inside a 44 px target; from 640 px the name and a chevron follow it. Its accessible name is always "Customer <name>", and it reports `aria-expanded`. With no customer yet, it is the link "Create customer", shown below 640 px as a 32 px plus disc in a 44 px target.
 - **Customer menu:** a full-width panel below 640 px and a 288 px popover from 640 px, on canvas with a hairline edge. It lists the customers made in this browser ("Switch customer"), marks the current one with a check and semibold text, and ends with the link "Create customer". Escape closes it and returns focus to the button.
 - **Skip link** to the main region first in the tab order; it shows on focus.
 
