@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Order } from '../api/clients';
 import { problemOf } from '../api/request';
+import { useCustomers } from '../customers/customerStore';
 import { useMenu, type Menu } from '../merchants/useMenu';
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
@@ -12,12 +13,12 @@ import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { pill } from '../ui/pill';
 import { CancelOrder } from './CancelOrder';
-import { describeStatus, isFinal, NOTHING_YET, track, type Tracking } from './liveTracking';
+import { describeStatus, isFinal, NOTHING_YET, routeStrip, track, type Tracking } from './liveTracking';
 import { OrderMap } from './OrderMap';
 import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
 import { useOrderTopic, type Connection } from './orderTopic';
-import { StatusPill } from './StatusPill';
+import { RouteStrip } from './RouteStrip';
 
 /** How long live tracking keeps following a cancelled order for its STATUS message after the cancel's answer (ms). */
 const CANCEL_MESSAGE_GRACE_MS = 15_000;
@@ -81,37 +82,46 @@ function OrderTracking({ orderId }: { orderId: number }) {
 
   if (notFound) return <NotFoundPage heading="Order not found" />;
   const heading = `Order ${String(orderId)}`;
+  // At regular width the status and details take the left 5/12 and the map the right 7/12, sticky; below 880 px of
+  // the page's own width (so also at 200% text) they stack, the map after the status (docs/web/DESIGN.md, Order
+  // tracking). The second row takes the leftover height, so the map's height never opens a gap in the left column.
   return (
     <>
       <title>{`${heading} · Dropoff`}</title>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="text-title-1">{heading}</h1>
-        {following && <ConnectionIndicator connection={connection} />}
-      </div>
-      {/* Map and details side by side from 1024 px, the map first below that (docs/web/DESIGN.md, Order tracking). */}
-      <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:items-start">
-        {isLoaded(tracking) && (
-          <div className="lg:sticky lg:top-8 lg:col-start-2">
-            <OrderMap tracking={tracking} merchant={menu.data?.merchant} />
+      <div className="@container">
+        <div className="grid gap-x-8 @two-columns:grid-cols-12 @two-columns:grid-rows-[auto_1fr] @two-columns:items-start">
+          <div className="min-w-0 @two-columns:col-span-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h1 className="text-title-2">{heading}</h1>
+              {following && <ConnectionIndicator connection={connection} />}
+            </div>
+            {isLoaded(tracking) ? (
+              <OrderStatusLine tracking={tracking} menu={menu.data} />
+            ) : order.isError ? (
+              <LoadFailed
+                message="The order could not be loaded; check that the services are running, then reload it."
+                query={order}
+                noun="order"
+              />
+            ) : (
+              <LoadingRows label="Loading order" announce={false} />
+            )}
           </div>
-        )}
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          {isLoaded(tracking) ? (
-            <OrderDetails
-              tracking={tracking}
-              menu={menu.data}
-              onCancelled={() => {
-                setCancelAnswered(true);
-              }}
-            />
-          ) : order.isError ? (
-            <LoadFailed
-              message="The order could not be loaded; check that the services are running, then reload it."
-              query={order}
-              noun="order"
-            />
-          ) : (
-            <LoadingRows label="Loading order" />
+          {isLoaded(tracking) && (
+            <>
+              <div className="mt-6 @two-columns:sticky @two-columns:top-22 @two-columns:col-span-7 @two-columns:row-span-2 @two-columns:mt-0">
+                <OrderMap tracking={tracking} merchant={menu.data?.merchant} />
+              </div>
+              <div className="min-w-0 @two-columns:col-span-5">
+                <OrderDetails
+                  tracking={tracking}
+                  menu={menu.data}
+                  onCancelled={() => {
+                    setCancelAnswered(true);
+                  }}
+                />
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -146,9 +156,39 @@ function ConnectionIndicator({ connection }: { connection: Connection }) {
 }
 
 /**
- * The order as tracked: its status and timeline from the live tracking fold, and its lines as loaded. Each line shows
- * the price it was ordered at, and the total is order-service's, never one added up here. Until the menu arrives (or
- * if it cannot be loaded) a line is named by its menu item id.
+ * Where the order is, first on the page: the status sentence in Display, the merchant it comes from and the route
+ * strip. The sentence is announced politely as it changes but is not a status region: the Connection indicator is the
+ * page's only one. A new sentence fades in over 150 ms; the one the page opened with does not (docs/web/DESIGN.md,
+ * Motion).
+ */
+function OrderStatusLine({ tracking, menu }: { tracking: LoadedTracking; menu: Menu | undefined }) {
+  const label = describeStatus(tracking)?.label;
+  const strip = routeStrip(tracking);
+  const [firstLabel] = useState(label);
+  return (
+    <>
+      <p aria-live="polite" className="mt-2 font-display text-display">
+        <span key={label} className={label === firstLabel ? undefined : 'block animate-fade-in'}>
+          {label}
+        </span>
+      </p>
+      {menu && (
+        <p className="mt-1 text-subhead text-ink-2">
+          From{' '}
+          <Link to={`/merchants/${String(tracking.order.merchantId)}`} className={textLink}>
+            {menu.merchant.name}
+          </Link>
+        </p>
+      )}
+      {strip && <RouteStrip strip={strip} />}
+    </>
+  );
+}
+
+/**
+ * The order as tracked: its timeline from the live tracking fold, and its lines as loaded. Each line shows the price
+ * it was ordered at, and the total is order-service's, never one added up here. Until the menu arrives (or if it
+ * cannot be loaded) a line is named by its menu item id.
  */
 function OrderDetails({
   tracking,
@@ -160,31 +200,22 @@ function OrderDetails({
   onCancelled: () => void;
 }) {
   const { order } = tracking;
+  const { current: customer } = useCustomers();
+  const yours = customer !== null && customer.id === order.customerId;
   // Where focus goes when Cancel order disappears with its outcome.
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const nameOf = (menuItemId: number | undefined) =>
     menu?.items.find((item) => item.id === menuItemId)?.name ?? `Menu item ${String(menuItemId)}`;
-  const label = describeStatus(tracking)?.label;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {label && <StatusPill label={label} />}
-        {menu && (
-          <p>
-            From{' '}
-            <Link to={`/merchants/${String(order.merchantId)}`} className={textLink}>
-              {menu.merchant.name}
-            </Link>
-          </p>
-        )}
-      </div>
       <CancelOrder
         order={order}
+        yours={yours}
         status={tracking.steps.at(-1)?.status}
         onCancelled={onCancelled}
         onOutcome={() => statusHeading.current?.focus()}
       />
-      <OrderTimeline tracking={tracking} headingRef={statusHeading} />
+      <OrderTimeline tracking={tracking} yours={yours} headingRef={statusHeading} />
       <section aria-labelledby="order-lines" className="mt-8">
         <h2 id="order-lines" className="text-title-2">
           Order lines

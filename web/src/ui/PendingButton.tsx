@@ -1,4 +1,6 @@
-import { primaryButton, secondaryButton } from './buttons';
+import { alertButton, primaryButton, secondaryButton } from './buttons';
+
+const VARIANT = { primary: primaryButton, secondary: secondaryButton, alert: alertButton };
 
 /**
  * A button for an action that takes a moment, with a status line beside it ("Placing order") while it is `pending`.
@@ -21,7 +23,7 @@ export function PendingButton({
   pendingText: string;
   /** Not available for another reason than pending, such as nothing chosen yet. */
   blocked?: boolean;
-  variant?: 'primary' | 'secondary';
+  variant?: keyof typeof VARIANT;
   type?: 'button' | 'submit';
   onClick?: () => void;
   className?: string;
@@ -31,7 +33,7 @@ export function PendingButton({
       <button
         type={type}
         aria-disabled={pending || blocked}
-        className={variant === 'primary' ? primaryButton : secondaryButton}
+        className={VARIANT[variant]}
         onClick={onClick}
       >
         {children}

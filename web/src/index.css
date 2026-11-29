@@ -110,6 +110,17 @@
   --radius-panel: 12px;
 
   --container-content: 1120px;
+  /* The order tracking page puts its map beside the details from this content width (`@two-columns:`). */
+  --container-two-columns: 55rem;
+
+  /* The tracking status line's new sentence fades in (docs/web/DESIGN.md, Motion: the moment). */
+  --animate-fade-in: fade-in 150ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 @layer base {

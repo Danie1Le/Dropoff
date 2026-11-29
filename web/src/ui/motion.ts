@@ -5,5 +5,11 @@
  */
 export const highlightOnHover = 'transition-colors duration-150 ease-out hover:bg-canvas';
 
+/** The route strip's fill and courier dot move on to the order's new place over 240 ms (Motion: the moment). */
+export const stripAdvance = 'duration-240 ease-out';
+
+/** The timeline's new current step takes its ring over 150 ms (Motion: the moment). */
+export const ringIn = 'transition duration-150 ease-out';
+
 /** A map marker glides to each new spot over 600 ms, at an even pace (docs/web/DESIGN.md, Motion: the courier). */
 export const glide = 'transition-transform duration-600 ease-linear';
