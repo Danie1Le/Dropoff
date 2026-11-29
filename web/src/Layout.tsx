@@ -1,10 +1,10 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { CustomerSwitcher } from './customers/CustomerSwitcher';
-import { PageErrorBoundary } from './ui/PageErrorBoundary';
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { CustomerSwitcher } from "./customers/CustomerSwitcher";
+import { PageErrorBoundary } from "./ui/PageErrorBoundary";
 
 /** A header nav link: ink-2 until it names the page shown, then ink and semibold. */
 const navLink =
-  'inline-flex min-h-11 items-center text-ink-2 hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink';
+  "inline-flex min-h-11 items-center text-ink-2 hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink";
 
 /**
  * The frame around every route: a skip link, the header with the wordmark, nav and customer switcher, and the one
@@ -22,12 +22,18 @@ export function Layout() {
         Skip to main content
       </a>
       <header className="relative border-b border-hairline">
-        <div className="mx-auto flex min-h-14 max-w-content flex-wrap items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6 lg:min-h-16">
-          <Link to="/" className="mr-auto inline-flex min-h-11 items-center text-headline font-bold">
+        <div className="mx-auto flex min-h-14 max-w-content flex-wrap items-center gap-x-4 ps-(--gutter-start) pe-(--gutter-end) sm:gap-x-6 lg:min-h-16">
+          <Link
+            to="/"
+            className="mr-auto inline-flex min-h-11 items-center text-headline font-bold"
+          >
             Dropoff
           </Link>
           <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-6">
-            <nav aria-label="Main" className="flex flex-wrap gap-x-4 sm:gap-x-6">
+            <nav
+              aria-label="Main"
+              className="flex flex-wrap gap-x-4 sm:gap-x-6"
+            >
               <NavLink to="/" end className={navLink}>
                 Merchants
               </NavLink>
@@ -39,7 +45,11 @@ export function Layout() {
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-content px-4 py-8 sm:px-6">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto max-w-content ps-(--gutter-start) pe-(--gutter-end) pt-8 pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]"
+      >
         <PageErrorBoundary key={pathname}>
           <Outlet />
         </PageErrorBoundary>

@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 /*
  * Design tokens (docs/web/DESIGN.md, Color): the only place a colour value appears in the app. Each token keeps its hue
@@ -78,11 +78,11 @@
 
   /* System faces only, nothing downloaded. The rounded face is for the tracking status line alone. */
   --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue',
-    Arial, sans-serif;
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display:
-    ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto,
-    sans-serif;
+    ui-rounded, "SF Pro Rounded", system-ui, -apple-system,
+    "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif;
 
   /* The type scale, in rem so the browser's text size scales it. */
   --text-*: initial;
@@ -113,6 +113,19 @@
 }
 
 @layer base {
+  /* Page gutters: 16px, 24px from 640px, never inside a notch (viewport-fit=cover in index.html). */
+  :root {
+    --gutter: 1rem;
+    --gutter-start: max(var(--gutter), env(safe-area-inset-left));
+    --gutter-end: max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  @media (width >= 40rem) {
+    :root {
+      --gutter: 1.5rem;
+    }
+  }
+
   /* Below 1024px a focused control scrolls into view above the order bar (useBarClearance sets its height). */
   html {
     scroll-padding-bottom: var(--bar-clearance, 0px);
