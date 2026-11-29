@@ -328,13 +328,19 @@ drop is run-to-run variation, not a speed-up.
 
 ### Web app speed and size
 
-Measured on one machine against the Compose stack on Docker Desktop, with the simulator running, at commit `3c7577d`:
+Measured on 2026-11-29 on one machine, against the Compose stack on Docker Desktop with the simulator running, at commit
+`ac5ced5` (the web image built from that commit, the services from the `main` images):
 
 | Measure | Value | How |
 |---|---|---|
-| Status change to screen | 109 ms median, 199 ms p95, 250 ms max, over 150 status changes | A Playwright script opened the tracking page of each of 50 orders, then sent Accept, Start preparing and Ready from inside the page. Each sample is the time from sending the request to the timeline showing the new step, both read with `performance.now()`. In 144 of the 150 the step was on screen before the HTTP answer arrived, so the live message adds no wait of its own. |
-| JavaScript and CSS, gzipped | 157 kB of JavaScript (113 kB app, 43 kB Leaflet) and 12 kB of CSS | `vite build` output |
-| Lighthouse accessibility | 100 on the merchant list and on the tracking page | Lighthouse 12.8.2, mobile defaults |
+| Status change to screen | 67 ms median, 177 ms p95, 242 ms max, over 150 status changes | A Playwright script opened the tracking page of each of 50 orders, then sent Accept, Start preparing and Ready from inside the page. Each sample is the time from sending the request to the timeline marking the new step as current, both read with `performance.now()`. In 148 of the 150 the step was on screen before the HTTP answer arrived, so the live message adds no wait of its own. |
+| First load, compressed | 176 kB on the wire for the merchant list (115 kB app JavaScript, 43 kB Leaflet, 14 kB CSS, the HTML, the runtime chunk and the first page of merchants) | Chromium with an empty cache, map tiles blocked, bytes received per request from the DevTools protocol; nginx serves the text files gzipped |
+| JavaScript and CSS, gzipped | 159 kB of JavaScript (116 kB app, 43 kB Leaflet) and 13 kB of CSS; 520 kB of JavaScript before compression | `vite build` output |
+| Lighthouse, merchant list (`/`) | Performance 97, accessibility 100, best practices 100, SEO 82 | Lighthouse 12.8.2, mobile defaults, median of 3 runs (the three runs agreed on every score), map tiles blocked |
+| Lighthouse, tracking page (`/orders/{id}`) | Performance 96, accessibility 100, best practices 100, SEO 82 | The same, on an order waiting for its merchant (performance 96, 96 and 97) |
+
+SEO loses points for two things a local demo does not need: the page has no meta description, and `/robots.txt` is
+answered by the app's own page, because nginx sends every unknown path to the app for client-side routing.
 
 ## Performance
 
