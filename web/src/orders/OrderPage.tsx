@@ -104,7 +104,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
                 noun="order"
               />
             ) : (
-              <LoadingRows label="Loading order" />
+              <LoadingRows label="Loading order" announce={false} />
             )}
           </div>
           {isLoaded(tracking) && (

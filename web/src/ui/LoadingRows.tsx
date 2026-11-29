@@ -1,11 +1,12 @@
 /**
  * Placeholder rows in the shape of a list of rows (a menu, an order's lines) while it loads; the status line, read
- * only by screen readers, says what is loading.
+ * only by screen readers, says what is loading. On a page that already has its one status region (the order page's
+ * Connection indicator, docs/web/DESIGN.md) `announce={false}` keeps the label as plain screen-reader text.
  */
-export function LoadingRows({ label }: { label: string }) {
+export function LoadingRows({ label, announce = true }: { label: string; announce?: boolean }) {
   return (
     <>
-      <p role="status" className="sr-only">
+      <p role={announce ? 'status' : undefined} className="sr-only">
         {label}
       </p>
       <ul aria-hidden="true" className="divide-y divide-hairline border-y border-hairline">

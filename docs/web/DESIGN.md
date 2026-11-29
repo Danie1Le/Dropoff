@@ -41,7 +41,7 @@ Contrast, as WCAG ratios:
 
 Rules:
 
-- **Signal is never text** and never carries meaning alone: the status line and the timeline always say the same thing in words. Orange marks four kinds of thing and nothing else: the courier (on the map and on the route strip), the current step's ring, the live dot and the strip's fill. A screen may show the courier twice, so count kinds, not marks.
+- **Signal is never text** and never carries meaning alone: the status line and the timeline always say the same thing in words. Orange marks four kinds of thing and nothing else: the courier (on the map and on the route strip), the current step's ring (on the timeline, and on the route strip's merchant square while the order is Placed to Preparing), the live dot and the strip's fill. A Delivered or Cancelled order shows none of them, not even the current step's ring: nothing is moving. A screen may show the courier or the current step twice, so count kinds, not marks.
 - **Alert always comes with a sentence** that says what happened and what to do.
 - **Nothing is told by color alone.** Links are underlined, timeline dots also differ in shape, Open and Closed are words.
 - **Unavailable controls** take the raised fill with an ink-2 label (4.82:1 light, 6.61:1 dark), never reduced opacity, and keep a sentence nearby that says why.

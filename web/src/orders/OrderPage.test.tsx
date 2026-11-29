@@ -119,11 +119,15 @@ describe('order page', () => {
 
   it('shows that the order is loading until it arrives', async () => {
     serveOrder(order({ id: 1042 }));
+    const stomp = new FakeStomp({ autoConnect: false });
 
-    renderApp('/orders/1042');
+    renderApp('/orders/1042', { stomp });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
-    expect(screen.getByText('Loading order')).toHaveAttribute('role', 'status');
+    // Read by screen readers, but not as a second status region beside the Connection indicator.
+    expect(screen.getByText('Loading order')).toBeInTheDocument();
+    expect(screen.getAllByRole('status').map((region) => region.textContent)).toEqual(['Connecting']);
+    stomp.connect();
     expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
     expect(screen.queryByText('Loading order')).not.toBeInTheDocument();
   });
@@ -366,6 +370,27 @@ describe('live tracking on the order page', () => {
     expect(within(step('Delivered')).getByText('12:30 PM · Courier')).toBeVisible();
     expect(stomp.active).toBe(false);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('rings only the current step of a live order in signal', async () => {
+    serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
+    renderApp('/orders/1042');
+    expect(await findStatusLine('On its way to you')).toBeVisible();
+
+    expect(timeline().querySelectorAll('.ring-signal')).toHaveLength(1);
+    expect(step('Picked up').querySelector('.ring-signal')).not.toBeNull();
+  });
+
+  it.each([
+    ['DELIVERED', 'Delivered'],
+    ['CANCELLED', 'Cancelled'],
+  ] as const)('leaves no signal ring on a %s order, which is still marked as the current step', async (status, name) => {
+    serveOrder(order({ id: 1042, status }));
+    renderApp('/orders/1042');
+    expect(await screen.findByRole('list', { name: 'Order status' })).toBeVisible();
+
+    expect(step(name)).toHaveAttribute('aria-current', 'step');
+    expect(timeline().querySelector('.ring-signal')).toBeNull();
   });
 
   it.each(['DELIVERED', 'CANCELLED'] as const)('stops live tracking when the order loads %s', async (status) => {
@@ -728,9 +753,15 @@ describe('cancelling an order on the order page', () => {
     await user.keyboard('{Enter}');
     answer();
 
-    expect(await findStatusLine('Cancelled')).toBeVisible();
+    const statusLine = await findStatusLine('Cancelled');
+    expect(statusLine.closest('[aria-live="polite"]')).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Order status' })).toHaveFocus();
-    expect(screen.getByText('Order cancelled')).toHaveAttribute('aria-live', 'polite');
+    // The status line is the one announcement: no other live region says it too.
+    const announcing = [...document.querySelectorAll('[aria-live], [role="alert"]')].filter(
+      (region) => region.textContent.trim() !== '',
+    );
+    expect(announcing.map((region) => region.textContent)).toEqual(['Cancelled']);
+    expect(screen.queryByText('Order cancelled')).not.toBeInTheDocument();
   });
 
   // order-service answers 200 with the unchanged order when it is already cancelled, so the answer says nothing about
