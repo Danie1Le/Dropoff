@@ -1,16 +1,23 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { merchantApi, type MerchantPage } from '../api/clients';
+import { merchantApi, type Merchant, type MerchantPage } from '../api/clients';
 import { dataOf } from '../api/request';
+import { Chevron } from '../ui/Chevron';
+import { groupedList, groupedRow, rowLink } from '../ui/groupedRows';
 import { LoadFailed } from '../ui/LoadFailed';
-import { highlightOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
-import { pill } from '../ui/pill';
 import { ReloadButton } from '../ui/ReloadButton';
 
-/** Merchants per page: fills whole rows of the one-, two- and three-column grid. */
+/** Merchants per page: two columns of six rows from 1024px. */
 const PAGE_SIZE = 12;
+
+/**
+ * The page's two grouped lists (docs/web/DESIGN.md, Merchants): side by side from 1024px, and below that stacked with
+ * a hairline between and squared inner corners, so they read as the one column of rows.
+ */
+const columns = 'grid items-start max-lg:divide-y max-lg:divide-hairline lg:grid-cols-2 lg:gap-4';
+const columnList = `${groupedList} max-lg:not-last:rounded-b-none max-lg:not-first:rounded-t-none`;
 
 /** The merchant list (M9-1): every merchant with its address and whether it is open, a page at a time. */
 export function MerchantListPage() {
@@ -69,48 +76,71 @@ function MerchantResults({ merchants }: { merchants: UseQueryResult<MerchantPage
   }
   return (
     <>
-      <ul aria-busy={merchants.isPlaceholderData} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {content.map((m) => (
-          <li
-            key={m.id}
-            aria-labelledby={`merchant-${String(m.id)}`}
-            className={`relative flex flex-col gap-2 rounded-panel border border-hairline bg-raised p-6 ${highlightOnHover}`}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <h2 id={`merchant-${String(m.id)}`} className="text-title-2">
-                {/* The link covers the whole card, so the card opens from anywhere on it. */}
-                <Link to={`/merchants/${String(m.id)}`} className="after:absolute after:inset-0 after:rounded-panel">
-                  {m.name}
-                </Link>
-              </h2>
-              <span className={`mt-1 ${pill} ${m.open ? 'text-ink' : 'text-ink-2'}`}>
-                {m.open ? 'Open' : 'Closed'}
-              </span>
-            </div>
-            <p>{m.address}</p>
-          </li>
+      <div aria-busy={merchants.isPlaceholderData} className={columns}>
+        {inTwoColumns(content).map((column) => (
+          <ul key={column[0]?.id} className={columnList}>
+            {column.map((m) => (
+              <MerchantRow key={m.id} merchant={m} />
+            ))}
+          </ul>
         ))}
-      </ul>
+      </div>
       <PageLinks shown={meta} label="Merchant pages" />
     </>
   );
 }
 
-/** Placeholder cards in the list's shape while the first page loads; the status line tells screen readers why. */
+/**
+ * Splits a page into its two columns, the first half in the first (it takes the extra row of an odd page), so the
+ * rows read, and tab, in the order the services sent them. A page of one merchant has one column.
+ */
+function inTwoColumns(merchants: Merchant[]): Merchant[][] {
+  const half = Math.ceil(merchants.length / 2);
+  return [merchants.slice(0, half), merchants.slice(half)].filter((column) => column.length > 0);
+}
+
+/** One merchant: its name (a heading that is the row's link), then its address and whether it is open. */
+function MerchantRow({ merchant: m }: { merchant: Merchant }) {
+  const headingId = `merchant-${String(m.id)}`;
+  return (
+    <li aria-labelledby={headingId} className={`${groupedRow} flex items-center gap-3`}>
+      <div className="min-w-0 flex-1 break-words">
+        <h2 id={headingId} className="text-headline">
+          {/* A closed merchant stays a link; only its ink changes. */}
+          <Link to={`/merchants/${String(m.id)}`} className={`${rowLink} ${m.open ? '' : 'text-ink-2'}`}>
+            {m.name}
+          </Link>
+        </h2>
+        <p className="text-subhead text-ink-2">
+          <span>{m.address}</span>
+          <span aria-hidden="true">{' · '}</span>
+          <span>{m.open ? 'Open' : 'Closed'}</span>
+        </p>
+      </div>
+      <Chevron />
+    </li>
+  );
+}
+
+/** Placeholder rows in the list's shape while the first page loads; the status line tells screen readers why. */
 function Loading() {
   return (
     <>
       <p role="status" className="sr-only">
         Loading merchants
       </p>
-      <ul aria-hidden="true" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: PAGE_SIZE / 2 }, (_, i) => (
-          <li key={i} className="flex animate-pulse flex-col gap-4 rounded-panel border border-hairline p-6">
-            <div className="h-8 w-2/3 rounded-control bg-raised" />
-            <div className="h-6 w-1/2 rounded-control bg-raised" />
-          </li>
+      <div className={columns}>
+        {[0, 1].map((column) => (
+          <ul key={column} aria-hidden="true" className={columnList}>
+            {Array.from({ length: PAGE_SIZE / 4 }, (_, i) => (
+              <li key={i} className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3 motion-safe:animate-pulse">
+                <div className="h-5 w-2/3 rounded-control bg-canvas" />
+                <div className="h-4 w-1/2 rounded-control bg-canvas" />
+              </li>
+            ))}
+          </ul>
         ))}
-      </ul>
+      </div>
     </>
   );
 }

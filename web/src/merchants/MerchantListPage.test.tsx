@@ -85,6 +85,62 @@ describe('merchant list', () => {
     expect(document.title).toBe('Merchants · Dropoff');
   });
 
+  it('shows each merchant as a row: the name as the heading and link, then the address and state as separate text', async () => {
+    serveMerchantPages({
+      0: merchantPage([merchant({ id: 7, name: 'Pizza Palace', address: '100 Congress Ave, Austin', open: true })]),
+    });
+
+    renderApp('/');
+
+    const row = await screen.findByRole('listitem', { name: 'Pizza Palace' });
+    const heading = within(row).getByRole('heading', { level: 2 });
+    expect(heading).toHaveTextContent(/^Pizza Palace$/);
+    expect(within(heading).getByRole('link', { name: 'Pizza Palace' })).toHaveAttribute('href', '/merchants/7');
+    // Address and state are their own text, with the dot between them out of the accessibility tree.
+    const address = within(row).getByText('100 Congress Ave, Austin', { exact: true });
+    const state = within(row).getByText('Open', { exact: true });
+    expect(address.parentElement).toBe(state.parentElement);
+    expect(within(row).getByText('·')).toHaveAttribute('aria-hidden', 'true');
+    expect(address.parentElement).toHaveTextContent('100 Congress Ave, Austin · Open');
+  });
+
+  it('shows a closed merchant in ink-2 throughout, still linking to its page', async () => {
+    serveMerchantPages({
+      0: merchantPage([
+        merchant({ id: 1, name: 'Pizza Palace', open: true }),
+        merchant({ id: 2, name: 'Taco Stand', open: false }),
+      ]),
+    });
+
+    renderApp('/');
+
+    const closed = await screen.findByRole('listitem', { name: 'Taco Stand' });
+    expect(within(closed).getByRole('link', { name: 'Taco Stand' })).toHaveAttribute('href', '/merchants/2');
+    expect(within(closed).getByRole('link', { name: 'Taco Stand' })).toHaveClass('text-ink-2');
+    expect(within(screen.getByRole('listitem', { name: 'Pizza Palace' })).getByRole('link')).not.toHaveClass(
+      'text-ink-2',
+    );
+  });
+
+  it.each([
+    [1, [1]],
+    [2, [1, 1]],
+    [5, [3, 2]],
+    [12, [6, 6]],
+  ])('lays %i merchants out as grouped lists of %j rows, in the order served', async (count, perList) => {
+    const merchants = Array.from({ length: count }, (_, i) => merchant({ id: i + 1, name: `Place ${String(i + 1)}` }));
+    serveMerchantPages({ 0: merchantPage(merchants) });
+
+    renderApp('/');
+
+    await screen.findByRole('listitem', { name: 'Place 1' });
+    const lists = within(screen.getByRole('main')).getAllByRole('list');
+    expect(lists.map((list) => within(list).getAllByRole('listitem').length)).toEqual(perList);
+    expect(screen.getAllByRole('listitem').map((row) => within(row).getByRole('heading').textContent)).toEqual(
+      merchants.map((m) => m.name),
+    );
+  });
+
   it('pages through the merchants, 12 at a time', async () => {
     serveMerchantPages({
       0: merchantPage([merchant({ id: 1, name: 'Pizza Palace' })], { number: 0, totalElements: 13 }),
@@ -135,6 +191,19 @@ describe('merchant list', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading merchants');
     expect(await screen.findByRole('listitem', { name: 'Pizza Palace' })).toBeVisible();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('shows placeholder rows in the list shape that pulse only when motion is allowed', () => {
+    serveMerchantPages({ 0: merchantPage([merchant({ name: 'Pizza Palace' })]) });
+
+    renderApp('/');
+
+    const placeholders = within(screen.getByRole('main')).getAllByRole('listitem', { hidden: true });
+    expect(placeholders).toHaveLength(6);
+    for (const row of placeholders) {
+      expect(row).toHaveClass('min-h-16', 'motion-safe:animate-pulse');
+      expect(row).not.toHaveClass('animate-pulse');
+    }
   });
 
   it.each([
