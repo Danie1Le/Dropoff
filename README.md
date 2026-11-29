@@ -43,32 +43,48 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 
 ## Web app
 
-A customer opens http://localhost:8080, picks a merchant, adds items from its menu and places the order. The app then
-follows the order. A timeline lists its statuses with who made each change and when; that detail shows for the steps the
-page saw live and for Placed, which comes from the order. A map shows the merchant, the delivery address and the courier,
-which moves as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
-**Your orders** lists their past orders, newest first.
+A customer opens http://localhost:8080, picks a merchant, adds items from its menu and places the order from the order
+bar. The order page then leads with where the order is: a sentence such as "On its way to you", and a route strip from
+the merchant through the courier to the delivery address that fills as the order moves. Below it, a timeline lists the
+statuses, each with its time and who made the change when the page knows them. A map shows the merchant, the delivery
+address and the courier, which moves as location updates arrive. The customer can cancel the order while it is still
+Placed or Accepted, and **Your orders** lists their orders, newest first, with the merchant and the time each was
+placed. The app has a light and a dark theme and follows Apple's Human Interface Guidelines; its design system is
+[docs/web/DESIGN.md](docs/web/DESIGN.md).
 
-![Demo: a customer drops a pin on the Austin map, orders from a merchant's menu, then watches the order's timeline reach Delivered as the courier crosses the map](docs/media/web-demo.gif)
+![Demo: a customer drops a pin on the Austin map, orders from a menu, then watches the route strip fill and the courier cross the map until the order is delivered](docs/media/web-demo.gif)
 
-[Watch the full demo with sound (MP4, 21 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose
-stack, with the merchant and courier steps sent over REST as in the end-to-end test. The waits between steps are cut,
-so it runs faster than real time.
+[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose stack at commit
+`ac5ced5`, with the merchant and courier steps sent over REST as in the end-to-end test. Typing, clicks and the
+courier's moves play at real speed; the waits between steps (Kafka hand-offs, dispatch, and the 5 s gap between
+courier locations) are cut, so the video runs 45 s where the run took 91 s.
 
-| Create customer, with a map pin | Merchant menu with an order |
+| Merchants | Merchants on a phone, dark mode |
 |---|---|
-| ![Create customer page with a pin on the map](docs/media/web-create-customer.png) | ![Menu with quantities and a running total](docs/media/web-menu.png) |
+| ![Merchants as a grouped list in two columns](docs/media/web-merchants.png) | <img src="docs/media/web-merchants-phone-dark.png" alt="Merchants list on a phone in dark mode" width="260"> |
 
-| Live tracking, courier on the map | Your orders |
+| Merchant page with the order bar | On a phone, the bar stays at the bottom while the menu scrolls |
 |---|---|
-| ![Order page with the status timeline and the courier on the map](docs/media/web-tracking.png) | ![List of the customer's orders](docs/media/web-your-orders.png) |
+| ![Menu with quantities beside the order bar and its total](docs/media/web-merchant.png) | <img src="docs/media/web-merchant-phone.png" alt="Menu on a phone with the total and Place order in a bar at the bottom" width="260"> |
 
-The same tracking page at phone width (390 px):
+| Create customer, with a map pin | On a phone |
+|---|---|
+| ![Create customer form beside the map with a pin inside the demo area](docs/media/web-create-customer.png) | <img src="docs/media/web-create-customer-phone.png" alt="Create customer form above the map on a phone" width="260"> |
 
-![Order page on a phone](docs/media/web-tracking-phone.png)
+| Tracking, picked up: the route strip and the courier on the map | On a phone |
+|---|---|
+| ![Order page saying On its way to you, with the route strip half filled and the courier between the merchant and the pin](docs/media/web-tracking.png) | <img src="docs/media/web-tracking-phone.png" alt="Order page on a phone with the status line, route strip and map" width="260"> |
 
-The screenshots come from the Compose stack below, with the simulator running so the merchant and courier bots work the
-order. The map tiles come from OpenStreetMap, so the map needs an internet connection.
+| Tracking, delivered, dark mode | On a phone, dark mode |
+|---|---|
+| ![Delivered order page in dark mode with the route strip full](docs/media/web-tracking-delivered-dark.png) | <img src="docs/media/web-tracking-delivered-phone-dark.png" alt="Delivered order page on a phone in dark mode" width="260"> |
+
+| Your orders | On a phone, dark mode |
+|---|---|
+| ![Your orders with merchant, time placed, status and total](docs/media/web-your-orders.png) | <img src="docs/media/web-your-orders-phone-dark.png" alt="Your orders on a phone in dark mode" width="260"> |
+
+The screenshots are 1440 and 390 px wide and come from the same run as the demo, at commit `ac5ced5`. The map tiles
+come from OpenStreetMap, so the map needs an internet connection.
 
 **Open it.** Start the demo profile (see the [quick start](#quick-start)) and go to http://localhost:8080. There is no
 login: a new customer is created in the app, their pin is limited to 8 km around downtown Austin (where the simulator
@@ -290,18 +306,29 @@ Run one Gradle build at a time on a small machine, and `./gradlew --stop` when d
 
 The web app has Vitest tests (pure logic, plus screens rendered with React Testing Library, a mock API and a fake STOMP
 client) and Playwright tests that drive a real browser against the Compose stack through nginx. The tests never load
-map tiles. The test numbers were read from CI run
-[46193502905](https://github.com/Danie1Le/Dropoff/actions/runs/46193502905) (commit `3c7577d`). The CI time
-comparison uses run [46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`):
+map tiles. The test numbers and the `web` job time were read from CI run
+[46264396783](https://github.com/Danie1Le/Dropoff/actions/runs/46264396783) on 2026-11-29 (commit `8cad78d`, the
+web app as of `ac5ced5`). The total CI times are from push runs on `main`, which include the `publish` job (about 50 s),
+so they compare with each other: run [46262293707](https://github.com/Danie1Le/Dropoff/actions/runs/46262293707) (commit
+`ac5ced5`), run [46171490485](https://github.com/Danie1Le/Dropoff/actions/runs/46171490485) (commit `450cbf1`, the app
+as of M9) and run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`, before
+the app):
 
 | Measure | Value | Source |
 |---|---|---|
-| Unit and screen tests | 294 tests in 22 files (188 in 13 screen and component files, 106 in 9 logic files), 22.8 s | `npm test`, job `web` of run 46193502905 (the split is from `vitest --reporter=json` on the same commit) |
-| End-to-end tests | 9 tests, 18.3 s of test time (the CI step is 30 s with the browser setup) | `npm run e2e`, job `build` of run 46193502905 |
-| `web` job | 55 s | job `web` of run 46193502905 |
-| Total CI time (first job start to last job end) | 542 s (9 min 2 s) now, 576 s (9 min 36 s) before the web app | job timestamps of run 46171490485, and of run [43644147517](https://github.com/Danie1Le/Dropoff/actions/runs/43644147517) (commit `52fc85f`) |
+| Unit and screen tests | 358 tests in 27 files (225 in 17 screen and component files, 133 in 10 logic files), 16.2 s | `npm test`, job `web` of run 46264396783 (the split is from `vitest --reporter=json` on the same commit) |
+| End-to-end tests | 13 tests, 19.8 s of test time (the CI step is 31 s with the browser setup) | `npm run e2e`, job `build` of run 46264396783 |
+| `web` job | 42 s | job `web` of run 46264396783 |
+| Total CI time (first job start to last job end) | 595 s (9 min 55 s) now; at M9, 542 s (9 min 2 s) with the web app and 576 s (9 min 36 s) before it | job timestamps of runs 46262293707, 46171490485 and 43644147517 |
 
-The `web` job runs in parallel with `build`, so it adds nothing to the total. The web app adds 56 s of steps to the
+The `web` job runs in parallel with `build`, so it adds nothing to the total. CI did not get faster with M10: the total
+is 53 s longer than at M9 (595 s against 542 s), and 19 s longer than before the web app. The `build` job is 51 s longer
+(542 s against 491 s). Most of that is in the Gradle steps, which are 28 s longer (format, static checks and unit tests
+95 s against 80 s, integration tests 123 s against 108 s, setup 5 s against 7 s) although M10 changes no Java code, so
+that part is runner variation. The rest is 11 s more to build the images (51 s against 40 s), 4 s in the Compose smoke
+test (176 s against 172 s) and 6 s in the end-to-end step (33 s against 27 s), which now runs 13 tests instead of 9.
+
+At M9 the web app added 56 s of steps to the
 `build` job: 27 s of end-to-end tests, 11 s to set up Node, install the web dependencies and restore the browser cache,
 10 s to check the app through nginx, and 8 s to check that a bad map tile URL fails the build. The total still came out
 34 s shorter, because the other steps ran about 94 s faster on the later run even though the Java code is almost the
@@ -312,13 +339,19 @@ drop is run-to-run variation, not a speed-up.
 
 ### Web app speed and size
 
-Measured on one machine against the Compose stack on Docker Desktop, with the simulator running, at commit `3c7577d`:
+Measured on 2026-11-29 on one machine, against the Compose stack on Docker Desktop, at commit `ac5ced5` (the web image
+built from that commit, the services from the `main` images). These are lab numbers from a local stack, not from a hosted site:
 
 | Measure | Value | How |
 |---|---|---|
-| Status change to screen | 109 ms median, 199 ms p95, 250 ms max, over 150 status changes | A Playwright script opened the tracking page of each of 50 orders, then sent Accept, Start preparing and Ready from inside the page. Each sample is the time from sending the request to the timeline showing the new step, both read with `performance.now()`. In 144 of the 150 the step was on screen before the HTTP answer arrived, so the live message adds no wait of its own. |
-| JavaScript and CSS, gzipped | 157 kB of JavaScript (113 kB app, 43 kB Leaflet) and 12 kB of CSS | `vite build` output |
-| Lighthouse accessibility | 100 on the merchant list and on the tracking page | Lighthouse 12.8.2, mobile defaults |
+| Status change to screen | 67 ms median, 177 ms p95, 242 ms max, over 150 status changes | A Playwright script opened the tracking page of each of 50 orders, then sent Accept, Start preparing and Ready from inside the page. Each sample is the time from sending the request to the timeline marking the new step as current, both read with `performance.now()`. In 148 of the 150 the step was on screen before the HTTP answer arrived, so the live message adds no wait of its own. |
+| First load, compressed | 176 kB on the wire for the merchant list (115 kB app JavaScript, 43 kB Leaflet, 14 kB CSS, the HTML, the runtime chunk and the first page of merchants) | Chromium with an empty cache, map tiles blocked, bytes received per request from the DevTools protocol; nginx serves the text files gzipped |
+| JavaScript and CSS, gzipped | 159 kB of JavaScript (116 kB app, 43 kB Leaflet) and 13 kB of CSS; 520 kB of JavaScript before compression | `vite build` output |
+| Lighthouse, merchant list (`/`) | Performance 97, accessibility 100, best practices 100, SEO 82 | Lighthouse 12.8.2, mobile defaults (its simulated throttling, not a real slow network), against the local stack on one machine, median of 3 runs (the three runs agreed on every score), map tiles blocked |
+| Lighthouse, tracking page (`/orders/{id}`) | Performance 96, accessibility 100, best practices 100, SEO 82 | The same, on an order waiting for its merchant (performance 96, 96 and 97) |
+
+SEO loses points for two things a local demo does not need: the page has no meta description, and `/robots.txt` is
+answered by the app's own page, because nginx sends every unknown path to the app for client-side routing.
 
 ## Performance
 

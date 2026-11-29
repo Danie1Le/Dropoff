@@ -1,4 +1,4 @@
-# Dropoff build plan (M0–M9)
+# Dropoff build plan (M0–M10)
 
 This is the build order for Dropoff. Every decision it relies on is settled in a closed ticket on the [wayfinder map](https://github.com/Danie1Le/Dropoff/issues/2) or in an ADR under `docs/adr/`. Domain words follow `GLOSSARY.md`. When this plan and a ticket disagree, the ticket wins; fix the plan in the same PR.
 
@@ -588,6 +588,54 @@ The web app lives in `web/` (React + TypeScript, Vite, Tailwind, React Router, T
 - Scope: a README frontend section with screenshots and a short GIF from a real run, `:8080` in the quick start; measured test counts, end-to-end time and CI times; `PROJECT_OVERVIEW.md` updated; M9 marked done.
 - Tests: none; this is a docs PR. No number is estimated.
 - Decisions: #153, #163.
+
+## M10 — Web redesign
+
+Goal: the web app follows Apple's Human Interface Guidelines, loads less, and the README shows it as it ships.
+
+Status: done. M10-1 to M10-8 are merged, with the fixes from a review of the whole milestone (#217); the README shows the redesigned app and its measured numbers.
+
+The design system is `docs/web/DESIGN.md`; colors, type and radii are tokens in `web/src/index.css`, and screens use nothing else. No Java changes in this milestone.
+
+**M10-1 Tokens, system type, app shell and design document.**
+- Scope: color, type and radius tokens with light, dark and increased-contrast values; system fonts instead of a font host, with the content security policy tightened to match; a one-row header; shared buttons and links; `docs/web/DESIGN.md` rewritten for the redesign.
+- Tests: screen tests for the header, the customer switcher and the shared rows; the screen and end-to-end tests stay green.
+- Decisions: #199.
+
+**M10-2 Compress responses in nginx, checked in CI.**
+- Scope: gzip for HTML, JavaScript, CSS, JSON and SVG in `web/nginx.conf`; a CI step fails if the main bundle is served without `Content-Encoding: gzip`.
+- Tests: the CI check, run against nginx with compression on and off.
+- Decisions: #199.
+
+**M10-3 Merchants as a grouped list.**
+- Scope: merchants as rows in a grouped list, two columns from 1024 px, the whole row one link.
+- Tests: screen tests for the list, paging and the row link, and the end-to-end merchant list test.
+- Decisions: #199.
+
+**M10-4 Merchant page with the order bar.**
+- Scope: an order bar with the running total and Place order, sticky at the bottom on a phone and an order summary beside the menu on a desktop; focus is never hidden behind it.
+- Tests: screen tests for the bar and its lines, and an end-to-end test that tabs down the menu at phone size.
+- Decisions: #199.
+
+**M10-5 Create customer in two columns.**
+- Scope: the form and the map side by side on a desktop; map instructions that work on any device.
+- Tests: the create customer screen tests, updated for the new layout and instructions.
+- Decisions: #199.
+
+**M10-6 Order tracking: status line, route strip and signal color.**
+- Scope: a status sentence under the order number, the route strip from merchant to courier to delivery address, and the map in the right column on a desktop; orange marks only what is moving.
+- Tests: unit tests for the route strip state (a pure function of live tracking, like the fold) and screen tests for the status line and strip.
+- Decisions: #199.
+
+**M10-7 Your orders with the time placed.**
+- Scope: orders as a grouped list with merchant, time placed, status and total.
+- Tests: screen tests for the rows, including a time zone other than UTC.
+- Decisions: #199.
+
+**M10-8 README: screenshots, demo video and measured numbers.**
+- Scope: new screenshots of every screen at 1440 and 390 px, a new demo GIF and MP4 from a real run, Lighthouse scores, first-load size, test counts and CI time from the final commit, and status-to-screen latency measured again; M10 marked done.
+- Tests: none; this is a docs PR. No number is estimated.
+- Decisions: #199.
 
 ---
 
