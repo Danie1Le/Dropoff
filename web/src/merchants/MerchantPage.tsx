@@ -318,7 +318,8 @@ function MenuRow({
         </span>
         {!item.available && <span className="text-footnote text-ink-2">Unavailable</span>}
       </div>
-      <div className="flex items-center gap-4">
+      {/* Wraps at large text sizes instead of running off the screen. */}
+      <div className="flex flex-wrap items-center justify-end gap-x-4">
         <span className="tabular-nums">{formatCents(item.priceCents ?? 0)}</span>
         {quantity !== null && (
           <QuantityStepper
