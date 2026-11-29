@@ -9,6 +9,12 @@ import { FieldError } from '../ui/FieldError';
 import { fieldErrorId } from '../ui/fieldErrorId';
 
 /**
+ * What to do on the map, in words that fit a mouse, a finger or the keyboard (docs/web/DESIGN.md, Copy voice). It is
+ * also the form's error sentence while no pin is placed.
+ */
+export const CHOOSE_THE_SPOT = 'Choose the spot on the map where deliveries go, inside the circle.';
+
+/**
  * Pins the delivery address on a map: a click inside the demo area (drawn as a circle) moves the pin there, a click
  * outside leaves it and says why. Keyboard users pan the map with the arrow keys and place the pin at its centre.
  * `id` goes on the map, so a form can focus it; `error` is shown under it.
@@ -42,6 +48,7 @@ export function PinPicker({
       radius: DEMO_AREA.radiusMeters,
       className: 'stroke-ink',
       weight: 1,
+      dashArray: '4 4',
       fill: false,
       interactive: false,
     }).addTo(map);
@@ -60,18 +67,24 @@ export function PinPicker({
   return (
     <fieldset>
       <legend className="font-semibold">Delivery address on the map</legend>
+      <p className="mt-1">{CHOOSE_THE_SPOT}</p>
       <p className="mt-1 text-subhead text-ink-2">
-        Click the map where deliveries go, within {DEMO_AREA.radiusMeters / 1000} km of downtown Austin (the circle).
+        The circle is the demo area, within {DEMO_AREA.radiusMeters / 1000} km of downtown Austin.
       </p>
-      <div
-        ref={ref}
-        id={id}
-        role="region"
-        aria-label="Delivery address map"
-        aria-describedby={error ? fieldErrorId(id) : undefined}
-        className="isolate mt-3 aspect-[4/3] rounded-panel border border-hairline bg-raised lg:aspect-[16/9]"
-      />
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+      {/* From 1024 px the map leaves the form's column for the 600 px column beside it, top-aligned with the form,
+          which is its positioned ancestor (docs/web/DESIGN.md, Create customer). The wrapper takes the position because
+          Leaflet sets its own container's position inline. */}
+      <div className="mt-3 lg:absolute lg:top-0 lg:right-0 lg:mt-0 lg:w-[min(600px,calc(100%_-_472px))]">
+        <div
+          ref={ref}
+          id={id}
+          role="region"
+          aria-label="Delivery address map"
+          aria-describedby={error ? fieldErrorId(id) : undefined}
+          className="isolate aspect-[4/3] rounded-panel border border-hairline bg-raised"
+        />
+      </div>
+      <div className="mt-3 flex flex-col gap-3">
         <button
           type="button"
           className={secondaryButton}
@@ -82,10 +95,12 @@ export function PinPicker({
           Place pin at map centre
         </button>
         <div aria-live="polite">
-          <p>{pin ? `Pin at ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}` : 'No pin yet.'}</p>
+          <p className="text-subhead text-ink-2">
+            {pin ? `Pin at ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}` : 'No pin yet.'}
+          </p>
           {outside && (
-            <p className="text-alert">
-              That spot is outside the Austin demo area, so the pin did not move. Click inside the circle.
+            <p className="mt-1 text-alert">
+              That spot is outside the Austin demo area, so the pin did not move. Choose a spot inside the circle.
             </p>
           )}
         </div>

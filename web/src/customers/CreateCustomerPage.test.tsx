@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { customer } from '../test/builders';
@@ -13,6 +13,9 @@ import { rememberCustomers } from '../test/storage';
  */
 const INSIDE = { clientX: 50, clientY: 0 };
 const OUTSIDE = { clientX: 200, clientY: 0 };
+
+/** The instruction beside the map, which is also the pin's error sentence. */
+const CHOOSE_THE_SPOT = 'Choose the spot on the map where deliveries go, inside the circle.';
 
 function map() {
   return screen.getByRole('region', { name: 'Delivery address map' });
@@ -94,7 +97,7 @@ describe('create customer', () => {
 
     expect(within(map()).queryByRole('img', { name: 'Delivery address' })).not.toBeInTheDocument();
     expect(
-      screen.getByText('That spot is outside the Austin demo area, so the pin did not move. Click inside the circle.'),
+      screen.getByText('That spot is outside the Austin demo area, so the pin did not move. Choose a spot inside the circle.'),
     ).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
@@ -119,7 +122,7 @@ describe('create customer', () => {
     expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Enter a name, up to 200 characters.');
     expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Address')).toHaveAccessibleDescription('Enter an address, up to 500 characters.');
-    expect(map()).toHaveAccessibleDescription('Click the map inside the circle to pin the delivery address.');
+    expect(map()).toHaveAccessibleDescription(CHOOSE_THE_SPOT);
     expect(bodies).toEqual([]);
 
     await fillDetails(user);
@@ -166,7 +169,9 @@ describe('create customer', () => {
     await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
     await user.click(screen.getByRole('button', { name: 'Create customer' }));
 
-    expect(await screen.findByText('Click the map inside the circle to pin the delivery address.')).toBeVisible();
+    await waitFor(() => {
+      expect(map()).toHaveAccessibleDescription(CHOOSE_THE_SPOT);
+    });
     expect(map()).toHaveFocus();
   });
 
@@ -254,8 +259,11 @@ describe('create customer', () => {
     expect(screen.getByRole('button', { name: 'Alex Jansen' })).toHaveAttribute('aria-current', 'true');
   });
 
-  it('names the map tiles and the demo area in text beside the map', () => {
+  it('says what to do on the map in words for any device, and names the tiles and the demo area beside it', () => {
     renderApp('/customers/new');
+
+    expect(screen.getByText(CHOOSE_THE_SPOT)).toBeVisible();
+    expect(screen.getByText('No pin yet.')).toBeVisible();
 
     expect(within(map()).getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
       'href',
