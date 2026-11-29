@@ -6,6 +6,7 @@ import { AskForCustomer } from '../customers/AskForCustomer';
 import { useCustomers } from '../customers/customerStore';
 import { merchantQuery } from '../merchants/useMenu';
 import { Chevron } from '../ui/Chevron';
+import { formatClock } from '../ui/clock';
 import { groupedList, groupedRow, rowLink } from '../ui/groupedRows';
 import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
@@ -19,10 +20,8 @@ import { StatusPill } from './StatusPill';
 const PAGE_SIZE = 20;
 
 /** The list and its page links stop at 760px (docs/web/DESIGN.md, Your orders): longer rows are hard to scan across. */
-const column = 'max-w-[760px]';
+const listWidth = 'max-w-[760px]';
 
-/** When an order was placed, as the clock reads where the customer is: `10:35 PM`. */
-const TIME_PLACED = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /** Your orders (M9-8): the current customer's orders, newest first as order-service lists them, a page at a time. */
 export function YourOrdersPage() {
@@ -85,7 +84,7 @@ function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   }
   if (content.length === 0) return <PastLastPage noun="order" />;
   return (
-    <div className={column}>
+    <div className={listWidth}>
       <OrderRows orders={content} busy={orders.isPlaceholderData} />
       <PageLinks shown={meta} label="Order pages" />
     </div>
@@ -122,7 +121,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
                 <>
                   <span aria-hidden="true">{' · '}</span>
                   <time dateTime={order.createdAt} className="tabular-nums">
-                    {TIME_PLACED.format(new Date(order.createdAt))}
+                    {formatClock(order.createdAt)}
                   </time>
                 </>
               )}
@@ -146,7 +145,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
 /** Placeholder rows in the list's shape while the first page loads; the status line tells screen readers why. */
 function Loading() {
   return (
-    <div className={column}>
+    <div className={listWidth}>
       <p role="status" className="sr-only">
         Loading orders
       </p>

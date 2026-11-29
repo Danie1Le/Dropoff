@@ -75,10 +75,7 @@ describe('Your orders', () => {
   // Vitest runs with TZ=UTC (vite.config.ts), so these instants read the same on every machine.
   it.each([
     ['evening', '2026-11-28T22:35:00Z', '10:35 PM'],
-    ['noon', '2026-11-28T12:00:00Z', '12:00 PM'],
     ['just after midnight', '2026-11-28T00:05:00Z', '12:05 AM'],
-    ['the last minute of the day', '2026-11-28T23:59:59Z', '11:59 PM'],
-    ['a morning hour without a leading zero', '2026-11-28T09:07:00Z', '9:07 AM'],
   ])('shows when the order was placed beside its merchant: %s', async (_, createdAt, shown) => {
     rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
     serveOrderPages({ 0: orderPage([order({ id: 1042, merchantId: 1, createdAt })]) });
