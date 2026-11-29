@@ -42,6 +42,11 @@ function row(name: string) {
   return screen.getByRole('listitem', { name });
 }
 
+/** The order bar: the total, Place order and, from 1024px, the chosen lines. */
+function orderBar() {
+  return screen.getByRole('region', { name: 'Your order' });
+}
+
 async function add(user: User, name: string, times = 1) {
   for (let i = 0; i < times; i += 1) await user.click(screen.getByRole('button', { name: `Add one ${name}` }));
 }
@@ -96,7 +101,76 @@ describe('merchant page', () => {
     renderApp('/merchants/1');
 
     expect(await screen.findByText('This merchant has no menu items yet.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Place order' })).toHaveAttribute('aria-disabled', 'true');
+    const bar = orderBar();
+    expect(within(bar).getByText('Total $0.00')).toBeVisible();
+    expect(within(bar).getByText('Choose at least one menu item.')).toBeVisible();
+    expect(within(bar).getByRole('button', { name: 'Place order' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says whether the merchant is open under its address', async () => {
+    await openMenu();
+
+    expect(screen.getByText('Open', { exact: true })).toBeVisible();
+  });
+
+  it('keeps one order bar with the chosen lines, the total and Place order', async () => {
+    const { user } = await openMenu();
+    await add(user, 'Margherita', 2);
+    await add(user, 'Pepperoni');
+
+    const bar = orderBar();
+    expect(within(bar).getByText('2 × Margherita')).toBeVisible();
+    expect(within(bar).getByText('$21.98')).toBeVisible();
+    expect(within(bar).getByText('1 × Pepperoni')).toBeVisible();
+    expect(within(bar).getByText('Total $34.97')).toBeVisible();
+    expect(within(bar).getByRole('button', { name: 'Place order' })).toHaveAttribute('aria-disabled', 'false');
+    expect(within(bar).queryByText('Choose at least one menu item.')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Your order' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Place order' })).toHaveLength(1);
+    // The bar's lines are not list items, so the main region's list items stay the menu.
+    expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(MENU.length);
+  });
+
+  it('leaves an item out of the bar once its quantity is back to 0', async () => {
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+    await user.click(screen.getByRole('button', { name: 'Remove one Margherita' }));
+
+    expect(within(orderBar()).queryByText('1 × Margherita')).not.toBeInTheDocument();
+    expect(within(orderBar()).getByText('Choose at least one menu item.')).toBeVisible();
+  });
+
+  it('shows the placing status line inside the bar while the order is being placed', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    servePlace(async () => {
+      await held;
+      return placed();
+    });
+    serveOrder(order({ id: 1042 }), MENU);
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    expect(within(orderBar()).getByRole('status')).toHaveTextContent('Placing order');
+    expect(within(orderBar()).getByRole('button', { name: 'Place order' })).toHaveAttribute('aria-disabled', 'true');
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
+  });
+
+  it('shows a failure outside the bar, next to it', async () => {
+    servePlace(() => HttpResponse.error());
+    const { user } = await openMenu();
+    await add(user, 'Margherita');
+
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(orderBar()).not.toContainElement(alert);
+    expect(alert.nextElementSibling).toBe(orderBar());
   });
 
   it('opens from its card in the merchant list', async () => {
@@ -117,6 +191,9 @@ describe('merchant page', () => {
     expect(screen.getByText('This merchant is closed. Pick another merchant to order from.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Add one/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Place order' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your order' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Total/)).not.toBeInTheDocument();
+    expect(screen.getByText('Closed', { exact: true })).toBeVisible();
   });
 
   it('keeps a running total of the chosen quantities', async () => {
@@ -373,6 +450,7 @@ describe('merchant page', () => {
 
     expect(await screen.findByText('This merchant is closed. Pick another merchant to order from.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Place order' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your order' })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'This merchant closed while you were ordering. Pick another merchant.',
     );

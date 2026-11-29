@@ -9,11 +9,11 @@ import { CREATE_CUSTOMER_PATH, createCustomerState, useCustomers } from '../cust
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
 import { errorBanner } from '../ui/banner';
+import { primaryButton } from '../ui/buttons';
 import { LoadFailed } from '../ui/LoadFailed';
 import { textLink } from '../ui/link';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
-import { PendingButton } from '../ui/PendingButton';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { useOnePress } from '../ui/useOnePress';
 import {
@@ -151,70 +151,136 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
     <>
       <title>{`${merchant.name ?? 'Merchant'} · Dropoff`}</title>
       <h1 className="text-title-1">{merchant.name}</h1>
-      <p className="mt-2">{merchant.address}</p>
-      <section aria-labelledby="menu" className="mt-8 max-w-2xl">
-        <h2 id="menu" className="text-title-2">
-          Menu
-        </h2>
-        {!merchant.open && (
-          <p className="mt-4">
-            This merchant is closed. Pick another merchant to order from.{' '}
-            <Link to="/" className={textLink}>
-              Browse merchants
-            </Link>
-          </p>
-        )}
-        {items.length === 0 ? (
-          <p className="mt-4">
-            This merchant has no menu items yet.{' '}
-            <Link to="/" className={textLink}>
-              Browse merchants
-            </Link>
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
-            {items.map((item) => (
-              <MenuRow
-                key={item.id}
-                item={item}
-                quantity={orderable(item) ? quantityOf(item) : null}
-                // What is being placed is what the page shows: no changes until the answer arrives.
-                locked={place.isPending}
-                onQuantity={(quantity) => {
-                  const next = { ...quantities, [item.id ?? 0]: quantity };
-                  setQuantities(next);
-                  saveQuantities(merchantId, next);
-                }}
-              />
-            ))}
-          </ul>
-        )}
-        {/* Outside the order form, so it stays in view when the failure turns out to be the merchant closing. */}
-        {failure &&
-          (failureCode === 'CUSTOMER_UNKNOWN' ? (
-            <AskForCustomer sentence={failure} role="alert" className={`mt-6 ${errorBanner}`} />
-          ) : (
-            <p role="alert" className={`mt-6 ${errorBanner}`}>
-              {failure}
+      <p className="mt-2 text-subhead text-ink-2">
+        <span>{merchant.address}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{merchant.open ? 'Open' : 'Closed'}</span>
+      </p>
+      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-between">
+        <section aria-labelledby="menu" className="max-w-2xl">
+          <h2 id="menu" className="text-title-2">
+            Menu
+          </h2>
+          {!merchant.open && (
+            <p className="mt-4">
+              This merchant is closed. Pick another merchant to order from.{' '}
+              <Link to="/" className={textLink}>
+                Browse merchants
+              </Link>
             </p>
-          ))}
-        {merchant.open && (
-          <div className="mt-6 flex flex-col gap-4">
-            <p className="text-headline tabular-nums">Total {formatCents(totalCents)}</p>
-            {lines.length === 0 && <p>Choose at least one menu item.</p>}
-            <PendingButton
-              variant="primary"
-              pending={place.isPending}
-              pendingText="Placing order"
-              blocked={lines.length === 0}
-              onClick={placeOrder}
-            >
-              Place order
-            </PendingButton>
+          )}
+          {items.length === 0 ? (
+            <p className="mt-4">
+              This merchant has no menu items yet.{' '}
+              <Link to="/" className={textLink}>
+                Browse merchants
+              </Link>
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
+              {items.map((item) => (
+                <MenuRow
+                  key={item.id}
+                  item={item}
+                  quantity={orderable(item) ? quantityOf(item) : null}
+                  // What is being placed is what the page shows: no changes until the answer arrives.
+                  locked={place.isPending}
+                  onQuantity={(quantity) => {
+                    const next = { ...quantities, [item.id ?? 0]: quantity };
+                    setQuantities(next);
+                    saveQuantities(merchantId, next);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+        {/* Sticks to the bottom of the viewport below 1024px; from 1024px it is the sticky summary column. */}
+        {(failure || merchant.open) && (
+          <div className="sticky bottom-0 -mx-4 mt-6 bg-canvas sm:-mx-6 lg:top-22 lg:bottom-auto lg:mx-0 lg:mt-0">
+            {/* Not part of the bar, so it stays in view when the failure turns out to be the merchant closing. */}
+            {failure &&
+              (failureCode === 'CUSTOMER_UNKNOWN' ? (
+                <AskForCustomer sentence={failure} role="alert" className={`${besideBar} ${errorBanner}`} />
+              ) : (
+                <p role="alert" className={`${besideBar} ${errorBanner}`}>
+                  {failure}
+                </p>
+              ))}
+            {merchant.open && (
+              <OrderBar
+                lines={chosen.map((item) => ({ item, quantity: quantityOf(item) }))}
+                totalCents={totalCents}
+                pending={place.isPending}
+                onPlace={placeOrder}
+              />
+            )}
           </div>
         )}
-      </section>
+      </div>
     </>
+  );
+}
+
+/** A failure banner directly above the order bar, inside the bar's gutters below 1024px. */
+const besideBar = 'mx-4 mb-3 sm:mx-6 lg:mx-0 lg:mb-4';
+
+/**
+ * The order bar (docs/web/DESIGN.md, Merchant page): one element, restyled by width. Below 1024px it runs along the
+ * bottom of the viewport, above the safe area, with the total and Place order side by side; from 1024px it is a
+ * summary column that also lists the chosen lines. The lines are paragraphs, not list items, so the main region's list
+ * items stay the menu. Extra lines (nothing chosen, placing) sit above the total, so the bar grows rather than
+ * squeezing. Place order is aria-disabled while nothing is chosen or the order is being placed, and `onPlace` must send
+ * nothing then.
+ */
+function OrderBar({
+  lines,
+  totalCents,
+  pending,
+  onPlace,
+}: {
+  lines: { item: MenuItem; quantity: number }[];
+  totalCents: number;
+  pending: boolean;
+  onPlace: () => void;
+}) {
+  return (
+    <section
+      aria-labelledby="order-bar"
+      className="border-t border-hairline px-4 pt-3 pb-[calc(--spacing(3)+env(safe-area-inset-bottom))] sm:px-6 lg:rounded-panel lg:border-t-0 lg:bg-raised lg:p-6"
+    >
+      <h2 id="order-bar" className="sr-only lg:not-sr-only lg:text-title-2">
+        Your order
+      </h2>
+      {lines.length > 0 && (
+        <div className="mt-4 hidden space-y-2 border-b border-hairline pb-4 lg:block">
+          {lines.map(({ item, quantity }) => (
+            <p key={item.id} className="flex justify-between gap-4">
+              <span>{`${String(quantity)} × ${item.name ?? ''}`}</span>
+              <span className="tabular-nums">{formatCents((item.priceCents ?? 0) * quantity)}</span>
+            </p>
+          ))}
+        </div>
+      )}
+      {lines.length === 0 && <p className="mb-3 lg:mt-4 lg:mb-0">Choose at least one menu item.</p>}
+      {pending && (
+        <p role="status" className="mb-3 text-subhead text-ink-2 lg:mt-4 lg:mb-0">
+          Placing order
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mt-4 lg:flex-col lg:items-stretch">
+        <p className="text-headline tabular-nums">{`Total ${formatCents(totalCents)}`}</p>
+        <button
+          type="button"
+          aria-disabled={pending || lines.length === 0}
+          // Content width beside the total on a phone, the column's width from 1024px.
+          className={`${primaryButton} min-w-40 max-sm:w-auto lg:w-full`}
+          onClick={onPlace}
+        >
+          Place order
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -237,7 +303,7 @@ function MenuRow({
   return (
     <li aria-labelledby={nameId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <div className="flex min-h-11 flex-col justify-center">
-        <span id={nameId} className="font-semibold">
+        <span id={nameId} className="text-headline">
           {item.name}
         </span>
         {!item.available && <span className="text-footnote text-ink-2">Unavailable</span>}
