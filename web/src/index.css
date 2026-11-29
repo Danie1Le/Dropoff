@@ -110,6 +110,9 @@
   --radius-panel: 12px;
 
   --container-content: 1120px;
+  /* A page's one column of controls (the menu, a form below 1024px) and a list read across (Your orders). */
+  --container-column: 42rem;
+  --container-list: 760px;
   /* The order tracking page puts its map beside the details from this content width (`@two-columns:`). */
   --container-two-columns: 55rem;
 
@@ -137,7 +140,8 @@
     }
   }
 
-  /* Below 1024px a focused control scrolls into view above the order bar (useBarClearance sets its height). */
+  /* Below 1024px a focused control scrolls into view above the order bar (useBarClearance sets its height); the
+     bar's own controls cancel it, since the bar is always in view (MerchantPage StickyBar). */
   html {
     scroll-padding-bottom: var(--bar-clearance, 0px);
   }
@@ -179,7 +183,17 @@
 }
 
 :root .leaflet-container .leaflet-bar a {
-  @apply size-11 border-edge bg-canvas leading-11 text-ink hover:bg-raised focus:bg-raised;
+  @apply size-11 border-edge bg-canvas leading-11 text-ink hover:bg-raised focus:bg-raised active:bg-raised;
+}
+
+/* The focus ring as everywhere else (Leaflet's own offset is 1px); the zoom buttons draw it inside their edge, since
+   the bar clips what is outside its rounded corners. */
+:root .leaflet-container:focus-visible {
+  outline-offset: 2px;
+}
+
+:root .leaflet-container .leaflet-bar a:focus-visible {
+  outline-offset: -2px;
 }
 
 :root .leaflet-container .leaflet-bar a.leaflet-disabled {

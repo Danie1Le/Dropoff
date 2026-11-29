@@ -73,6 +73,38 @@ test("keyboard focus on a merchant's link rings the whole row, not only the name
   await expect(link).toHaveCSS('outline-style', 'none');
 });
 
+test('on a phone, focusing or pressing Place order leaves a long menu where it was', async ({ page }) => {
+  // A menu well past the fold, served here so the page is long whatever the services hold.
+  const merchant = { id: 990001, name: 'Long Menu Diner', address: '1 Test St', lat: 30.2672, lng: -97.7431, open: true };
+  const menu = Array.from({ length: 14 }, (_, i) => ({
+    id: 990100 + i,
+    merchantId: merchant.id,
+    name: `Dish ${String(i + 1)}`,
+    priceCents: 500,
+    available: true,
+  }));
+  await page.route(`**/api/merchant/v1/merchants/${String(merchant.id)}`, (route) => route.fulfill({ json: merchant }));
+  await page.route(`**/api/merchant/v1/merchants/${String(merchant.id)}/menu`, (route) => route.fulfill({ json: menu }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/merchants/${String(merchant.id)}`);
+  const place = page.getByRole('button', { name: 'Place order' });
+  await expect(place).toBeVisible();
+  const scrollAfter = async (start: number, act: () => Promise<void>) => {
+    await page.evaluate((y) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      window.scrollTo(0, y);
+    }, start);
+    await act();
+    return page.evaluate(() => window.scrollY);
+  };
+
+  // Nothing chosen: Place order is aria-disabled (so forced past Playwright's check), and a press sends nothing.
+  expect(await scrollAfter(0, () => place.click({ force: true }))).toBe(0);
+  await page.getByRole('button', { name: 'Add one Dish 1', exact: true }).click();
+  expect(await scrollAfter(0, () => place.focus())).toBe(0);
+  expect(await scrollAfter(200, () => place.focus())).toBe(200);
+});
+
 test('on a phone, tabbing down the menu never leaves a focused control behind the order bar', async ({ page, request }) => {
   const merchants = ((await (await request.get('/api/merchant/v1/merchants?page=0&size=12')).json()) as MerchantPage).content;
   const open = merchants.find((merchant) => merchant.open);

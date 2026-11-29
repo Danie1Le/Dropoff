@@ -107,7 +107,7 @@ export function MerchantPage() {
     <>
       <title>Merchant · Dropoff</title>
       <h1 className="text-title-1">Merchant</h1>
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-column">
         {menu.isError ? (
           <LoadFailed
             message="The menu could not be loaded; check that the services are running, then reload it."
@@ -219,7 +219,7 @@ function MerchantMenu({
         <span>{merchant.open ? "Open" : "Closed"}</span>
       </p>
       <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-between">
-        <section aria-labelledby="menu" className="max-w-2xl">
+        <section aria-labelledby="menu" className="max-w-column">
           <h2 id="menu" className="text-title-2">
             Menu
           </h2>
@@ -288,14 +288,16 @@ function MerchantMenu({
 
 /**
  * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
- * focused control from hiding behind it; from 1024px the sticky summary column.
+ * focused control from hiding behind it; from 1024px the sticky summary column. The bar's own controls take a negative
+ * scroll margin of the same height: they are always in view, so focusing or pressing Place order must not scroll the
+ * page to the end (#217).
  */
 function StickyBar({ children }: { children: ReactNode }) {
   const ref = useBarClearance<HTMLDivElement>();
   return (
     <div
       ref={ref}
-      className="sticky bottom-0 -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
+      className="sticky bottom-0 max-lg:**:scroll-mb-[calc(-1*var(--bar-clearance,0px))] -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
     >
       {children}
     </div>
