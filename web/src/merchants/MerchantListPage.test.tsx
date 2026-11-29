@@ -104,7 +104,7 @@ describe('merchant list', () => {
     expect(address.parentElement).toHaveTextContent('100 Congress Ave, Austin · Open');
   });
 
-  it('shows a closed merchant in ink-2 throughout, still linking to its page', async () => {
+  it("shows a closed merchant's name in ink-2, still linking to its page", async () => {
     serveMerchantPages({
       0: merchantPage([
         merchant({ id: 1, name: 'Pizza Palace', open: true }),

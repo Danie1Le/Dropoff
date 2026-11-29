@@ -137,7 +137,7 @@ function Loading() {
           <ul key={column} aria-hidden="true" className={columnList}>
             {Array.from({ length: PLACEHOLDER_ROWS }, (_, i) => (
               <li key={i} className="flex min-h-16 flex-col justify-center gap-2 px-4 py-3 motion-safe:animate-pulse">
-                <div className="h-5 w-2/3 rounded-control bg-canvas" />
+                <div className="h-4 w-2/3 rounded-control bg-canvas" />
                 <div className="h-4 w-1/2 rounded-control bg-canvas" />
               </li>
             ))}
