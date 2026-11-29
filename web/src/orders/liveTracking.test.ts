@@ -432,6 +432,21 @@ describe('route strip', () => {
     expect(routeStrip(fold(loaded({ status: 'READY', courierId: 7 })))).toEqual(COURIER_TO_THE_MERCHANT);
   });
 
+  it('keeps a courier location that arrives before the Ready message for when the order is Ready', () => {
+    const preparing = fold(loaded({ status: 'PREPARING' }), arrived({ courierId: 7 }));
+    const ready = track(preparing, statusMessage('READY', 'MERCHANT', '2026-11-28T12:03:00Z'));
+
+    expect(routeStrip(preparing)).toEqual(AT_THE_MERCHANT);
+    expect(routeStrip(ready)).toEqual(COURIER_TO_THE_MERCHANT);
+  });
+
+  it('has no strip for a courier location that arrives before the load, and uses it once the order loads', () => {
+    const located = fold(arrived({ courierId: 7 }));
+
+    expect(routeStrip(located)).toBeUndefined();
+    expect(routeStrip(track(located, loaded({ status: 'READY' })))).toEqual(COURIER_TO_THE_MERCHANT);
+  });
+
   it.each<[OrderStatus, StripLook]>([
     ['PLACED', STOPPED_AT_THE_MERCHANT],
     ['ACCEPTED', STOPPED_AT_THE_MERCHANT],
