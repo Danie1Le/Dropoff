@@ -51,6 +51,20 @@ describe('grouped rows', () => {
     expect(rowLink.split(' ')).toEqual(expect.arrayContaining(['after:absolute', 'after:inset-0']));
   });
 
+  it('draws the focus ring on the whole row, not on the link text, and keeps the link named by its text', () => {
+    // The row shows a 2px ring inside its edge, with the list's corner radius, when its link is keyboard-focused...
+    expect(groupedRow.split(' ')).toEqual(
+      expect.arrayContaining([
+        'has-focus-visible:outline-2',
+        'has-focus-visible:-outline-offset-2',
+        'has-focus-visible:outline-ink',
+        'has-focus-visible:rounded-panel',
+      ]),
+    );
+    // ...and the link gives up its own ring, which would only surround its text.
+    expect(rowLink.split(' ')).toContain('focus-visible:outline-none');
+  });
+
   it('gives rows the 64px minimum height and a hover that shows on the raised ground', () => {
     expect(groupedList.split(' ')).toEqual(expect.arrayContaining(['bg-raised', 'divide-y', 'divide-hairline']));
     expect(groupedRow.split(' ')).toEqual(expect.arrayContaining(['min-h-16', 'hover:bg-canvas']));
