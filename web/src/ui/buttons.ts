@@ -1,3 +1,5 @@
+import { colorChange } from './motion';
+
 /**
  * How any button looks while `aria-disabled` (docs/web/DESIGN.md, Buttons): the raised fill and an ink-2 label at full
  * opacity, so the label stays readable. Hover styles are written `not-aria-disabled:` so they leave it alone.
@@ -17,13 +19,16 @@ export const unavailableOnRaisedFromLg = 'lg:aria-disabled:border lg:aria-disabl
  */
 const button =
   'inline-flex min-h-11 w-full items-center justify-center rounded-control px-6 text-headline ' +
-  `transition-colors duration-150 ease-out sm:w-auto ${unavailable}`;
+  `${colorChange} sm:w-auto ${unavailable}`;
 
-/** The ink-filled button: the one main action of a view ("Create customer", "Place order"). */
-export const primaryButton = `${button} bg-ink text-canvas not-aria-disabled:hover:bg-ink/85`;
+/**
+ * The ink-filled button: the one main action of a view ("Create customer", "Place order"). The fill lightens under
+ * the pointer and a little more while pressed, so a tap on a phone shows at once.
+ */
+export const primaryButton = `${button} bg-ink text-canvas not-aria-disabled:hover:bg-ink/85 not-aria-disabled:active:bg-ink/75`;
 
-/** An outlined button, taking the raised ground on hover; the outline and label colours are the caller's. */
-const outlined = `${button} border not-aria-disabled:hover:bg-raised`;
+/** An outlined button, taking the raised ground on hover and while pressed; the outline and label colours are the caller's. */
+const outlined = `${button} border not-aria-disabled:hover:bg-raised not-aria-disabled:active:bg-raised`;
 
 /** The secondary button: an edge outline and ink label. */
 export const secondaryButton = `${outlined} border-edge text-ink`;

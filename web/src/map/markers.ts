@@ -9,6 +9,12 @@ import { glide } from '../ui/motion';
 /** The delivery pin's outline in a 28 x 36 box, its tip at the bottom; the route strip draws the same pin. */
 export const PIN_PATH = 'M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z';
 
+/** The centre and radius of the hole in the delivery pin's head, in the pin's 28 x 36 box. */
+export const PIN_HOLE = { cx: 14, cy: 13.5, r: 5 };
+
+/** The corner radius of the merchant's 28 x 28 square. */
+export const SQUARE_RADIUS = 8;
+
 /** The fork on the merchant's square, in a 28 x 28 box; the route strip draws the same square. */
 export const FORK_PATH = 'M11 7v4a3 3 0 0 0 6 0V7M14 7v14';
 
@@ -21,7 +27,7 @@ export const deliveryPin = L.divIcon({
   html:
     '<svg role="img" aria-label="Delivery address" viewBox="0 0 28 36" width="28" height="36" class="text-ink">' +
     `<path fill="currentColor" d="${PIN_PATH}"/>` +
-    '<circle cx="14" cy="13.5" r="5" class="fill-canvas"/></svg>',
+    `<circle cx="${String(PIN_HOLE.cx)}" cy="${String(PIN_HOLE.cy)}" r="${String(PIN_HOLE.r)}" class="fill-canvas"/></svg>`,
   iconSize: [28, 36],
   iconAnchor: [14, 36],
 });
@@ -31,7 +37,7 @@ export const merchantSquare = L.divIcon({
   className: '',
   html:
     '<svg role="img" aria-label="Merchant" viewBox="0 0 28 28" width="28" height="28" class="text-ink">' +
-    '<rect width="28" height="28" rx="8" fill="currentColor"/>' +
+    `<rect width="28" height="28" rx="${String(SQUARE_RADIUS)}" fill="currentColor"/>` +
     `<path d="${FORK_PATH}" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-canvas"/>` +
     '</svg>',
   iconSize: [28, 28],

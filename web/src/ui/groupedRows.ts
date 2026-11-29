@@ -1,8 +1,9 @@
 import { highlightOnHover } from './motion';
 
 /*
- * Grouped rows (docs/web/DESIGN.md, Grouped rows): the one list shape, shared by Merchants and Your orders. A screen
- * composes the list, its rows, the whole-row link and the Chevron, and lays out the row's own content itself.
+ * Grouped rows (docs/web/DESIGN.md, Grouped rows): the list shape for places to go, shared by Merchants and Your
+ * orders. A screen composes the list, its rows, the whole-row link and the Chevron, and lays out the row's own content
+ * itself.
  */
 
 /** The list: one raised block with 12px corners, rows split by hairlines, a row's hover clipped to the corners. */

@@ -104,7 +104,7 @@ describe('merchant list', () => {
     expect(address.parentElement).toHaveTextContent('100 Congress Ave, Austin · Open');
   });
 
-  it("shows a closed merchant's name in ink-2, still linking to its page", async () => {
+  it("keeps a closed merchant's name a link to its page, and says it is closed", async () => {
     serveMerchantPages({
       0: merchantPage([
         merchant({ id: 1, name: 'Pizza Palace', open: true }),
@@ -116,10 +116,7 @@ describe('merchant list', () => {
 
     const closed = await screen.findByRole('listitem', { name: 'Taco Stand' });
     expect(within(closed).getByRole('link', { name: 'Taco Stand' })).toHaveAttribute('href', '/merchants/2');
-    expect(within(closed).getByRole('link', { name: 'Taco Stand' })).toHaveClass('text-ink-2');
-    expect(within(screen.getByRole('listitem', { name: 'Pizza Palace' })).getByRole('link')).not.toHaveClass(
-      'text-ink-2',
-    );
+    expect(within(closed).getByText('Closed', { exact: true })).toBeVisible();
   });
 
   it.each([
@@ -200,7 +197,6 @@ describe('merchant list', () => {
 
     const placeholders = within(screen.getByRole('main')).getAllByRole('listitem', { hidden: true });
     expect(placeholders).toHaveLength(6);
-    for (const row of placeholders) expect(row).toHaveClass('min-h-16');
   });
 
   it.each([

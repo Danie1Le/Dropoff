@@ -10,6 +10,7 @@ import { formatClock } from '../ui/clock';
 import { groupedList, groupedRow, rowLink } from '../ui/groupedRows';
 import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
+import { GroupedLoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
@@ -19,8 +20,11 @@ import { StatusPill } from './StatusPill';
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
 
+/** Placeholder rows while the first page loads: about a phone screen's worth. */
+const PLACEHOLDER_ROWS = 4;
+
 /** The list and its page links stop at 760px (docs/web/DESIGN.md, Your orders): longer rows are hard to scan across. */
-const listWidth = 'max-w-[760px]';
+const listWidth = 'max-w-list';
 
 /** Your orders (M9-8): the current customer's orders, newest first as order-service lists them, a page at a time. */
 export function YourOrdersPage() {
@@ -58,7 +62,7 @@ export function YourOrdersPage() {
 function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
   // Branch on the data, not the status: a failed background reload keeps the orders loaded, and the list stays.
   if (!orders.data) {
-    if (!orders.isError) return <Loading />;
+    if (!orders.isError) return <GroupedLoadingRows label="Loading orders" rows={PLACEHOLDER_ROWS} className={listWidth} />;
     // Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now.
     return problemOf(orders.error)?.code === 'CUSTOMER_NOT_FOUND' ? (
       <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />
@@ -110,7 +114,7 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             <Link
               id={labelId}
               to={`/orders/${String(order.id)}`}
-              className={`${rowLink} col-start-1 row-start-1 justify-self-start break-words text-headline`}
+              className={`${rowLink} col-start-1 row-start-1 justify-self-start break-words text-headline tabular-nums`}
             >
               Order {order.id}
             </Link>
@@ -138,25 +142,6 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
         );
       })}
     </ul>
-  );
-}
-
-/** Placeholder rows in the list's shape while the first page loads; the status line tells screen readers why. */
-function Loading() {
-  return (
-    <div className={listWidth}>
-      <p role="status" className="sr-only">
-        Loading orders
-      </p>
-      <ul aria-hidden="true" className={groupedList}>
-        {Array.from({ length: 4 }, (_, i) => (
-          <li key={i} className="flex min-h-16 animate-pulse flex-col justify-center gap-2 px-4 py-3">
-            <div className="h-4 w-1/3 rounded-control bg-canvas" />
-            <div className="h-4 w-1/2 rounded-control bg-canvas" />
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

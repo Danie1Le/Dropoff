@@ -372,25 +372,27 @@ describe('live tracking on the order page', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('rings only the current step of a live order in signal', async () => {
+  it('marks only the current step of a live order', async () => {
     serveOrder(order({ id: 1042, status: 'PICKED_UP' }));
     renderApp('/orders/1042');
     expect(await findStatusLine('On its way to you')).toBeVisible();
 
-    expect(timeline().querySelectorAll('.ring-signal')).toHaveLength(1);
-    expect(step('Picked up').querySelector('.ring-signal')).not.toBeNull();
+    // Its signal ring follows isFinal (liveTracking.test.ts); the colour itself is checked by eye (DESIGN.md, finish gate).
+    const current = within(timeline())
+      .getAllByRole('listitem')
+      .filter((item) => item.getAttribute('aria-current') === 'step');
+    expect(current).toEqual([step('Picked up')]);
   });
 
   it.each([
     ['DELIVERED', 'Delivered'],
     ['CANCELLED', 'Cancelled'],
-  ] as const)('leaves no signal ring on a %s order, which is still marked as the current step', async (status, name) => {
+  ] as const)('marks the last step of a %s order as the current step', async (status, name) => {
     serveOrder(order({ id: 1042, status }));
     renderApp('/orders/1042');
     expect(await screen.findByRole('list', { name: 'Order status' })).toBeVisible();
 
     expect(step(name)).toHaveAttribute('aria-current', 'step');
-    expect(timeline().querySelector('.ring-signal')).toBeNull();
   });
 
   it.each(['DELIVERED', 'CANCELLED'] as const)('stops live tracking when the order loads %s', async (status) => {
@@ -834,7 +836,9 @@ describe('cancelling an order on the order page', () => {
 
     await user.dblClick(cancelOrder());
 
-    expect(screen.getByText('Cancelling order')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('Cancelling order')).toBeVisible();
+    // The Connection indicator stays the page's only status region (spec #199, story 23).
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(cancelOrder()).toHaveAttribute('aria-disabled', 'true');
     answer();
     expect(await findStatusLine('Cancelled')).toBeVisible();

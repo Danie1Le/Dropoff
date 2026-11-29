@@ -1,26 +1,26 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { orderApi, type Merchant, type MenuItem } from "../api/clients";
-import type { components } from "../api/generated/order";
-import { dataOf, problemOf } from "../api/request";
-import { AskForCustomer } from "../customers/AskForCustomer";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { orderApi, type Merchant, type MenuItem } from '../api/clients';
+import type { components } from '../api/generated/order';
+import { dataOf, problemOf } from '../api/request';
+import { AskForCustomer } from '../customers/AskForCustomer';
 import {
   CREATE_CUSTOMER_PATH,
   createCustomerState,
   useCustomers,
-} from "../customers/customerStore";
-import { NotFoundPage } from "../NotFoundPage";
-import { routeId } from "../routeId";
-import { errorBanner } from "../ui/banner";
-import { primaryButton, unavailableOnRaisedFromLg } from "../ui/buttons";
-import { LoadFailed } from "../ui/LoadFailed";
-import { textLink } from "../ui/link";
-import { LoadingRows } from "../ui/LoadingRows";
-import { formatCents } from "../ui/money";
-import { QuantityStepper } from "../ui/QuantityStepper";
-import { useBarClearance } from "../ui/useBarClearance";
-import { useOnePress } from "../ui/useOnePress";
+} from '../customers/customerStore';
+import { NotFoundPage } from '../NotFoundPage';
+import { routeId } from '../routeId';
+import { errorBanner } from '../ui/banner';
+import { primaryButton, unavailableOnRaisedFromLg } from '../ui/buttons';
+import { LoadFailed } from '../ui/LoadFailed';
+import { textLink } from '../ui/link';
+import { LoadingRows } from '../ui/LoadingRows';
+import { formatCents } from '../ui/money';
+import { QuantityStepper } from '../ui/QuantityStepper';
+import { useBarClearance } from '../ui/useBarClearance';
+import { useOnePress } from '../ui/useOnePress';
 import {
   forgetDraft,
   MAX_QUANTITY,
@@ -29,15 +29,15 @@ import {
   saveQuantities,
   savedQuantities,
   type Attempt,
-} from "./orderDraft";
-import { merchantQuery, useMenu } from "./useMenu";
+} from './orderDraft';
+import { merchantQuery, useMenu } from './useMenu';
 
-type PlaceOrder = components["schemas"]["PlaceOrder"];
+type PlaceOrder = components['schemas']['PlaceOrder'];
 
 const PLACE_FAILED =
-  "The order could not be placed; check that the services are running, then place it again.";
+  'The order could not be placed; check that the services are running, then place it again.';
 const MENU_CHANGED =
-  "The menu changed while you were ordering. Check your order, then place it again.";
+  'The menu changed while you were ordering. Check your order, then place it again.';
 
 /**
  * What the customer reads when order-service turns the order down, by Problem Details `code`; any other failure reads
@@ -46,36 +46,36 @@ const MENU_CHANGED =
  */
 const PLACE_ERRORS = new Map([
   [
-    "MERCHANT_CLOSED",
+    'MERCHANT_CLOSED',
     {
       reload: true,
       sentence:
-        "This merchant closed while you were ordering. Pick another merchant.",
+        'This merchant closed while you were ordering. Pick another merchant.',
     },
   ],
   [
-    "MERCHANT_UNKNOWN",
+    'MERCHANT_UNKNOWN',
     {
       reload: false,
-      sentence: "This merchant no longer exists. Pick another merchant.",
+      sentence: 'This merchant no longer exists. Pick another merchant.',
     },
   ],
   [
-    "MENU_ITEM_UNAVAILABLE",
+    'MENU_ITEM_UNAVAILABLE',
     {
       reload: true,
       sentence:
-        "A menu item in your order is no longer available. Check your order, then place it again.",
+        'A menu item in your order is no longer available. Check your order, then place it again.',
     },
   ],
-  ["MENU_ITEM_UNKNOWN", { reload: true, sentence: MENU_CHANGED }],
-  ["MENU_ITEM_WRONG_MERCHANT", { reload: true, sentence: MENU_CHANGED }],
+  ['MENU_ITEM_UNKNOWN', { reload: true, sentence: MENU_CHANGED }],
+  ['MENU_ITEM_WRONG_MERCHANT', { reload: true, sentence: MENU_CHANGED }],
   [
-    "CUSTOMER_UNKNOWN",
+    'CUSTOMER_UNKNOWN',
     {
       reload: false,
       sentence:
-        "Dropoff does not know the current customer. Create a customer, then place the order again.",
+        'Dropoff does not know the current customer. Create a customer, then place the order again.',
     },
   ],
 ]);
@@ -107,7 +107,7 @@ export function MerchantPage() {
     <>
       <title>Merchant · Dropoff</title>
       <h1 className="text-title-1">Merchant</h1>
-      <div className="mt-8 max-w-2xl">
+      <div className="mt-8 max-w-column">
         {menu.isError ? (
           <LoadFailed
             message="The menu could not be loaded; check that the services are running, then reload it."
@@ -162,8 +162,8 @@ function MerchantMenu({
   const place = useMutation({
     mutationFn: ({ body, key }: { body: PlaceOrder; key: string }) =>
       dataOf(
-        orderApi.POST("/orders", {
-          params: { header: { "Idempotency-Key": key } },
+        orderApi.POST('/orders', {
+          params: { header: { 'Idempotency-Key': key } },
           body,
         }),
       ),
@@ -172,7 +172,7 @@ function MerchantMenu({
       void navigate(`/orders/${String(order.id)}`);
     },
     onError: (failure) => {
-      if (PLACE_ERRORS.get(problemOf(failure)?.code ?? "")?.reload) {
+      if (PLACE_ERRORS.get(problemOf(failure)?.code ?? '')?.reload) {
         void queryClient.invalidateQueries({
           queryKey: merchantQuery(merchantId).queryKey,
         });
@@ -207,25 +207,25 @@ function MerchantMenu({
   const failureCode = place.error && problemOf(place.error)?.code;
   const failure =
     place.error &&
-    (PLACE_ERRORS.get(failureCode ?? "")?.sentence ?? PLACE_FAILED);
+    (PLACE_ERRORS.get(failureCode ?? '')?.sentence ?? PLACE_FAILED);
 
   return (
     <>
-      <title>{`${merchant.name ?? "Merchant"} · Dropoff`}</title>
+      <title>{`${merchant.name ?? 'Merchant'} · Dropoff`}</title>
       <h1 className="text-title-1">{merchant.name}</h1>
       <p className="mt-2 text-subhead text-ink-2">
         <span>{merchant.address}</span>
         <span aria-hidden="true"> · </span>
-        <span>{merchant.open ? "Open" : "Closed"}</span>
+        <span>{merchant.open ? 'Open' : 'Closed'}</span>
       </p>
       <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,40rem)_22rem] lg:items-start lg:justify-between">
-        <section aria-labelledby="menu" className="max-w-2xl">
+        <section aria-labelledby="menu" className="max-w-column">
           <h2 id="menu" className="text-title-2">
             Menu
           </h2>
           {!merchant.open && (
             <p className="mt-4">
-              This merchant is closed. Pick another merchant to order from.{" "}
+              This merchant is closed. Pick another merchant to order from.{' '}
               <Link to="/" className={textLink}>
                 Browse merchants
               </Link>
@@ -233,7 +233,7 @@ function MerchantMenu({
           )}
           {items.length === 0 ? (
             <p className="mt-4">
-              This merchant has no menu items yet.{" "}
+              This merchant has no menu items yet.{' '}
               <Link to="/" className={textLink}>
                 Browse merchants
               </Link>
@@ -288,14 +288,16 @@ function MerchantMenu({
 
 /**
  * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
- * focused control from hiding behind it; from 1024px the sticky summary column.
+ * focused control from hiding behind it; from 1024px the sticky summary column. The bar's own controls take a negative
+ * scroll margin of the same height: they are always in view, so focusing or pressing Place order must not scroll the
+ * page to the end.
  */
 function StickyBar({ children }: { children: ReactNode }) {
   const ref = useBarClearance<HTMLDivElement>();
   return (
     <div
       ref={ref}
-      className="sticky bottom-0 -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
+      className="sticky bottom-0 max-lg:**:scroll-mb-[calc(-1*var(--bar-clearance,0px))] -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
     >
       {children}
     </div>
@@ -349,7 +351,7 @@ function OrderBar({
         <div className="mt-4 hidden space-y-2 border-b border-hairline pb-4 lg:block">
           {chosen.map((line) => (
             <p key={line.item.id} className="flex justify-between gap-4">
-              <span>{`${String(line.quantity)} × ${line.item.name ?? ""}`}</span>
+              <span>{`${String(line.quantity)} × ${line.item.name ?? ''}`}</span>
               <span className="tabular-nums">
                 {formatCents(lineCents(line))}
               </span>
@@ -417,7 +419,7 @@ function MenuRow({
         </span>
         {quantity !== null && (
           <QuantityStepper
-            name={item.name ?? ""}
+            name={item.name ?? ''}
             quantity={quantity}
             max={MAX_QUANTITY}
             disabled={locked}

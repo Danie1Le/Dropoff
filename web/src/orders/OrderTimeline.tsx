@@ -1,8 +1,7 @@
+import { formatClock } from '../ui/clock';
 import { ringIn } from '../ui/motion';
 import { describeStatus, isFinal, LIFECYCLE, type Step, type Tracking } from './liveTracking';
 import { ACTOR_NAME, STEP_NAME, type OrderStatus } from './orderStatus';
-
-const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /**
  * The order's statuses as a vertical timeline (docs/web/DESIGN.md, Timeline): the steps reached, each with its time
@@ -100,5 +99,5 @@ function TimelineStep({
 /** "12:01 PM · Merchant": when the step happened and who did it, as far as they are known; "You" for your own steps. */
 function detailsOf(step: Step, yours: boolean): string {
   const actor = step.actor === 'CUSTOMER' && yours ? 'You' : step.actor && ACTOR_NAME[step.actor];
-  return [step.at && TIME.format(new Date(step.at)), actor].filter(Boolean).join(' · ');
+  return [step.at && formatClock(step.at), actor].filter(Boolean).join(' · ');
 }

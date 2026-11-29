@@ -33,6 +33,38 @@ describe('PendingButton', () => {
     expect(button).toBeEnabled();
   });
 
+  it('keeps the pending line out of the status role on a page that has its one status region', () => {
+    render(
+      <PendingButton pending pendingText="Sending" announce={false}>
+        Send
+      </PendingButton>,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByText('Sending')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('mounts the polite line before anything is pending and fills it when pending starts', () => {
+    const { container, rerender } = render(
+      <PendingButton pending={false} pendingText="Sending" announce={false}>
+        Send
+      </PendingButton>,
+    );
+
+    const line = container.querySelector('[aria-live="polite"]');
+    expect(line).not.toBeNull();
+    expect(line).toBeEmptyDOMElement();
+
+    rerender(
+      <PendingButton pending pendingText="Sending" announce={false}>
+        Send
+      </PendingButton>,
+    );
+
+    expect(container.querySelector('[aria-live="polite"]')).toBe(line);
+    expect(line).toHaveTextContent('Sending');
+  });
+
   it('is aria-disabled while blocked, without a status line', () => {
     render(
       <PendingButton pending={false} pendingText="Sending" blocked>

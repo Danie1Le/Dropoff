@@ -111,7 +111,7 @@ export function CreateCustomerPage() {
       <form
         noValidate
         onSubmit={submit}
-        className="relative mt-8 flex max-w-2xl flex-col gap-6 lg:min-h-[450px] lg:max-w-none lg:*:w-[448px]"
+        className="relative mt-8 flex max-w-column flex-col gap-6 lg:min-h-[450px] lg:max-w-none lg:*:w-[448px]"
       >
         <TextField
           id="name"

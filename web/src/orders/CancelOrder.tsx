@@ -84,6 +84,7 @@ export function CancelOrder({
           variant="alert"
           pending={cancel.isPending}
           pendingText="Cancelling order"
+          announce={false}
           className="mt-6"
           onClick={() => {
             send(cancellerId);
