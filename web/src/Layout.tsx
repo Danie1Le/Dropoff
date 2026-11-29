@@ -2,12 +2,14 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { CustomerSwitcher } from './customers/CustomerSwitcher';
 import { PageErrorBoundary } from './ui/PageErrorBoundary';
 
-/** A header nav link: muted until it names the page shown. */
-const navLink = 'inline-flex min-h-11 items-center text-muted hover:text-ink aria-[current=page]:text-ink';
+/** A header nav link: ink-2 until it names the page shown, then ink and semibold. */
+const navLink =
+  'inline-flex min-h-11 items-center text-ink-2 hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink';
 
 /**
  * The frame around every route: a skip link, the header with the wordmark, nav and customer switcher, and the one
- * content container, where a page that fails to render shows an error banner.
+ * content container, where a page that fails to render shows an error banner. The header is one row, 56px on phones
+ * and 64px from 1024px (docs/web/DESIGN.md, Shell); at large text sizes it wraps rather than clipping.
  */
 export function Layout() {
   const { pathname } = useLocation();
@@ -15,17 +17,17 @@ export function Layout() {
     <>
       <a
         href="#main"
-        className="sr-only rounded-control border border-line bg-bg focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:px-4 focus:py-3"
+        className="sr-only rounded-control border border-edge bg-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:px-4 focus:py-3"
       >
         Skip to main content
       </a>
-      <header className="relative border-b border-line">
-        <div className="mx-auto flex min-h-16 max-w-content flex-wrap items-center justify-between gap-x-6 px-4 sm:px-6">
-          <Link to="/" className="inline-flex min-h-11 items-center text-lg font-medium">
+      <header className="relative border-b border-hairline">
+        <div className="mx-auto flex min-h-14 max-w-content flex-wrap items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6 lg:min-h-16">
+          <Link to="/" className="mr-auto inline-flex min-h-11 items-center text-headline font-bold">
             Dropoff
           </Link>
-          <div className="flex flex-wrap items-center gap-x-6">
-            <nav aria-label="Main" className="flex gap-x-6">
+          <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-6">
+            <nav aria-label="Main" className="flex flex-wrap gap-x-4 sm:gap-x-6">
               <NavLink to="/" end className={navLink}>
                 Merchants
               </NavLink>
