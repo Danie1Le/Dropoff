@@ -40,7 +40,7 @@ export function PinPicker({
     if (!map) return;
     const area = L.circle(DEMO_AREA.center, {
       radius: DEMO_AREA.radiusMeters,
-      className: 'stroke-accent',
+      className: 'stroke-ink',
       weight: 1,
       fill: false,
       interactive: false,
@@ -59,8 +59,8 @@ export function PinPicker({
 
   return (
     <fieldset>
-      <legend className="font-medium">Delivery address on the map</legend>
-      <p className="mt-1 text-sm text-muted">
+      <legend className="font-semibold">Delivery address on the map</legend>
+      <p className="mt-1 text-subhead text-ink-2">
         Click the map where deliveries go, within {DEMO_AREA.radiusMeters / 1000} km of downtown Austin (the circle).
       </p>
       <div
@@ -69,7 +69,7 @@ export function PinPicker({
         role="region"
         aria-label="Delivery address map"
         aria-describedby={error ? fieldErrorId(id) : undefined}
-        className="isolate mt-3 aspect-[4/3] rounded-card border border-line bg-surface lg:aspect-[16/9]"
+        className="isolate mt-3 aspect-[4/3] rounded-panel border border-hairline bg-raised lg:aspect-[16/9]"
       />
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
         <button
@@ -84,7 +84,7 @@ export function PinPicker({
         <div aria-live="polite">
           <p>{pin ? `Pin at ${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}` : 'No pin yet.'}</p>
           {outside && (
-            <p className="text-danger">
+            <p className="text-alert">
               That spot is outside the Austin demo area, so the pin did not move. Click inside the circle.
             </p>
           )}

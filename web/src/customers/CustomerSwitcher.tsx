@@ -33,8 +33,18 @@ export function CustomerSwitcher() {
 
   if (!current) {
     return (
-      <Link to={CREATE_CUSTOMER_PATH} state={createState} className={`${textLink} inline-flex min-h-11 items-center`}>
-        Create customer
+      // On phones a plus disc stands for the link, as the initials disc does for the customer, so the header stays one row.
+      <Link
+        to={CREATE_CUSTOMER_PATH}
+        state={createState}
+        className={`${textLink} inline-flex min-h-11 min-w-11 items-center justify-center`}
+      >
+        <span aria-hidden="true" className={`${disc} sm:hidden`}>
+          <svg viewBox="0 0 16 16" width="16" height="16">
+            <path d="M4 8h8M8 4v8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </span>
+        <span className="max-sm:sr-only">Create customer</span>
       </Link>
     );
   }
@@ -59,20 +69,30 @@ export function CustomerSwitcher() {
         onClick={() => {
           setOpen(!open);
         }}
-        className="inline-flex min-h-11 items-center gap-2"
+        // On phones the button is the initials disc alone, in a 44px target; its name still says who the customer is.
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control"
       >
-        <span className="text-muted">Customer</span>{' '}
-        <span className="font-medium">{current.name}</span>
-        <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className={open ? 'rotate-180' : undefined}>
+        <span className="sr-only">Customer</span>{' '}
+        <span aria-hidden="true" className={`${disc} text-footnote font-semibold`}>
+          {initials(current.name)}
+        </span>
+        <span className="font-semibold max-sm:sr-only">{current.name}</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          width="16"
+          height="16"
+          className={open ? 'rotate-180 max-sm:hidden' : 'max-sm:hidden'}
+        >
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && (
         <div
           id="customer-menu"
-          className="absolute inset-x-4 z-10 mt-2 rounded-panel border border-line bg-bg p-2 sm:inset-x-auto sm:top-full sm:right-0 sm:w-72"
+          className="absolute inset-x-4 z-10 mt-2 rounded-panel border border-hairline bg-canvas p-2 sm:inset-x-auto sm:top-full sm:right-0 sm:w-72"
         >
-          <p className="px-3 py-2 text-label font-medium text-muted">Switch customer</p>
+          <p className="px-3 py-2 text-footnote text-ink-2">Switch customer</p>
           <ul>
             {customers.map((customer) => {
               const isCurrent = customer.id === current.id;
@@ -85,7 +105,7 @@ export function CustomerSwitcher() {
                       switchCustomer(customer.id);
                       setOpen(false);
                     }}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left hover:bg-surface aria-[current=true]:text-accent"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left hover:bg-raised aria-[current=true]:font-semibold"
                   >
                     {customer.name}
                     {isCurrent && (
@@ -98,14 +118,14 @@ export function CustomerSwitcher() {
               );
             })}
           </ul>
-          <div className="mt-2 border-t border-line pt-2">
+          <div className="mt-2 border-t border-hairline pt-2">
             <Link
               to={CREATE_CUSTOMER_PATH}
               state={createState}
               onClick={() => {
                 setOpen(false);
               }}
-              className="flex min-h-11 items-center rounded-control px-3 text-accent hover:bg-surface"
+              className={`${textLink} flex min-h-11 items-center rounded-control px-3 hover:bg-raised`}
             >
               Create customer
             </Link>
@@ -114,4 +134,19 @@ export function CustomerSwitcher() {
       )}
     </div>
   );
+}
+
+/** The 32px round ground, on the raised fill, for the customer's initials and the Create customer plus. */
+const disc = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-raised';
+
+const segmenter = new Intl.Segmenter();
+
+/** "SL" for "Sam Lee": the first letters of the first and last words of a name, or of its only word. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const firstAndLast = words.length > 1 ? [words[0], words.at(-1)] : words;
+  return firstAndLast
+    .map((word = '') => Array.from(segmenter.segment(word))[0]?.segment ?? '')
+    .join('')
+    .toUpperCase();
 }

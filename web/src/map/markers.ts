@@ -6,13 +6,13 @@ import { glide } from '../ui/motion';
  * accessible name (docs/web/DESIGN.md, Map).
  */
 
-/** The delivery address: an accent pin whose tip marks the spot. */
+/** The delivery address: an ink pin whose tip marks the spot. */
 export const deliveryPin = L.divIcon({
   className: '',
   html:
-    '<svg role="img" aria-label="Delivery address" viewBox="0 0 28 36" width="28" height="36" class="text-accent">' +
+    '<svg role="img" aria-label="Delivery address" viewBox="0 0 28 36" width="28" height="36" class="text-ink">' +
     '<path fill="currentColor" d="M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z"/>' +
-    '<circle cx="14" cy="13.5" r="5" class="fill-bg"/></svg>',
+    '<circle cx="14" cy="13.5" r="5" class="fill-canvas"/></svg>',
   iconSize: [28, 36],
   iconAnchor: [14, 36],
 });
@@ -23,26 +23,26 @@ export const merchantSquare = L.divIcon({
   html:
     '<svg role="img" aria-label="Merchant" viewBox="0 0 28 28" width="28" height="28" class="text-ink">' +
     '<rect width="28" height="28" rx="8" fill="currentColor"/>' +
-    '<path d="M11 7v4a3 3 0 0 0 6 0V7M14 7v14" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-bg"/>' +
+    '<path d="M11 7v4a3 3 0 0 0 6 0V7M14 7v14" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-canvas"/>' +
     '</svg>',
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 });
 
 /**
- * The courier: an accent dot ringed in the page colour, which glides to each new location (docs/web/DESIGN.md,
+ * The courier: a signal dot ringed in the canvas colour, which glides to each new location (docs/web/DESIGN.md,
  * Motion). Once it has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
  */
 export function courierDot(lastSeenSeconds?: number): L.DivIcon {
-  const dot = 'block size-4 rounded-full bg-accent ring-2 ring-bg';
+  const dot = 'block size-4 rounded-full bg-signal ring-2 ring-canvas';
   const lastSeen = lastSeenSeconds === undefined ? undefined : lastSeenText(lastSeenSeconds);
   return L.divIcon({
     className: glide,
     html: lastSeen
       ? `<span role="img" aria-label="Courier, ${lastSeen.toLowerCase()}" class="relative block size-4">` +
         `<span class="${dot} opacity-40"></span>` +
-        '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-bg px-2 ' +
-        `whitespace-nowrap text-label text-muted">${lastSeen}</span></span>`
+        '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-canvas px-2 ' +
+        `whitespace-nowrap text-footnote text-ink-2">${lastSeen}</span></span>`
       : `<span role="img" aria-label="Courier" class="${dot}"></span>`,
     iconSize: [16, 16],
     iconAnchor: [8, 8],

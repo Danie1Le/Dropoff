@@ -9,7 +9,7 @@ export function NotFoundPage({ heading = 'Page not found' }: { heading?: string 
   return (
     <>
       <title>{`${heading} · Dropoff`}</title>
-      <h1 className="text-h1 font-medium">{heading}</h1>
+      <h1 className="text-title-1">{heading}</h1>
       <p className="mt-4">
         There is nothing at this address.{' '}
         <Link to="/" className={textLink}>

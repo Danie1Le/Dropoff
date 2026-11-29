@@ -9,7 +9,6 @@ import { textLink } from '../ui/link';
 import { LoadFailed } from '../ui/LoadFailed';
 import { LoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
-import { liftOnHover } from '../ui/motion';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
 import { statusText } from './orderStatus';
@@ -40,7 +39,7 @@ export function YourOrdersPage() {
   return (
     <>
       <title>Your orders · Dropoff</title>
-      <h1 ref={heading} tabIndex={-1} className="text-h1 font-medium">
+      <h1 ref={heading} tabIndex={-1} className="text-title-1">
         Your orders
       </h1>
       <div className="mt-8">
@@ -90,7 +89,7 @@ function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
 function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
   const merchantNames = useMerchantNames(orders);
   return (
-    <ul aria-busy={busy} className="divide-y divide-line border-y border-line">
+    <ul aria-busy={busy} className="divide-y divide-hairline border-y border-hairline">
       {orders.map((order) => {
         const labelId = `order-${String(order.id)}`;
         return (
@@ -98,13 +97,13 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             key={order.id}
             aria-labelledby={labelId}
             // Two lines, the same at every width: order and total, then merchant and status.
-            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 ${liftOnHover}`}
+            className={`relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4`}
           >
             {/* The link covers the whole row, so the row opens from anywhere on it. */}
             <Link
               id={labelId}
               to={`/orders/${String(order.id)}`}
-              className={`${textLink} justify-self-start font-medium after:absolute after:inset-0`}
+              className={`${textLink} justify-self-start font-semibold after:absolute after:inset-0`}
             >
               Order {order.id}
             </Link>

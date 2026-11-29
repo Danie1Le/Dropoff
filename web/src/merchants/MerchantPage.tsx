@@ -70,7 +70,7 @@ export function MerchantPage() {
   return (
     <>
       <title>Merchant · Dropoff</title>
-      <h1 className="text-h1 font-medium">Merchant</h1>
+      <h1 className="text-title-1">Merchant</h1>
       <div className="mt-8 max-w-2xl">
         {menu.isError ? (
           <LoadFailed
@@ -150,10 +150,10 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
   return (
     <>
       <title>{`${merchant.name ?? 'Merchant'} · Dropoff`}</title>
-      <h1 className="text-h1 font-medium">{merchant.name}</h1>
+      <h1 className="text-title-1">{merchant.name}</h1>
       <p className="mt-2">{merchant.address}</p>
       <section aria-labelledby="menu" className="mt-8 max-w-2xl">
-        <h2 id="menu" className="text-2xl font-medium">
+        <h2 id="menu" className="text-title-2">
           Menu
         </h2>
         {!merchant.open && (
@@ -172,7 +172,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
             </Link>
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-line border-y border-line">
+          <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
             {items.map((item) => (
               <MenuRow
                 key={item.id}
@@ -200,7 +200,7 @@ function MerchantMenu({ merchantId, merchant, items }: { merchantId: number; mer
           ))}
         {merchant.open && (
           <div className="mt-6 flex flex-col gap-4">
-            <p className="text-lg font-medium tabular-nums">Total {formatCents(totalCents)}</p>
+            <p className="text-headline tabular-nums">Total {formatCents(totalCents)}</p>
             {lines.length === 0 && <p>Choose at least one menu item.</p>}
             <PendingButton
               variant="primary"
@@ -237,10 +237,10 @@ function MenuRow({
   return (
     <li aria-labelledby={nameId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <div className="flex min-h-11 flex-col justify-center">
-        <span id={nameId} className="font-medium">
+        <span id={nameId} className="font-semibold">
           {item.name}
         </span>
-        {!item.available && <span className="text-label text-muted">Unavailable</span>}
+        {!item.available && <span className="text-footnote text-ink-2">Unavailable</span>}
       </div>
       <div className="flex items-center gap-4">
         <span className="tabular-nums">{formatCents(item.priceCents ?? 0)}</span>

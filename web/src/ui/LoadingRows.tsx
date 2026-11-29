@@ -8,11 +8,11 @@ export function LoadingRows({ label }: { label: string }) {
       <p role="status" className="sr-only">
         {label}
       </p>
-      <ul aria-hidden="true" className="divide-y divide-line border-y border-line">
+      <ul aria-hidden="true" className="divide-y divide-hairline border-y border-hairline">
         {Array.from({ length: 4 }, (_, i) => (
           <li key={i} className="flex animate-pulse items-center justify-between gap-4 py-4">
-            <div className="h-6 w-1/2 rounded-control bg-surface" />
-            <div className="h-6 w-16 rounded-control bg-surface" />
+            <div className="h-6 w-1/2 rounded-control bg-raised" />
+            <div className="h-6 w-16 rounded-control bg-raised" />
           </li>
         ))}
       </ul>

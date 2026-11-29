@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
 import { rememberCustomers } from '../test/storage';
@@ -40,6 +40,20 @@ describe('customer switcher', () => {
 
     expect(screen.getByRole('button', { name: 'Customer Alex Jansen' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Sam Lee' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Sam Lee', 'SL', 'Customer Sam Lee'],
+    ['Cher', 'C', 'Customer Cher'],
+    ['Ana María de la Cruz', 'AC', 'Customer Ana María de la Cruz'],
+    ['  élodie   martin ', 'ÉM', 'Customer élodie martin'],
+  ])('shows %j as the initials %s while the button keeps the full name', (name, initials, buttonName) => {
+    rememberCustomers([{ id: 1, name }], 1);
+
+    renderApp(QUIET_PAGE);
+
+    const toggle = screen.getByRole('button', { name: buttonName });
+    expect(within(toggle).getByText(initials)).toBeInTheDocument();
   });
 
   it('remembers the current customer after a reload', async () => {

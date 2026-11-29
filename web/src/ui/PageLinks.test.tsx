@@ -37,11 +37,15 @@ describe('PageLinks', () => {
     expect(within(nav).queryByRole('link', { name: 'Next page' })).not.toBeInTheDocument();
   });
 
-  it('offers neither on the only page', () => {
-    const nav = renderPageLinks(0, 1);
+  it('shows nothing when there is only one page', () => {
+    render(
+      <MemoryRouter>
+        <PageLinks shown={{ number: 0, totalPages: 1 }} label="Merchant pages" />
+      </MemoryRouter>,
+    );
 
-    expect(within(nav).getByText('Page 1 of 1')).toBeVisible();
-    expect(within(nav).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Merchant pages' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Page 1 of 1/)).not.toBeInTheDocument();
   });
 });
 

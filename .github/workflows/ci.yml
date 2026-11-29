@@ -94,8 +94,8 @@ jobs:
           docker compose --profile demo up -d --wait web
           curl -fsS http://localhost:8080/merchants/1 | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/api/merchant/v1/merchants | grep -q '"content"'
-          # The page loads only from its own origin (API and /ws included), Google Fonts, data: icons and OSM tiles.
-          csp="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;"
+          # The page loads only from its own origin (API, /ws, styles and fonts included), data: icons and OSM tiles.
+          csp="default-src 'self'; style-src 'self'; font-src 'self';"
           csp="$csp img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'none';"
           csp="$csp form-action 'self'; frame-ancestors 'none'"
           for path in /merchants/1 /api/merchant/v1/merchants; do
