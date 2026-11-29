@@ -3,7 +3,7 @@ import type { Merchant } from '../api/clients';
 import { courierDot, deliveryPin, lastSeenText, merchantSquare } from '../map/markers';
 import { useLeafletMap } from '../map/useLeafletMap';
 import { useMarker } from '../map/useMarker';
-import { courierOnMap, isFinal, type CourierOnMap, type Tracking } from './liveTracking';
+import { courierAssigned, courierOnMap, isFinal, type CourierOnMap, type Tracking } from './liveTracking';
 
 /**
  * The order on a map (spec #163, docs/web/DESIGN.md Map): the merchant, the delivery address and, from the first
@@ -22,22 +22,24 @@ export function OrderMap({ tracking, merchant }: { tracking: Tracking; merchant:
   // its own marker, so it never seems to travel from the old courier's last spot (spec #163, story 30).
   useMarker(map, courier, courierIcon, 1000, courier?.courierId);
 
-  const courierText = isFinal(tracking) ? undefined : describeCourier(courier);
+  const courierText = isFinal(tracking) ? undefined : describeCourier(courier, courierAssigned(tracking));
   return (
     <div>
+      {/* 4:3 while stacked; beside the details it fills the column's height (docs/web/DESIGN.md, Order tracking). */}
       <div
         ref={ref}
         role="region"
         aria-label="Order map"
-        className="isolate aspect-[4/3] rounded-panel border border-hairline bg-raised"
+        className="isolate aspect-[4/3] rounded-panel border border-hairline bg-raised @two-columns:aspect-auto @two-columns:h-[min(100vh_-_160px,720px)]"
       />
       {courierText && <p className="mt-3 text-subhead text-ink-2">{courierText}</p>}
     </div>
   );
 }
 
-/** The courier's place on the map in words, for readers who do not see the map. */
-function describeCourier(courier: CourierOnMap | undefined): string {
+/** The courier's place on the map in words, for readers who do not see the map, agreeing with the status line. */
+function describeCourier(courier: CourierOnMap | undefined, assigned: boolean): string {
+  if (!courier && assigned) return 'Courier assigned; their location shows here once it arrives.';
   if (!courier) return 'The courier shows on the map once a courier location arrives.';
   if (courier.lastSeenSeconds === undefined) return 'Courier on the map, live.';
   return `Courier ${lastSeenText(courier.lastSeenSeconds).toLowerCase()}.`;

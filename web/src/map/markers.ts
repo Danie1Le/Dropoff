@@ -6,12 +6,21 @@ import { glide } from '../ui/motion';
  * accessible name (docs/web/DESIGN.md, Map).
  */
 
+/** The delivery pin's outline in a 28 x 36 box, its tip at the bottom; the route strip draws the same pin. */
+export const PIN_PATH = 'M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z';
+
+/** The fork on the merchant's square, in a 28 x 28 box; the route strip draws the same square. */
+export const FORK_PATH = 'M11 7v4a3 3 0 0 0 6 0V7M14 7v14';
+
+/** The courier's dot: signal, ringed in the canvas colour, on the map and on the route strip. */
+export const courierDotLook = 'block size-4 rounded-full bg-signal ring-2 ring-canvas';
+
 /** The delivery address: an ink pin whose tip marks the spot. */
 export const deliveryPin = L.divIcon({
   className: '',
   html:
     '<svg role="img" aria-label="Delivery address" viewBox="0 0 28 36" width="28" height="36" class="text-ink">' +
-    '<path fill="currentColor" d="M14 0C6.3 0 0 6.1 0 13.7 0 24 14 36 14 36s14-12 14-22.3C28 6.1 21.7 0 14 0z"/>' +
+    `<path fill="currentColor" d="${PIN_PATH}"/>` +
     '<circle cx="14" cy="13.5" r="5" class="fill-canvas"/></svg>',
   iconSize: [28, 36],
   iconAnchor: [14, 36],
@@ -23,7 +32,7 @@ export const merchantSquare = L.divIcon({
   html:
     '<svg role="img" aria-label="Merchant" viewBox="0 0 28 28" width="28" height="28" class="text-ink">' +
     '<rect width="28" height="28" rx="8" fill="currentColor"/>' +
-    '<path d="M11 7v4a3 3 0 0 0 6 0V7M14 7v14" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-canvas"/>' +
+    `<path d="${FORK_PATH}" fill="none" stroke-width="2" stroke-linecap="round" class="stroke-canvas"/>` +
     '</svg>',
   iconSize: [28, 28],
   iconAnchor: [14, 14],
@@ -34,16 +43,15 @@ export const merchantSquare = L.divIcon({
  * Motion). Once it has gone quiet (`lastSeenSeconds` set) the dot fades and a label says when it was last seen.
  */
 export function courierDot(lastSeenSeconds?: number): L.DivIcon {
-  const dot = 'block size-4 rounded-full bg-signal ring-2 ring-canvas';
   const lastSeen = lastSeenSeconds === undefined ? undefined : lastSeenText(lastSeenSeconds);
   return L.divIcon({
     className: glide,
     html: lastSeen
       ? `<span role="img" aria-label="Courier, ${lastSeen.toLowerCase()}" class="relative block size-4">` +
-        `<span class="${dot} opacity-40"></span>` +
+        `<span class="${courierDotLook} opacity-40"></span>` +
         '<span aria-hidden="true" class="absolute top-1/2 left-6 -translate-y-1/2 rounded-control bg-canvas px-2 ' +
         `whitespace-nowrap text-footnote text-ink-2">${lastSeen}</span></span>`
-      : `<span role="img" aria-label="Courier" class="${dot}"></span>`,
+      : `<span role="img" aria-label="Courier" class="${courierDotLook}"></span>`,
     iconSize: [16, 16],
     iconAnchor: [8, 8],
   });

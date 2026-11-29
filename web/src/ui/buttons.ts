@@ -15,5 +15,11 @@ const button =
 /** The ink-filled button: the one main action of a view ("Create customer", "Place order"). */
 export const primaryButton = `${button} bg-ink text-canvas not-aria-disabled:hover:bg-ink/85`;
 
+/** An outlined button, taking the raised ground on hover; the outline and label colours are the caller's. */
+const outlined = `${button} border not-aria-disabled:hover:bg-raised`;
+
 /** The secondary button: an edge outline and ink label. */
-export const secondaryButton = `${button} border border-edge text-ink not-aria-disabled:hover:bg-raised`;
+export const secondaryButton = `${outlined} border-edge text-ink`;
+
+/** The secondary button for an action that undoes something, such as "Cancel order": alert label and edge. */
+export const alertButton = `${outlined} border-alert text-alert`;
