@@ -11,7 +11,7 @@ import { fieldErrorId } from '../ui/fieldErrorId';
 import { PendingButton } from '../ui/PendingButton';
 import { useOnePress } from '../ui/useOnePress';
 import { addCustomer, returnPathFrom } from './customerStore';
-import { PinPicker } from './PinPicker';
+import { CHOOSE_THE_SPOT, PinPicker } from './PinPicker';
 
 type Field = 'name' | 'address' | 'location';
 type FieldErrors = Partial<Record<Field, string>>;
@@ -23,7 +23,7 @@ const FIELDS: Field[] = ['name', 'address', 'location'];
 const FIELD_ERRORS: Record<Field, string> = {
   name: 'Enter a name, up to 200 characters.',
   address: 'Enter an address, up to 500 characters.',
-  location: 'Click the map inside the circle to pin the delivery address.',
+  location: CHOOSE_THE_SPOT,
 };
 
 /** order-service's field names (CreateCustomer) to this form's fields: the pin carries both coordinates. */
@@ -106,7 +106,13 @@ export function CreateCustomerPage() {
     <>
       <title>Create customer · Dropoff</title>
       <h1 className="text-title-1">Create customer</h1>
-      <form noValidate onSubmit={submit} className="mt-8 flex max-w-2xl flex-col gap-6">
+      {/* Stacked below 1024 px; from there the form keeps a 448 px column and the map takes the one beside it (see
+          PinPicker), 24 px apart, so the form is tall enough for a 600 px wide 4:3 map. */}
+      <form
+        noValidate
+        onSubmit={submit}
+        className="relative mt-8 flex max-w-2xl flex-col gap-6 lg:min-h-[450px] lg:max-w-none lg:*:w-[448px]"
+      >
         <TextField
           id="name"
           label="Name"
