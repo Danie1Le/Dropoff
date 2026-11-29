@@ -43,32 +43,48 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 
 ## Web app
 
-A customer opens http://localhost:8080, picks a merchant, adds items from its menu and places the order. The app then
-follows the order. A timeline lists its statuses with who made each change and when; that detail shows for the steps the
-page saw live and for Placed, which comes from the order. A map shows the merchant, the delivery address and the courier,
-which moves as location updates arrive. The customer can cancel the order while it is still Placed or Accepted, and
-**Your orders** lists their past orders, newest first.
+A customer opens http://localhost:8080, picks a merchant, adds items from its menu and places the order from the order
+bar. The order page then leads with where the order is: a sentence such as "On its way to you", and a route strip from
+the merchant through the courier to the delivery address that fills as the order moves. Below it, a timeline lists the
+statuses, each with its time and who made the change when the page knows them. A map shows the merchant, the delivery
+address and the courier, which moves as location updates arrive. The customer can cancel the order while it is still
+Placed or Accepted, and **Your orders** lists their orders, newest first, with the merchant and the time each was
+placed. The app follows Apple's Human Interface Guidelines in light and dark mode; its design system is
+[docs/web/DESIGN.md](docs/web/DESIGN.md).
 
-![Demo: a customer drops a pin on the Austin map, orders from a merchant's menu, then watches the order's timeline reach Delivered as the courier crosses the map](docs/media/web-demo.gif)
+![Demo: a customer drops a pin on the Austin map, orders from a menu, then watches the route strip fill and the courier cross the map until the order is delivered](docs/media/web-demo.gif)
 
-[Watch the full demo with sound (MP4, 21 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose
-stack, with the merchant and courier steps sent over REST as in the end-to-end test. The waits between steps are cut,
-so it runs faster than real time.
+[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose stack at commit
+`ac5ced5`, with the merchant and courier steps sent over REST as in the end-to-end test. Typing, clicks and the
+courier's moves play at real speed; the waits between steps (Kafka hand-offs, dispatch, and the 5 s gap between
+courier locations) are cut, so the video runs 45 s where the run took 91 s.
 
-| Create customer, with a map pin | Merchant menu with an order |
+| Merchants | Merchants on a phone, dark mode |
 |---|---|
-| ![Create customer page with a pin on the map](docs/media/web-create-customer.png) | ![Menu with quantities and a running total](docs/media/web-menu.png) |
+| ![Merchants as a grouped list in two columns](docs/media/web-merchants.png) | <img src="docs/media/web-merchants-phone-dark.png" alt="Merchants list on a phone in dark mode" width="260"> |
 
-| Live tracking, courier on the map | Your orders |
+| Merchant page with the order bar | On a phone, the bar stays at the bottom |
 |---|---|
-| ![Order page with the status timeline and the courier on the map](docs/media/web-tracking.png) | ![List of the customer's orders](docs/media/web-your-orders.png) |
+| ![Menu with quantities beside the order bar and its total](docs/media/web-merchant.png) | <img src="docs/media/web-merchant-phone.png" alt="Menu on a phone with the total and Place order in a bar at the bottom" width="260"> |
 
-The same tracking page at phone width (390 px):
+| Create customer, with a map pin | On a phone |
+|---|---|
+| ![Create customer form beside the map with a pin inside the demo area](docs/media/web-create-customer.png) | <img src="docs/media/web-create-customer-phone.png" alt="Create customer form above the map on a phone" width="260"> |
 
-![Order page on a phone](docs/media/web-tracking-phone.png)
+| Tracking, picked up: the route strip and the courier on the map | On a phone |
+|---|---|
+| ![Order page saying On its way to you, with the route strip half filled and the courier between the merchant and the pin](docs/media/web-tracking.png) | <img src="docs/media/web-tracking-phone.png" alt="Order page on a phone with the status line, route strip and map" width="260"> |
 
-The screenshots come from the Compose stack below, with the simulator running so the merchant and courier bots work the
-order. The map tiles come from OpenStreetMap, so the map needs an internet connection.
+| Tracking, delivered, dark mode | On a phone, dark mode |
+|---|---|
+| ![Delivered order page in dark mode with the route strip full](docs/media/web-tracking-delivered-dark.png) | <img src="docs/media/web-tracking-delivered-phone-dark.png" alt="Delivered order page on a phone in dark mode" width="260"> |
+
+| Your orders | On a phone, dark mode |
+|---|---|
+| ![Your orders with merchant, time placed, status and total](docs/media/web-your-orders.png) | <img src="docs/media/web-your-orders-phone-dark.png" alt="Your orders on a phone in dark mode" width="260"> |
+
+The screenshots are 1440 and 390 px wide and come from the same run as the demo, at commit `ac5ced5`. The map tiles
+come from OpenStreetMap, so the map needs an internet connection.
 
 **Open it.** Start the demo profile (see the [quick start](#quick-start)) and go to http://localhost:8080. There is no
 login: a new customer is created in the app, their pin is limited to 8 km around downtown Austin (where the simulator

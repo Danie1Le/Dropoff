@@ -51,7 +51,7 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 - [ ] Batching multiple orders for one courier.
 - [ ] Surge or dynamic delivery fee.
 - [ ] One service rewritten in Kotlin.
-- [x] A simple frontend map view (React and Leaflet): the web app in `web/`, built in M9.
+- [x] A simple frontend map view (React and Leaflet): the web app in `web/`, built in M9 and redesigned in M10 to follow Apple's Human Interface Guidelines.
 - [ ] A free hosted deploy, either on an Oracle Always Free VM via GitHub Actions or on the Render free tier.
 
 ---
