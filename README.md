@@ -360,7 +360,13 @@ baseline, each change with its `EXPLAIN` output, and the numbers after, with a s
 
 With a wider index and a deferred join, deep order-history pages now read 99 buffers per query instead of 2,123
 (-95%), and the query's mean time fell 77%. End-to-end latency was already well under the 300 ms threshold, so the
-gains show up in database time rather than in the endpoint percentiles. Run a script with:
+gains show up in database time rather than in the endpoint percentiles.
+
+A [crash test](docs/perf/crash-test.md) placed 10 orders a second for 10 minutes while killing order-service,
+dispatch-service, merchant-service and the Kafka broker 20 times in rotation. Of the 11,029 Kafka events it produced,
+none were lost and none were applied twice; one redelivery after a restart was skipped by the consumer.
+
+Run a script with:
 
 ```bash
 docker compose --profile demo --profile load run --rm k6 run browse.js
