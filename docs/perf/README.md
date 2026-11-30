@@ -2,7 +2,8 @@
 
 M7 measures the three services under load, picks fixes from the numbers, and measures again (ticket #35,
 `docs/PLAN.md` section M7, `docs/milestones/M7.md`). This file holds the setup, the baseline (M7-2), the changes with
-their `EXPLAIN` and the after numbers (M7-3), and the summary below (M7-5).
+their `EXPLAIN` and the after numbers (M7-3), and the summary below (M7-5). The [crash test](crash-test.md), which
+counts events lost or applied twice while services and Kafka are killed, has its own page.
 
 ## Summary
 

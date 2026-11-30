@@ -59,6 +59,13 @@ placed. The app has a light and a dark theme and follows Apple's Human Interface
 courier's moves play at real speed; the waits between steps (Kafka hand-offs, dispatch, and the 5 s gap between
 courier locations) are cut, so the video runs 45 s where the run took 91 s.
 
+[![How an order moves through Dropoff: a whiteboard with the architecture, the crash test's counts and the measured latency](docs/media/dropoff-explained.jpg)](docs/media/dropoff-explained.mp4)
+
+[Watch how an order moves through Dropoff (MP4, 91 s, narrated)](docs/media/dropoff-explained.mp4): the web app,
+order-service and its outbox, Kafka, dispatch, and the live updates back to the tracking page, with the
+[crash test](docs/perf/crash-test.md) and the measured latency. Every number in it comes from this README or the crash
+test write-up.
+
 | Merchants | Merchants on a phone, dark mode |
 |---|---|
 | ![Merchants as a grouped list in two columns](docs/media/web-merchants.png) | <img src="docs/media/web-merchants-phone-dark.png" alt="Merchants list on a phone in dark mode" width="260"> |
@@ -360,7 +367,13 @@ baseline, each change with its `EXPLAIN` output, and the numbers after, with a s
 
 With a wider index and a deferred join, deep order-history pages now read 99 buffers per query instead of 2,123
 (-95%), and the query's mean time fell 77%. End-to-end latency was already well under the 300 ms threshold, so the
-gains show up in database time rather than in the endpoint percentiles. Run a script with:
+gains show up in database time rather than in the endpoint percentiles.
+
+A [crash test](docs/perf/crash-test.md) placed 10 orders a second for 10 minutes while killing order-service,
+dispatch-service, merchant-service and the Kafka broker 20 times in rotation. Of the 11,029 Kafka events it produced,
+none were lost and none were applied twice; one redelivery after a restart was skipped by the consumer.
+
+Run a script with:
 
 ```bash
 docker compose --profile demo --profile load run --rm k6 run browse.js
