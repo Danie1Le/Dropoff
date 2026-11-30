@@ -25,7 +25,7 @@ Across 20 forced crashes, 11,029 Kafka events were published and **0 were lost o
 | Commit | `4b6378d` |
 | Date | 2026-11-13 |
 | Host | the machine in the [performance write-up](README.md#setup) |
-| Stack | the `demo` profile, run as its own Compose project with fresh volumes; nothing else running |
+| Stack | the `demo` profile, run as its own Compose project; nothing else running |
 | Load | k6 on the host, constant arrival rate of 10 `POST /orders` a second for 10 minutes (6,000 requests); the simulator's customer bots added 75 orders |
 | Couriers | the simulator's 30 couriers, driving at 200 km/h instead of 30 so more orders finish |
 | Crashes | one `docker kill -s KILL` every 25 s, rotating through order, dispatch, merchant and Kafka, each followed by `docker start` 3 s later |
@@ -47,7 +47,7 @@ Across 20 forced crashes, 11,029 Kafka events were published and **0 were lost o
      the same event type and order, or for the same offer; the same event id on a topic more than once; an order with
      two accepted or two open offers; couriers freed twice (the 29 busy couriers held exactly 29 active orders).
 
-Every count above was 0.
+Every lost and duplicated check was 0.
 
 ## What else the run showed
 
@@ -73,8 +73,8 @@ Every count above was 0.
 ## Limits
 
 - One run, with one broker. Postgres was never killed.
-- No kill landed between a commit and its publish, so the path where the outbox re-sends events after a restart did not
-  run. That path relies on Spring Modulith's `republish-outstanding-events-on-restart`, which all three services turn
+- The path where the outbox re-sends events after a restart was not shown to run: the logs had no republish lines and
+  no record was sent twice, so no kill seems to have landed between a commit and its publish. That path relies on Spring Modulith's `republish-outstanding-events-on-restart`, which all three services turn
   on.
 - Only 165 courier events flowed, and the merchant kills exercised no events.
 - "Applied once" means at-least-once delivery plus duplicate skipping, not Kafka transactions.
