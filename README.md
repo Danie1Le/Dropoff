@@ -4,6 +4,10 @@ Dropoff is a delivery-marketplace backend. Customers place orders, merchants pre
 The backend is split into three Spring Boot services that talk through REST and Kafka events. A React web app lets a
 customer order and watch the courier on a map. Dropoff runs locally with Docker Compose at no cost.
 
+**[Live demo](https://danie1le.github.io/Dropoff/)**: the web app in your browser with the services simulated in the
+page, so an order goes from placed to delivered in about 30 seconds. Nothing to install and no account. The real system
+(three services, Kafka and Postgres) runs with Docker Compose, as the [quick start](#quick-start) shows.
+
 ## Demo
 
 ![Demo: simulator watch beside the Grafana dashboard](docs/media/demo.gif)
@@ -98,6 +102,13 @@ login: a new customer is created in the app, their pin is limited to 8 km around
 puts its merchants), and the customers you created are remembered in the browser's local storage. The `web` container
 builds the app inside Docker, so you do not need Node to run it.
 
+**Or try it without Docker.** The [live demo](https://danie1le.github.io/Dropoff/) is this app built with
+`npm run build:demo` and published to GitHub Pages. Its requests and live messages go to a simulation in the page
+(`web/src/demo`) that answers with the services' shapes and error codes and moves each order through the real statuses.
+It is not the backend: there is no Kafka or database, the 10 merchants and 30 couriers are fixed, couriers cover their
+route in about 18 s instead of driving at 30 km/h, and nothing it shows is a measurement. The map tiles still come from
+OpenStreetMap.
+
 **Dev mode.** To work on the app, build the jars as in the quick start and start the three services with
 `docker compose --profile services up -d --build`. Then:
 
@@ -106,6 +117,8 @@ cd web
 npm ci
 npm run dev        # http://localhost:5173, with hot reload
 npm test           # unit and screen tests (Vitest)
+npm run build:demo # the GitHub Pages demo, into dist-demo
+npm run e2e:demo   # its smoke test: one order followed to Delivered in a real browser
 ```
 
 Node comes from `web/.nvmrc`. Vite proxies `/api/<service>/v1/...` and `/ws` to the services on localhost, the same
@@ -328,7 +341,8 @@ the app):
 | `web` job | 42 s | job `web` of run 46264396783 |
 | Total CI time (first job start to last job end) | 595 s (9 min 55 s) now; at M9, 542 s (9 min 2 s) with the web app and 576 s (9 min 36 s) before it | job timestamps of runs 46262293707, 46171490485 and 43644147517 |
 
-The `web` job runs in parallel with `build`, so it adds nothing to the total. CI did not get faster with M10: the total
+Since these measurements, the `web` job also builds the live demo and runs its Playwright smoke test, so its time
+above is from before that. The `web` job runs in parallel with `build`, so it adds nothing to the total. CI did not get faster with M10: the total
 is 53 s longer than at M9 (595 s against 542 s), and 19 s longer than before the web app. The `build` job is 51 s longer
 (542 s against 491 s). Most of that is in the Gradle steps, which are 28 s longer (format, static checks and unit tests
 95 s against 80 s, integration tests 123 s against 108 s, setup 5 s against 7 s) although M10 changes no Java code, so

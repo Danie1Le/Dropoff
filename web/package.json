@@ -5,10 +5,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build --mode demo && node scripts/copy-404.mjs",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:demo": "playwright test --config playwright.demo.config.ts",
     "gen:api": "node scripts/generate-api-types.mjs"
   },
   "dependencies": {
