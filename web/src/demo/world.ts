@@ -63,7 +63,7 @@ const ITEMS_PER_MERCHANT = 8;
 const COURIERS = 30;
 
 /** A seeded random number generator (mulberry32): numbers in [0, 1), the same sequence for the same seed. */
-export function seededRandom(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

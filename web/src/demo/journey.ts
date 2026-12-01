@@ -97,7 +97,7 @@ export function courierAt(journey: Journey, now: number): Point | undefined {
 }
 
 /** When the courier is busy with this order: from assignment until delivery (ms since the epoch). */
-export function busyUntil(journey: Journey): number {
+function busyUntil(journey: Journey): number {
   return journey.cancelledAt === undefined ? journey.placedAt + AFTER.DELIVERED : journey.placedAt;
 }
 
