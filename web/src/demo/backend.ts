@@ -133,6 +133,9 @@ export class DemoBackend {
       case 'POST order customers':
         return this.createCustomer(body);
       case 'GET order customers/{id}/orders':
+        if (!this.saved.customers.some((customer) => customer.id === id(1))) {
+          return problem(404, 'CUSTOMER_NOT_FOUND', `Customer ${String(id(1))} does not exist.`);
+        }
         return json(
           paged(
             this.saved.orders

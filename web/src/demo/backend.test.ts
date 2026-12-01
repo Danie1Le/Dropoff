@@ -44,10 +44,12 @@ describe('the demo backend', () => {
     expect(body['page']).toEqual({ number: 0, size: 4, totalElements: 10, totalPages: 3 });
   });
 
-  it('answers an unknown merchant or order with the services’ 404 codes', async () => {
+  it('answers an unknown merchant, order or customer with the services’ 404 codes', async () => {
     const { call } = setup();
     expect((await call('GET', '/api/merchant/v1/merchants/99')).body['code']).toBe('MERCHANT_NOT_FOUND');
     expect((await call('GET', '/api/order/v1/orders/5')).body['code']).toBe('ORDER_NOT_FOUND');
+    const orders = await call('GET', '/api/order/v1/customers/9/orders');
+    expect([orders.status, orders.body['code']]).toEqual([404, 'CUSTOMER_NOT_FOUND']);
   });
 
   it('rejects a customer without a name with VALIDATION_FAILED naming the field', async () => {
