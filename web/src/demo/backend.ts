@@ -73,6 +73,17 @@ const TITLES: Record<number, string> = {
   422: 'Unprocessable Content',
 };
 
+/** The saved state in `text`, or undefined when there is none or it is unreadable or from another version. */
+function parse(text: string | null): Saved | undefined {
+  try {
+    const saved = text ? (JSON.parse(text) as Partial<Saved>) : undefined;
+    if (saved?.version !== 1 || !Array.isArray(saved.customers) || !Array.isArray(saved.orders)) return undefined;
+    return { version: 1, customers: saved.customers, orders: saved.orders, keys: saved.keys ?? {} };
+  } catch {
+    return undefined;
+  }
+}
+
 function paged<T>(all: T[], url: URL): { content: T[]; page: OrderComponents['schemas']['PageMetadata'] } {
   const number = Math.max(0, Number(url.searchParams.get('page') ?? 0) || 0);
   const size = Math.min(100, Math.max(1, Number(url.searchParams.get('size') ?? 20) || 20));
@@ -91,6 +102,8 @@ function paged<T>(all: T[], url: URL): { content: T[]; page: OrderComponents['sc
 export class DemoBackend {
   readonly world: World;
   private saved: Saved;
+  /** The stored text `saved` was last read from or written to, to tell when another tab has saved since. */
+  private seen: string | null = null;
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -102,6 +115,7 @@ export class DemoBackend {
 
   /** Answers one request to `/api/<service>/v1/...`, or 404 for any other path. */
   handle(method: string, url: URL, headers: Headers, body: unknown): Response {
+    this.refresh();
     const path = /\/api\/(merchant|order)\/v1(\/.*)$/.exec(url.pathname);
     const [service, rest] = [path?.[1], path?.[2] ?? ''];
     const parts = rest.split('/').filter(Boolean);
@@ -146,6 +160,7 @@ export class DemoBackend {
    * epoch): each STATUS change in that window, then the courier's LOCATION at `to` while one is driving.
    */
   messagesBetween(orderId: number, from: number, to: number): LiveMessage[] {
+    this.refresh();
     const order = this.order(orderId);
     if (!order) return [];
     const { journey } = order;
@@ -306,18 +321,36 @@ export class DemoBackend {
   private restore(): Saved {
     const fresh: Saved = { version: 1, customers: [DEMO_CUSTOMER], orders: [], keys: {} };
     try {
-      const text = this.storage?.load();
-      const saved = text ? (JSON.parse(text) as Partial<Saved>) : undefined;
-      if (saved?.version !== 1 || !Array.isArray(saved.customers) || !Array.isArray(saved.orders)) return fresh;
-      return { version: 1, customers: saved.customers, orders: saved.orders, keys: saved.keys ?? {} };
+      const text = this.storage?.load() ?? null;
+      this.seen = text;
+      return parse(text) ?? fresh;
     } catch {
       return fresh;
     }
   }
 
+  /**
+   * Picks up what another tab saved since this one last read or wrote, so every request and every new id works from
+   * the latest state. Storage this tab cannot read, or could not write to, leaves its own copy in place.
+   */
+  private refresh() {
+    try {
+      const text = this.storage?.load() ?? null;
+      if (text === null || text === this.seen) return;
+      const saved = parse(text);
+      if (!saved) return;
+      this.saved = saved;
+      this.seen = text;
+    } catch {
+      // Storage blocked: keep this tab's copy.
+    }
+  }
+
   private persist() {
     try {
-      this.storage?.save(JSON.stringify(this.saved));
+      const text = JSON.stringify(this.saved);
+      this.storage?.save(text);
+      this.seen = text;
     } catch {
       // Storage blocked or full: the demo keeps working for this visit.
     }

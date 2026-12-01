@@ -138,6 +138,33 @@ describe('the demo backend', () => {
     const broken = setup('{not json');
     expect((await broken.call('GET', '/api/order/v1/orders/1001')).status).toBe(404);
   });
+
+  it('lets two tabs on one storage each add orders and customers without losing the other’s', async () => {
+    const tabA = setup();
+    const storage: DemoStorage = {
+      load: () => tabA.saved.text,
+      save: (text) => {
+        tabA.saved.text = text;
+      },
+    };
+    const tabB = new DemoBackend(() => T0, storage);
+    const callB = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+      const response = tabB.handle(method, new URL(`https://demo.test${path}`), new Headers(headers), body);
+      return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+    };
+    const ana = { name: 'Ana', address: '1 Main', lat: 30.2, lng: -97.7 };
+    const order = { customerId: DEMO_CUSTOMER.id, merchantId: 1, lines: [{ menuItemId: 101, quantity: 1 }] };
+
+    expect((await callB('POST', '/api/order/v1/orders', order, { 'Idempotency-Key': 'b-1' })).body['id']).toBe(1001);
+    expect((await tabA.place(undefined, 'a-1')).body['id']).toBe(1002);
+    expect((await callB('POST', '/api/order/v1/customers', ana)).body['id']).toBe(2);
+    expect((await tabA.call('POST', '/api/order/v1/customers', ana)).body['id']).toBe(3);
+
+    expect((await callB('GET', '/api/order/v1/orders/1002')).status).toBe(200);
+    expect((await tabA.call('GET', '/api/order/v1/orders/1001')).status).toBe(200);
+    expect((await callB('GET', '/api/order/v1/customers/3/orders')).status).toBe(200);
+    expect(tabB.messagesBetween(1002, T0, T0 + AFTER.ACCEPTED)).not.toEqual([]);
+  });
 });
 
 describe('the demo transport', () => {
