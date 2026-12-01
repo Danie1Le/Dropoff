@@ -56,14 +56,15 @@ Placed or Accepted, and **Your orders** lists their orders, newest first, with t
 placed. The app has a light and a dark theme and follows Apple's Human Interface Guidelines; its design system is
 [docs/web/DESIGN.md](docs/web/DESIGN.md).
 
-![Demo: a customer drops a pin on the Austin map, orders from a menu, then watches the route strip fill and the courier cross the map until the order is delivered](docs/media/web-demo.gif)
+https://github.com/user-attachments/assets/83a57393-d98e-4532-b27e-9af574f9954a
 
-[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose stack at commit
-`ac5ced5`, with the merchant and courier steps sent over REST as in the end-to-end test. Typing, clicks and the
-courier's moves play at real speed; the waits between steps (Kafka hand-offs, dispatch, and the 5 s gap between
-courier locations) are cut, so the video runs 45 s where the run took 91 s.
+A 21 s overview: ordering in the live demo (simulated services), then the measured numbers from the real stack.
 
-[![How an order moves through Dropoff: a whiteboard with the architecture, the crash test's counts and the measured latency](docs/media/dropoff-explained.jpg)](docs/media/dropoff-explained.mp4)
+[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4): a customer drops a pin on the Austin map, orders from a
+menu, then watches the route strip fill and the courier cross the map until the order is delivered. It was recorded from
+the app on the Compose stack at commit `ac5ced5`, with the merchant and courier steps sent over REST as in the
+end-to-end test. Typing, clicks and the courier's moves play at real speed; the waits between steps (Kafka hand-offs,
+dispatch, and the 5 s gap between courier locations) are cut, so the video runs 45 s where the run took 91 s.
 
 [Watch how an order moves through Dropoff (MP4, 91 s, narrated)](docs/media/dropoff-explained.mp4): the web app,
 order-service and its outbox, Kafka, dispatch, and the live updates back to the tracking page, with the
