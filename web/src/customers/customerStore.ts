@@ -121,6 +121,11 @@ export function addCustomer(customer: RememberedCustomer) {
   write({ customers: [...read().customers.filter((c) => c.id !== customer.id), customer], currentId: customer.id });
 }
 
+/** The customers created in this browser, oldest first, read outside React. */
+export function readCustomers(): RememberedCustomer[] {
+  return read().customers;
+}
+
 /** Makes a customer created in this browser the current one. */
 export function switchCustomer(id: number) {
   write({ ...read(), currentId: id });

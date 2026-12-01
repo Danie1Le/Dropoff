@@ -8,11 +8,14 @@ import { NotFoundPage } from './NotFoundPage';
 import { OrderPage } from './orders/OrderPage';
 import { YourOrdersPage } from './orders/YourOrdersPage';
 
+/** Where the app is served from: `/` normally, the repository's path on GitHub Pages for the demo build. */
+const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 /** The whole web app: its routes inside the shared layout. The query cache is passed in so tests get a fresh one. */
 export function App({ queryClient }: { queryClient: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <BrowserRouter basename={BASENAME}>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<MerchantListPage />} />
