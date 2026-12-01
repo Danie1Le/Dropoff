@@ -58,10 +58,11 @@ placed. The app has a light and a dark theme and follows Apple's Human Interface
 
 https://github.com/user-attachments/assets/20782d5b-959f-4dbd-9401-838cf41271e9
 
-[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose stack at commit
-`ac5ced5`, with the merchant and courier steps sent over REST as in the end-to-end test. Typing, clicks and the
-courier's moves play at real speed; the waits between steps (Kafka hand-offs, dispatch, and the 5 s gap between
-courier locations) are cut, so the video runs 45 s where the run took 91 s.
+[Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4): a customer drops a pin on the Austin map, orders from a
+menu, then watches the route strip fill and the courier cross the map until the order is delivered. It was recorded from
+the app on the Compose stack at commit `ac5ced5`, with the merchant and courier steps sent over REST as in the
+end-to-end test. Typing, clicks and the courier's moves play at real speed; the waits between steps (Kafka hand-offs,
+dispatch, and the 5 s gap between courier locations) are cut, so the video runs 45 s where the run took 91 s.
 
 [![How an order moves through Dropoff: a whiteboard with the architecture, the crash test's counts and the measured latency](docs/media/dropoff-explained.jpg)](docs/media/dropoff-explained.mp4)
 
