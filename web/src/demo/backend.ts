@@ -56,8 +56,25 @@ const MAX_QUANTITY = 999;
 const SEED = 42;
 
 /** A JSON answer as the services send one. */
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+}
+
+/**
+ * A place-order request in canonical form, as order-service hashes it for its idempotency check: customer, merchant,
+ * then the quantity per menu item, repeated items merged and sorted by menu item id.
+ */
+function canonical(request: {
+  customerId: number | undefined;
+  merchantId: number | undefined;
+  lines: readonly { menuItemId: number; quantity: number }[];
+}): string {
+  const quantities = new Map<number, number>();
+  for (const line of request.lines) {
+    quantities.set(line.menuItemId, (quantities.get(line.menuItemId) ?? 0) + line.quantity);
+  }
+  const sorted = [...quantities].sort(([a], [b]) => a - b);
+  return JSON.stringify([request.customerId, request.merchantId, sorted]);
 }
 
 /** Problem Details as the services send them (RFC 9457 with a stable `code`). */
@@ -253,15 +270,15 @@ export class DemoBackend {
   private placeOrder(key: string | null, body: unknown): Response {
     if (!key) return problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Send an Idempotency-Key header.');
     const request = (body ?? {}) as Partial<PlaceOrder>;
+    const lines = Array.isArray(request.lines) ? request.lines : [];
     const replayed = this.saved.keys[key];
     if (replayed !== undefined) {
       const order = this.order(replayed);
-      if (order && order.customerId === request.customerId && order.merchantId === request.merchantId) {
-        return json(this.view(order), 201);
+      if (order && canonical(order) === canonical({ customerId: request.customerId, merchantId: request.merchantId, lines })) {
+        return json(this.view(order), 201, { 'Idempotent-Replayed': 'true' });
       }
       return problem(422, 'IDEMPOTENCY_KEY_REUSED', 'That Idempotency-Key was used for another order.');
     }
-    const lines = Array.isArray(request.lines) ? request.lines : [];
     const invalid = lines.some(
       (line) => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > MAX_QUANTITY,
     );

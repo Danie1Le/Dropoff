@@ -95,6 +95,22 @@ describe('the demo backend', () => {
     expect((await place(undefined, 'key-2')).body['id']).toBe(1002);
   });
 
+  it('replays the same request with Idempotent-Replayed, and answers IDEMPOTENCY_KEY_REUSED when the lines differ', async () => {
+    const { backend, place } = setup();
+    await place([{ menuItemId: 102, quantity: 1 }, { menuItemId: 101, quantity: 2 }]);
+    const request = (lines: { menuItemId: number; quantity: number }[]) =>
+      backend.handle(
+        'POST',
+        new URL('https://demo.test/api/order/v1/orders'),
+        new Headers({ 'Idempotency-Key': 'key-1' }),
+        { customerId: DEMO_CUSTOMER.id, merchantId: 1, lines },
+      );
+    const replay = request([{ menuItemId: 101, quantity: 1 }, { menuItemId: 102, quantity: 1 }, { menuItemId: 101, quantity: 1 }]);
+    expect([replay.status, replay.headers.get('Idempotent-Replayed')]).toEqual([201, 'true']);
+    const reused = request([{ menuItemId: 101, quantity: 3 }, { menuItemId: 102, quantity: 1 }]);
+    expect([reused.status, ((await reused.json()) as Record<string, unknown>)['code']]).toEqual([422, 'IDEMPOTENCY_KEY_REUSED']);
+  });
+
   it('rejects items from another menu and unknown customers with 422 codes', async () => {
     const { call, place } = setup();
     expect((await place([{ menuItemId: 201, quantity: 1 }])).body['code']).toBe('MENU_ITEM_WRONG_MERCHANT');
