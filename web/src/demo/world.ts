@@ -1,4 +1,5 @@
 import type { MenuItem, Merchant } from '../api/clients';
+import { DEMO_AREA_CENTER, DEMO_AREA_RADIUS_METERS } from '../map/demoAreaNumbers';
 
 /**
  * The demo world, made the way the simulator's Seeder makes it (tools/simulator): the same 10 merchants within 4 km of
@@ -25,10 +26,10 @@ export interface World {
   couriers: DemoCourier[];
 }
 
-/** Downtown Austin, the centre of the demo area (web/src/map/demoArea.ts, the simulator's Austin). */
-export const DOWNTOWN: Point = { lat: 30.2672, lng: -97.7431 };
+/** Downtown Austin, the centre of the demo area (the simulator's Austin). */
+export const DOWNTOWN: Point = { ...DEMO_AREA_CENTER };
 
-const CITY_RADIUS_METERS = 8_000;
+const CITY_RADIUS_METERS = DEMO_AREA_RADIUS_METERS;
 const MERCHANT_RADIUS_METERS = 4_000;
 const METERS_PER_DEGREE_LAT = 111_320;
 
