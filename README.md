@@ -56,7 +56,7 @@ Placed or Accepted, and **Your orders** lists their orders, newest first, with t
 placed. The app has a light and a dark theme and follows Apple's Human Interface Guidelines; its design system is
 [docs/web/DESIGN.md](docs/web/DESIGN.md).
 
-![Demo: a customer drops a pin on the Austin map, orders from a menu, then watches the route strip fill and the courier cross the map until the order is delivered](docs/media/web-demo.gif)
+https://github.com/user-attachments/assets/20782d5b-959f-4dbd-9401-838cf41271e9
 
 [Watch the full demo (MP4, 45 s)](docs/media/web-demo.mp4). It was recorded from the app on the Compose stack at commit
 `ac5ced5`, with the merchant and courier steps sent over REST as in the end-to-end test. Typing, clicks and the
