@@ -11,7 +11,12 @@ function proxyTo(port: number, name: string): ProxyOptions {
   };
 }
 
-export default defineConfig({
+/**
+ * `--mode demo` builds the GitHub Pages demo (.env.demo sets VITE_DEMO=1): served under the repository's path, into a
+ * folder of its own so it never mixes with the real build.
+ */
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? '/Dropoff/' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
@@ -23,6 +28,7 @@ export default defineConfig({
     },
   },
   build: {
+    outDir: mode === 'demo' ? 'dist-demo' : 'dist',
     // Leaflet, the largest dependency, in a chunk of its own keeps each file under Vite's 500 kB warning and lets
     // browsers keep it cached across app releases.
     rolldownOptions: {
@@ -36,4 +42,4 @@ export default defineConfig({
     env: { TZ: 'UTC' },
     restoreMocks: true,
   },
-});
+}));
