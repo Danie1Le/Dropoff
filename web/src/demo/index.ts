@@ -15,8 +15,6 @@ const browserStorage = {
 
 // Made on first use, so importing this module does nothing: the normal build drops it.
 let backend: DemoBackend | undefined;
-let api: typeof fetch | undefined;
-let live: ((config: StompClientConfig) => StompClient) | undefined;
 
 function demo(): DemoBackend {
   backend ??= new DemoBackend(Date.now, browserStorage);
@@ -24,15 +22,11 @@ function demo(): DemoBackend {
 }
 
 /** The `fetch` the typed clients use in the demo build. */
-export const demoApiFetch: typeof fetch = (input, init) => {
-  api ??= demoFetch(demo());
-  return api(input, init);
-};
+export const demoApiFetch: typeof fetch = (input, init) => demoFetch(demo())(input, init);
 
 /** The STOMP client live tracking uses in the demo build. */
 export function demoStompClient(config: StompClientConfig): StompClient {
-  live ??= demoStomp(demo());
-  return live(config);
+  return demoStomp(demo())(config);
 }
 
 /** Makes the demo's own customer the current one on a first visit, so a visitor can order straight away. */
