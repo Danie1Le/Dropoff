@@ -6,7 +6,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "docs/media/dropoff-explained.mp4", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,10 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
       - run: npm run build:demo
+
+      # The narrated film, served from the site as well, so a page can link or embed it and it plays (video/mp4 with
+      # range requests); GitHub serves the repo's copy as a download.
+      - run: mkdir -p dist-demo/media && cp ../docs/media/dropoff-explained.mp4 dist-demo/media/
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
