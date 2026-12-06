@@ -404,29 +404,32 @@ function MenuRow({
       aria-labelledby={nameId}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
     >
+      {/* The price sits under the name, so a long name never pushes the stepper onto a line of its own. */}
       <div className="flex min-h-11 flex-col justify-center">
         <span id={nameId} className="text-headline">
           {item.name}
         </span>
-        {!item.available && (
-          <span className="text-footnote text-ink-2">Unavailable</span>
-        )}
-      </div>
-      {/* Wraps at large text sizes instead of running off the screen. */}
-      <div className="flex flex-wrap items-center justify-end gap-x-4">
-        <span className="tabular-nums">
-          {formatCents(item.priceCents ?? 0)}
+        <span className="text-subhead text-ink-2">
+          <span className="tabular-nums">
+            {formatCents(item.priceCents ?? 0)}
+          </span>
+          {!item.available && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span>Unavailable</span>
+            </>
+          )}
         </span>
-        {quantity !== null && (
-          <QuantityStepper
-            name={item.name ?? ''}
-            quantity={quantity}
-            max={MAX_QUANTITY}
-            disabled={locked}
-            onChange={onQuantity}
-          />
-        )}
       </div>
+      {quantity !== null && (
+        <QuantityStepper
+          name={item.name ?? ''}
+          quantity={quantity}
+          max={MAX_QUANTITY}
+          disabled={locked}
+          onChange={onQuantity}
+        />
+      )}
     </li>
   );
 }
