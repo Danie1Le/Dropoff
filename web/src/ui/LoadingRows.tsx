@@ -22,7 +22,7 @@ export function LoadingRows({ label, announce = true }: { label: string; announc
       <LoadingLabel label={label} announce={announce} />
       <ul aria-hidden="true" className="divide-y divide-hairline border-y border-hairline">
         {Array.from({ length: 4 }, (_, i) => (
-          <li key={i} className="flex animate-pulse items-center justify-between gap-4 py-4">
+          <li key={i} className="flex min-h-17 animate-pulse items-center justify-between gap-4">
             <div className="h-6 w-1/2 rounded-control bg-raised" />
             <div className="h-6 w-16 rounded-control bg-raised" />
           </li>
