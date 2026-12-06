@@ -115,7 +115,7 @@ export function MerchantPage() {
             noun="menu"
           />
         ) : (
-          <LoadingRows label="Loading menu" />
+          <LoadingRows label="Loading menu" rowClassName="box-content min-h-17" />
         )}
       </div>
     </>

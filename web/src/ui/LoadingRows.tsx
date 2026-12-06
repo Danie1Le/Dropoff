@@ -14,15 +14,24 @@ function LoadingLabel({ label, announce }: { label: string; announce: boolean })
 
 /**
  * Placeholder rows in the shape of a list of rows on the canvas (a menu, an order's lines) while it loads: raised
- * blocks between hairlines, with a status line that says what is loading.
+ * blocks between hairlines, with a status line that says what is loading. `rowClassName` sizes a row, so a list can
+ * match the height of its real rows.
  */
-export function LoadingRows({ label, announce = true }: { label: string; announce?: boolean }) {
+export function LoadingRows({
+  label,
+  announce = true,
+  rowClassName = 'py-4',
+}: {
+  label: string;
+  announce?: boolean;
+  rowClassName?: string;
+}) {
   return (
     <>
       <LoadingLabel label={label} announce={announce} />
       <ul aria-hidden="true" className="divide-y divide-hairline border-y border-hairline">
         {Array.from({ length: 4 }, (_, i) => (
-          <li key={i} className="flex min-h-17 animate-pulse items-center justify-between gap-4">
+          <li key={i} className={`flex animate-pulse items-center justify-between gap-4 ${rowClassName}`}>
             <div className="h-6 w-1/2 rounded-control bg-raised" />
             <div className="h-6 w-16 rounded-control bg-raised" />
           </li>
