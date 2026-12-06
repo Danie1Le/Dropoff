@@ -233,7 +233,7 @@ function OrderDetails({
             );
           })}
         </ul>
-        <p className="mt-4 text-headline tabular-nums">Total {formatCents(order.totalCents ?? 0)}</p>
+        <p className="mt-4 text-end text-headline tabular-nums">Total {formatCents(order.totalCents ?? 0)}</p>
       </section>
       <section aria-labelledby="delivery-address" className="mt-8">
         <h2 id="delivery-address" className="text-title-2">

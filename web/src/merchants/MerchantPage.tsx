@@ -368,7 +368,7 @@ function OrderBar({
         </p>
       )}
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-3 lg:mt-4 lg:flex-col lg:items-stretch">
-        <p className="text-headline tabular-nums">{`Total ${formatCents(totalCents)}`}</p>
+        <p className="text-headline tabular-nums lg:text-end">{`Total ${formatCents(totalCents)}`}</p>
         <button
           type="button"
           aria-disabled={pending || chosen.length === 0}
