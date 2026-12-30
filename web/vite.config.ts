@@ -16,7 +16,9 @@ const DEMO_URL = 'https://danie1le.github.io/Dropoff/';
 
 /**
  * What a pasted link to the demo shows. The addresses are absolute, as link previews need them, so only the demo build
- * gets these tags: the normal build does not know its address, and must not send anyone to the demo's.
+ * gets these tags: the normal build does not know its address, and must not send anyone to the demo's. Only a link to
+ * the front page gets a preview: Pages answers a deep link (`/Dropoff/orders/1001`) with 404.html and status 404, which
+ * link-preview readers generally ignore.
  */
 const DEMO_LINK_PREVIEW: HtmlTagDescriptor[] = Object.entries({
   'og:type': 'website',
