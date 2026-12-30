@@ -1,11 +1,13 @@
 package io.github.danie1le.dropoff.dispatch.internal;
 
 import io.github.danie1le.dropoff.common.DbClock;
+import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.CurrentDelivery;
 import io.github.danie1le.dropoff.web.DomainException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,13 @@ class CourierService {
     @Transactional(readOnly = true)
     Courier get(long id) {
         return couriers.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    /** The order the courier accepted and has not delivered yet, or empty when there is none (ticket #236). */
+    @Transactional(readOnly = true)
+    Optional<CurrentDelivery> currentDelivery(long id) {
+        get(id);
+        return assignments.currentDelivery(id);
     }
 
     /**

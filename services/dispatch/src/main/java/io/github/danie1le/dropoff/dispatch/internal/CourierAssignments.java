@@ -1,10 +1,12 @@
 package io.github.danie1le.dropoff.dispatch.internal;
 
 import io.github.danie1le.dropoff.contracts.CourierUnassigned;
+import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.CurrentDelivery;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,6 +34,27 @@ class CourierAssignments {
 
     /** An open offer that going OFFLINE closed, and how it closed. */
     private record Closed(long orderId, OfferStatus status) {}
+
+    /** The courier's undelivered order; of two (ticket #85), the one they carry. */
+    Optional<CurrentDelivery> currentDelivery(long courierId) {
+        return jdbc.sql(
+                        "SELECT order_id, status = 'PICKED_UP' AS picked_up, merchant_name, merchant_address, pickup_lat,"
+                                + " pickup_lng, delivery_address, delivery_lat, delivery_lng FROM dispatch_orders"
+                                + " WHERE courier_id = ? AND status IN ('ASSIGNED', 'PICKED_UP')"
+                                + " ORDER BY picked_up DESC, ready_at, order_id LIMIT 1")
+                .param(courierId)
+                .query((rs, row) -> new CurrentDelivery(
+                        rs.getLong("order_id"),
+                        rs.getBoolean("picked_up"),
+                        rs.getString("merchant_name"),
+                        rs.getString("merchant_address"),
+                        rs.getDouble("pickup_lat"),
+                        rs.getDouble("pickup_lng"),
+                        rs.getString("delivery_address"),
+                        rs.getDouble("delivery_lat"),
+                        rs.getDouble("delivery_lng")))
+                .optional();
+    }
 
     /** Whether the courier has an offer they can still answer. */
     @Transactional(propagation = Propagation.MANDATORY)

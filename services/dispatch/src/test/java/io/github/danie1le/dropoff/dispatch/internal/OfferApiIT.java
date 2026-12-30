@@ -32,6 +32,7 @@ class OfferApiIT {
 
     private final DispatchService dispatch;
     private final CourierService couriers;
+    private final DeliveryService delivery;
     private final StringRedisTemplate redis;
     private final JdbcClient jdbc;
     private final MockMvcTester mvc;
@@ -41,11 +42,13 @@ class OfferApiIT {
     OfferApiIT(
             @Autowired DispatchService dispatch,
             @Autowired CourierService couriers,
+            @Autowired DeliveryService delivery,
             @Autowired StringRedisTemplate redis,
             @Autowired JdbcClient jdbc,
             @Autowired MockMvcTester mvc) {
         this.dispatch = dispatch;
         this.couriers = couriers;
+        this.delivery = delivery;
         this.redis = redis;
         this.jdbc = jdbc;
         this.mvc = mvc;
@@ -151,6 +154,72 @@ class OfferApiIT {
         assertThat(mvc.get()
                         .uri("/api/v1/couriers/{c}/offers/current", Long.MAX_VALUE)
                         .exchange())
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("COURIER_NOT_FOUND");
+    }
+
+    private MvcTestResult currentDelivery(long courierId) {
+        return mvc.get()
+                .uri("/api/v1/couriers/{c}/deliveries/current", courierId)
+                .exchange();
+    }
+
+    @Test
+    void theCurrentDeliveryIsTheAcceptedOrderUntilItIsDelivered() {
+        Offered o = offered();
+        assertThat(currentDelivery(o.courierId())).as("only offered").hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(command(o.courierId(), o.offerId(), "accept")).hasStatusOk();
+
+        MvcTestResult accepted = currentDelivery(o.courierId());
+        assertThat(accepted).hasStatusOk();
+        assertThat(accepted).bodyJson().extractingPath("$.orderId").isEqualTo(o.orderId());
+        assertThat(accepted).bodyJson().extractingPath("$.pickedUp").isEqualTo(false);
+        assertThat(accepted).bodyJson().extractingPath("$.merchantName").isEqualTo("Taco Shop");
+        assertThat(accepted).bodyJson().extractingPath("$.merchantAddress").isEqualTo("100 Congress Ave");
+        assertThat(accepted).bodyJson().extractingPath("$.pickupLat").isEqualTo(DispatchFixtures.SHOP_LAT);
+        assertThat(accepted).bodyJson().extractingPath("$.pickupLng").isEqualTo(DispatchFixtures.SHOP_LNG);
+        assertThat(accepted).bodyJson().extractingPath("$.deliveryAddress").isEqualTo("200 Lavaca St");
+        assertThat(accepted).bodyJson().extractingPath("$.deliveryLat").isEqualTo(30.2669);
+        assertThat(accepted).bodyJson().extractingPath("$.deliveryLng").isEqualTo(-97.7466);
+
+        delivery.pickedUp(o.orderId(), o.courierId());
+        assertThat(currentDelivery(o.courierId()))
+                .bodyJson()
+                .extractingPath("$.orderId")
+                .isEqualTo(o.orderId());
+        assertThat(currentDelivery(o.courierId()))
+                .bodyJson()
+                .extractingPath("$.pickedUp")
+                .isEqualTo(true);
+
+        delivery.delivered(o.orderId(), o.courierId());
+        assertThat(currentDelivery(o.courierId())).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    /** A late pickup can leave a courier with two orders (ticket #85). */
+    @Test
+    void ofTwoOrdersTheOnePickedUpIsTheCurrentDelivery() {
+        Offered carried = offered();
+        assertThat(command(carried.courierId(), carried.offerId(), "accept")).hasStatusOk();
+        long older = waitingOrder();
+        jdbc.sql("UPDATE dispatch_orders SET status = 'ASSIGNED', courier_id = ?, ready_at = now() - interval '1 hour'"
+                        + " WHERE order_id = ?")
+                .params(carried.courierId(), older)
+                .update();
+        delivery.pickedUp(carried.orderId(), carried.courierId());
+
+        assertThat(currentDelivery(carried.courierId()))
+                .bodyJson()
+                .extractingPath("$.orderId")
+                .isEqualTo(carried.orderId());
+    }
+
+    @Test
+    void theCurrentDeliveryOfAnUnknownCourierIs404() {
+        assertThat(currentDelivery(Long.MAX_VALUE))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .bodyJson()
                 .extractingPath("$.code")
