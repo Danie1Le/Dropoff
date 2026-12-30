@@ -99,6 +99,23 @@ describe('customer switcher', () => {
     expect(toggle).toHaveFocus();
   });
 
+  it.each([
+    ['forwards, past its last link', 3, false, 'Browse merchants'],
+    ['backwards, before the switcher', 1, true, 'Your orders'],
+  ])('closes when keyboard focus leaves it %s', async (_, tabs, shift, reached) => {
+    rememberCustomers([{ id: 1, name: 'Sam Lee' }], 1);
+    const { user } = renderApp(QUIET_PAGE);
+    const toggle = screen.getByRole('button', { name: 'Customer Sam Lee' });
+    await user.click(toggle);
+
+    for (let i = 1; i < tabs; i += 1) await user.tab({ shift });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.tab({ shift });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: reached })).toHaveFocus();
+  });
+
   it('closes when the page outside it is clicked', async () => {
     rememberCustomers([{ id: 1, name: 'Sam Lee' }], 1);
     const { user } = renderApp(QUIET_PAGE);

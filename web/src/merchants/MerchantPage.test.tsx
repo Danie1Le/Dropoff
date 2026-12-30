@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { customer, merchant, menuItem, merchantPage, order } from '../test/builders';
 import { problem, serveCreatedCustomer, serveMerchant, serveMerchants, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
@@ -292,7 +292,7 @@ describe('merchant page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
     expect(window.location.pathname).toBe('/orders/1042');
     expect(placements).toHaveLength(1);
-    expect(placements[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(placements[0]?.key).toMatch(/^[\d-]{8,255}$/);
     expect(placements[0]?.body).toEqual({
       customerId: 5,
       merchantId: 1,
@@ -301,6 +301,27 @@ describe('merchant page', () => {
         { menuItemId: 12, quantity: 1 },
       ],
     });
+  });
+
+  it('places the order with a key of its own on a plain-http address, where the browser has no crypto.randomUUID', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    try {
+      const placements = servePlace(() => HttpResponse.error());
+      const { user } = await openMenu();
+      await add(user, 'Margherita');
+      await user.click(screen.getByRole('button', { name: 'Place order' }));
+      await screen.findByRole('alert');
+      await add(user, 'Margherita');
+      await user.click(screen.getByRole('button', { name: 'Place order' }));
+
+      await waitFor(() => {
+        expect(placements).toHaveLength(2);
+      });
+      expect(placements[0]?.key).toBeTruthy();
+      expect(placements[1]?.key).not.toBe(placements[0]?.key);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('places the order again with the same key after a network failure, giving one order', async () => {
