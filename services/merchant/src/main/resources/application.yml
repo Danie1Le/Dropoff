@@ -19,8 +19,8 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
       properties:
-        # How long a send may hold its thread, and a database connection, when Kafka is down (default 60 s). The event
-        # then stays in the outbox and is sent again later.
+        # How long a send may hold its thread when the producer does not know the topic yet, for example because Kafka
+        # is down (default 60 s). An event from the outbox then counts as failed and is sent again later.
         max.block.ms: 5000
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
