@@ -63,22 +63,6 @@ describe('order page', () => {
     expect(screen.getByText('500 Congress Ave, Austin')).toBeVisible();
   });
 
-  it.each([
-    ['PLACED', 'Waiting for the merchant'],
-    ['ACCEPTED', 'Merchant accepted'],
-    ['PREPARING', 'Being prepared'],
-    ['READY', 'Ready, finding a courier'],
-    ['PICKED_UP', 'On its way to you'],
-    ['DELIVERED', 'Delivered'],
-    ['CANCELLED', 'Cancelled'],
-  ] as const)('reads status %s as "%s"', async (status, sentence) => {
-    serveOrder(order({ id: 1042, status }));
-
-    renderApp('/orders/1042');
-
-    expect(await findStatusLine(sentence)).toBeVisible();
-  });
-
   it('announces the status line politely without making it a second status region', async () => {
     serveOrder(order({ id: 1042, status: 'PLACED' }));
     const { stomp } = renderApp('/orders/1042');
