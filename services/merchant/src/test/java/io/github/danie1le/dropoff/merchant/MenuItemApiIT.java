@@ -176,6 +176,13 @@ class MenuItemApiIT {
     }
 
     @Test
+    void rejectsAPriceAboveTheLimit() {
+        assertFieldError(addItem(merchant(), """
+                {"name":"Salsa","priceCents":100000001}
+                """), "priceCents");
+    }
+
+    @Test
     void rejectsMalformedJson() {
         MvcTestResult result = addItem(merchant(), "{\"name\":");
 
@@ -384,6 +391,13 @@ class MenuItemApiIT {
         assertFieldError(patchItem(item("""
                 {"name":"Horchata","priceCents":250}
                 """), "{\"priceCents\":-1}"), "priceCents");
+    }
+
+    @Test
+    void rejectsAPriceAboveTheLimitOnUpdate() {
+        assertFieldError(patchItem(item("""
+                {"name":"Horchata","priceCents":250}
+                """), "{\"priceCents\":100000001}"), "priceCents");
     }
 
     @Test

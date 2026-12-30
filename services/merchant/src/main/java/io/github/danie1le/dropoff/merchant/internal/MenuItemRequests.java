@@ -15,6 +15,9 @@ import org.jspecify.annotations.Nullable;
 /** Request and response bodies of the menu item endpoints (ticket #59). */
 final class MenuItemRequests {
 
+    /** $1,000,000. Keeps any order's total far inside a long, and exact as a JavaScript number. */
+    private static final String MAX_PRICE_CENTS = "100000000";
+
     private MenuItemRequests() {}
 
     /**
@@ -25,11 +28,11 @@ final class MenuItemRequests {
             @Schema(description = "Display name.", example = "Margherita") @NotNull @NotBlankIfPresent @Size(max = 200)
             String name,
 
-            @Schema(description = "Price in whole cents.", example = "1099")
+            @Schema(description = "Price in whole cents, at most 100000000 ($1,000,000).", example = "1099")
             @NotNull
             @PositiveOrZero
             @Digits(integer = 19, fraction = 0, message = "must be a whole number of cents")
-            @DecimalMax(value = "9223372036854775807", message = "is too large")
+            @DecimalMax(MAX_PRICE_CENTS)
             BigDecimal priceCents) {
 
         /** The name without surrounding whitespace. {@code @Valid} rejects a missing name before this is called. */
@@ -54,11 +57,14 @@ final class MenuItemRequests {
             @Size(max = 200)
             String name,
 
-            @Schema(description = "New price in whole cents. Absent or null means unchanged.", example = "1299")
+            @Schema(
+                    description =
+                            "New price in whole cents, at most 100000000 ($1,000,000). Absent or null means unchanged.",
+                    example = "1299")
             @Nullable
             @PositiveOrZero
             @Digits(integer = 19, fraction = 0, message = "must be a whole number of cents")
-            @DecimalMax(value = "9223372036854775807", message = "is too large")
+            @DecimalMax(MAX_PRICE_CENTS)
             BigDecimal priceCents,
 
             @Schema(description = "Whether it can be ordered. Absent or null means unchanged.", example = "false")

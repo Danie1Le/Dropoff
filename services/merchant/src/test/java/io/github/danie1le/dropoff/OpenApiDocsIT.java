@@ -113,6 +113,19 @@ class OpenApiDocsIT {
     }
 
     @Test
+    void documentsThePriceLimit() {
+        MvcTestResult result = apiDocs();
+
+        for (String schema : List.of("CreateMenuItem", "UpdateMenuItem")) {
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.components.schemas." + schema + ".properties.priceCents.description")
+                    .asString()
+                    .contains("$1,000,000");
+        }
+    }
+
+    @Test
     void documentsCreatesAs201() {
         MvcTestResult result = apiDocs();
 

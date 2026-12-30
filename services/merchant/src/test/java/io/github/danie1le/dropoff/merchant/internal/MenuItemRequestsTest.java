@@ -60,8 +60,10 @@ class MenuItemRequestsTest {
     }
 
     @Test
-    void rejectsAPriceTooLargeForALong() {
-        assertThat(badFields(new CreateMenuItem("Salsa", new BigDecimal("9223372036854775808"))))
+    void acceptsAPriceOfAMillionDollarsAndRejectsOneCentMore() {
+        assertThat(badFields(new CreateMenuItem("Salsa", new BigDecimal("100000000"))))
+                .isEmpty();
+        assertThat(badFields(new CreateMenuItem("Salsa", new BigDecimal("100000001"))))
                 .containsExactly("priceCents");
     }
 
@@ -94,11 +96,13 @@ class MenuItemRequestsTest {
 
     @Test
     void rejectsANegativeDecimalOrTooLargePriceOnUpdate() {
+        assertThat(badFields(new UpdateMenuItem(null, new BigDecimal("100000000"), null)))
+                .isEmpty();
         assertThat(badFields(new UpdateMenuItem(null, new BigDecimal("-1"), null)))
                 .containsExactly("priceCents");
         assertThat(badFields(new UpdateMenuItem(null, new BigDecimal("9.99"), null)))
                 .containsExactly("priceCents");
-        assertThat(badFields(new UpdateMenuItem(null, new BigDecimal("9223372036854775808"), null)))
+        assertThat(badFields(new UpdateMenuItem(null, new BigDecimal("100000001"), null)))
                 .containsExactly("priceCents");
     }
 
