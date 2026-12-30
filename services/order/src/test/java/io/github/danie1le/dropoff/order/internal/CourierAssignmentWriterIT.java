@@ -182,6 +182,34 @@ class CourierAssignmentWriterIT {
     }
 
     @Test
+    void anAssignArrivingAfterItsOwnUnassignDoesNotRecordTheCourier() {
+        long orderId = order("READY");
+        long gone = courier();
+        long next = courier();
+        long offerId = OrderFixtures.offerId();
+
+        unassign(orderId, gone, offerId);
+        assign(orderId, gone, offerId);
+        assertThat(courierOf(orderId)).isNull();
+
+        assign(orderId, next);
+        assertThat(courierOf(orderId)).isEqualTo(next);
+    }
+
+    @Test
+    void anUnassignArrivingBeforeItsAssignClearsTheCourierOfTheOfferBefore() {
+        long orderId = order("READY");
+        long second = courier();
+        assign(orderId, courier());
+        long secondOffer = OrderFixtures.offerId();
+
+        unassign(orderId, second, secondOffer);
+        assign(orderId, second, secondOffer);
+
+        assertThat(courierOf(orderId)).isNull();
+    }
+
+    @Test
     void aLateUnassignLeavesTheNextCourierInPlace() {
         long orderId = order("READY");
         long first = courier();
