@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { useLayoutEffect, useRef } from 'react';
+import { Link, NavLink, NavigationType, Outlet, useLocation, useNavigationType } from 'react-router';
 import { CustomerSwitcher } from './customers/CustomerSwitcher';
 import { DemoBanner } from './demo/DemoBanner';
 import { DEMO } from './demo/mode';
@@ -14,7 +15,8 @@ const navLink = `inline-flex min-h-11 items-center text-ink-2 ${colorChange} hov
  * and 64px from 1024px (docs/web/DESIGN.md, Shell); at large text sizes it wraps rather than clipping.
  */
 export function Layout() {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+  const main = useStartOfPage(pathname);
   return (
     <>
       <a
@@ -49,14 +51,34 @@ export function Layout() {
         </div>
       </header>
       <main
+        ref={main}
         id="main"
         tabIndex={-1}
-        className="mx-auto max-w-content ps-(--gutter-start) pe-(--gutter-end) pt-8 pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]"
+        // Focused by code only and not a control, so no ring round the whole page.
+        className="mx-auto max-w-content outline-none ps-(--gutter-start) pe-(--gutter-end) pt-8 pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]"
       >
-        <PageErrorBoundary key={pathname}>
+        <PageErrorBoundary key={pathname} visit={key}>
           <Outlet />
         </PageErrorBoundary>
       </main>
     </>
   );
+}
+
+/**
+ * Returns a ref for the main region, which takes focus when the path changes (not on the first load), and opens the new
+ * page at its top. On Back and Forward the browser puts the scroll position back itself. A change of page number keeps
+ * the path, so its list handles it (`useFocusOnPageChange`).
+ */
+function useStartOfPage(pathname: string) {
+  const main = useRef<HTMLElement>(null);
+  const navigation = useNavigationType();
+  const shown = useRef(pathname);
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    main.current?.focus({ preventScroll: true });
+    if (navigation !== NavigationType.Pop) document.documentElement.scrollTop = 0;
+  }, [pathname, navigation]);
+  return main;
 }
