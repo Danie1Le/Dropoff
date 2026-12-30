@@ -520,7 +520,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Kafka consumer lag and DLT messages (5 min)",
+      "title": "Unsent events, consumer lag and DLT messages (5 min)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -573,6 +573,15 @@
           },
           "expr": "sum by (topic) (increase(dropoff_dlt_messages_total[5m]))",
           "legendFormat": "DLT {{topic}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (service) (dropoff_unsent_events)",
+          "legendFormat": "unsent {{service}}"
         }
       ]
     }

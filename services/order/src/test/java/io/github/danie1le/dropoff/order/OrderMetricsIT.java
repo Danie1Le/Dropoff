@@ -68,6 +68,8 @@ class OrderMetricsIT {
                 .contains("dropoff_orders_cancelled_total{actor=\"SYSTEM\"}")
                 .contains("dropoff_orders_in_preparation ")
                 .contains("dropoff_oldest_in_preparation_age_seconds ")
+                .contains("dropoff_unsent_events ")
+                .contains("dropoff_oldest_unsent_event_age_seconds ")
                 .contains("dropoff_dlt_messages_total{topic=\"order-events\"}")
                 .contains("dropoff_dlt_messages_total{topic=\"courier-events\"}")
                 .contains("http_server_requests_seconds_bucket{");
