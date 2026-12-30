@@ -71,7 +71,7 @@ groups:
         noDataState: OK
         execErrState: Error
         annotations:
-          summary: The oldest event of a service has waited over 5 minutes to reach Kafka. Failed sends are tried again every minute, so check Kafka and that service's log.
+          summary: The oldest event of a service has waited over 5 minutes to reach Kafka. Failed sends are tried again every 15 seconds while Kafka answers, so check Kafka and that service's log.
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }

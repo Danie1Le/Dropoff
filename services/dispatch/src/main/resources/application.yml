@@ -23,6 +23,10 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      properties:
+        # How long a send may hold its thread, and a database connection, when Kafka is down (default 60 s). The event
+        # then stays in the outbox and is sent again later.
+        max.block.ms: 5000
     consumer:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
@@ -40,8 +44,9 @@ spring:
       completion-mode: delete
       republish-outstanding-events-on-restart: true
       # A crash or a lost database write can leave a publication in one of these statuses, where nothing sends it again
-      # (a RESUBMITTED one not even on restart). After 5 min, longer than any send takes, it counts as failed.
+      # (a RESUBMITTED one not even on restart). After 5 min it counts as failed; a send gives up after about 2 min.
       staleness:
+        published: 5m
         processing: 5m
         resubmitted: 5m
         check-interval: 5m
