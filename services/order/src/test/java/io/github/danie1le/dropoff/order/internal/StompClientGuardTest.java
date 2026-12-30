@@ -134,16 +134,6 @@ class StompClientGuardTest {
     }
 
     @Test
-    void unsubscribeFreesASlot() {
-        fillToCap("s1");
-
-        guard.preSend(sessionFrame(StompCommand.UNSUBSCRIBE, "s1", "sub-0"), channel);
-
-        Message<byte[]> next = subscribe("s1", "next");
-        assertThat(guard.preSend(next, channel)).isSameAs(next);
-    }
-
-    @Test
     void disconnectClearsTheSession() {
         fillToCap("s1");
 

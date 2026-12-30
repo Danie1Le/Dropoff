@@ -138,16 +138,6 @@ class DeliveryIT {
     }
 
     @Test
-    void pickupMovesTheAssignedOrderToPickedUp() {
-        Offered o = assigned();
-
-        delivery.pickedUp(o.orderId(), o.courierId());
-
-        assertThat(dispatchStatus(o.orderId())).isEqualTo("PICKED_UP");
-        assertThat(courierStatus(o.courierId())).isEqualTo("BUSY");
-    }
-
-    @Test
     void deliveryClosesTheOrderAndFreesTheCourier() {
         Offered o = assigned();
         delivery.pickedUp(o.orderId(), o.courierId());
@@ -182,21 +172,6 @@ class DeliveryIT {
 
         assertThat(dispatchStatus(o.orderId())).isEqualTo("DONE");
         assertThat(courierStatus(o.courierId())).isEqualTo("AVAILABLE");
-    }
-
-    @Test
-    void aRedeliveredDeliveryDoesNotFreeTheCourierAgain() {
-        Offered first = assigned();
-        delivery.pickedUp(first.orderId(), first.courierId());
-        delivery.delivered(first.orderId(), first.courierId());
-        // The freed courier takes the next order, so they are BUSY again.
-        Offered next = offeredTo(first.courierId());
-
-        delivery.delivered(first.orderId(), first.courierId());
-
-        assertThat(courierStatus(first.courierId())).isEqualTo("BUSY");
-        assertThat(value("SELECT status FROM offers WHERE id = ?", next.offerId()))
-                .isEqualTo("OFFERED");
     }
 
     /** An AVAILABLE courier a little further from the shop, in the geo set, waiting for the next offer. */

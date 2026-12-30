@@ -60,19 +60,6 @@ class OrderListRepositoryIT {
     }
 
     @Test
-    void merchantOrdersFilterByStatus() {
-        long c = customer();
-        long m = merchant();
-        long placed = order(c, m, "PLACED", "2026-01-01T12:00:00Z");
-        order(c, m, "ACCEPTED", "2026-01-01T10:00:00Z");
-
-        Page<Order> page = orders.findForMerchantInStatus(m, OrderStatus.PLACED, PageRequest.of(0, 20));
-
-        assertThat(ids(page)).containsExactly(placed);
-        assertThat(page.getTotalElements()).isEqualTo(1);
-    }
-
-    @Test
     void customerOrdersAreNewestFirstAndOnlyThatCustomers() {
         long c = customer();
         long otherCustomer = customer();

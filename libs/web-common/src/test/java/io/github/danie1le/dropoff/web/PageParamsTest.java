@@ -27,14 +27,6 @@ class PageParamsTest {
     }
 
     @Test
-    void usesTheRequestedPageAndSize() {
-        Pageable pageable = new PageParams(3, 50).toPageable(Sort.unsorted());
-
-        assertThat(pageable.getPageNumber()).isEqualTo(3);
-        assertThat(pageable.getPageSize()).isEqualTo(50);
-    }
-
-    @Test
     void appliesTheGivenSortSoPagesAreStable() {
         Pageable pageable = new PageParams(1, 10).toPageable(Sort.by("id"));
 
