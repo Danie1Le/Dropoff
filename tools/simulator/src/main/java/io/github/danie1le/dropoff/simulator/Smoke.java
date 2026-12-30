@@ -33,8 +33,10 @@ final class Smoke {
 
     static final int DEFAULT_ORDERS = 5;
     static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(5);
-    /** Fast enough that a 17 km trip takes under two minutes. */
-    static final double DEFAULT_SPEED_KMH = 600;
+    /** Fast enough that a 17 km trip takes about 20 s: the test checks that the flow works, not how long a drive is. */
+    static final double DEFAULT_SPEED_KMH = 3_000;
+    /** The longest a merchant waits before each step, for the same reason; the shortest is no wait. */
+    static final Duration MAX_MERCHANT_STEP_DELAY = Duration.ofSeconds(1);
 
     static final Duration RETRY = Duration.ofSeconds(2);
 
@@ -73,7 +75,7 @@ final class Smoke {
         Stats stats = new Stats();
         List<Bot> all = new ArrayList<>();
         for (SimState.MerchantState merchant : state.merchants()) {
-            all.add(new MerchantBot(merchant.id(), api, random, stats));
+            all.add(new MerchantBot(merchant.id(), api, random, stats, Duration.ZERO, MAX_MERCHANT_STEP_DELAY));
         }
         for (SimState.CourierState courier : state.couriers()) {
             all.add(new CourierBot(courier.id(), courier.home(), api, () -> OfferDecision.ACCEPT, stats, speedKmh));
