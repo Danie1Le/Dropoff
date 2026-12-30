@@ -187,6 +187,20 @@ class PlaceOrderApiIT {
         assertRejected(place(customerId, merchantId, "[" + line(taco, 1) + "]"), "MERCHANT_CLOSED");
     }
 
+    /** Merchant limits prices, but a copy made before the limit can still hold a larger one. */
+    @Test
+    void rejectsATotalTooLargeToRepresent() {
+        long customerId = customer(jdbc);
+        long merchantId = merchant(jdbc, true);
+        long taco = item(jdbc, merchantId, Long.MAX_VALUE, true);
+        long soda = item(jdbc, merchantId, 1, true);
+
+        assertRejected(place(customerId, merchantId, "[" + line(taco, 2) + "]"), "ORDER_TOTAL_TOO_LARGE");
+        assertRejected(
+                place(customerId, merchantId, "[" + line(taco, 1) + "," + line(soda, 1) + "]"),
+                "ORDER_TOTAL_TOO_LARGE");
+    }
+
     // Validation reads the order module's copies, not the merchant tables (M5-3, ADR-0007). Each test below makes the
     // two disagree, and the copy wins.
 

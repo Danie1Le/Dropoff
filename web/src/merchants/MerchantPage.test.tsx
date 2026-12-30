@@ -387,6 +387,7 @@ describe('merchant page', () => {
       422,
       'Dropoff does not know the current customer. Create a customer, then place the order again.',
     ],
+    ['ORDER_TOTAL_TOO_LARGE', 422, "This order's total is too large. Take something off, then place it again."],
     [
       'INTERNAL_ERROR',
       500,

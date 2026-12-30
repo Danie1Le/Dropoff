@@ -529,7 +529,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content. Problem Details; `code` is one of: CUSTOMER_UNKNOWN, MERCHANT_UNKNOWN, MERCHANT_CLOSED, MENU_ITEM_UNKNOWN, MENU_ITEM_WRONG_MERCHANT, MENU_ITEM_UNAVAILABLE, IDEMPOTENCY_KEY_REUSED. */
+            /** @description Unprocessable Content. Problem Details; `code` is one of: CUSTOMER_UNKNOWN, MERCHANT_UNKNOWN, MERCHANT_CLOSED, MENU_ITEM_UNKNOWN, MENU_ITEM_WRONG_MERCHANT, MENU_ITEM_UNAVAILABLE, ORDER_TOTAL_TOO_LARGE, IDEMPOTENCY_KEY_REUSED. */
             422: {
                 headers: {
                     [name: string]: unknown;
