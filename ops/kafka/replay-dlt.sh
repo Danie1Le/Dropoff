@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Replays a dead-letter topic: reads <topic>.DLT and sends each record back to <topic> with its original key and its
-# __TypeId__ header, so the consumers try it again (ticket #32). Safe to repeat: consumers skip an event id they have
-# already processed (processed_events).
+# __TypeId__ header, so the consumers try it again (ticket #32). Safe to repeat: consumers skip an event id they
+# processed in the last 14 days (processed_events). An older one runs again, so every handler must also be safe to run
+# twice, as today's are: they check the order's state first.
 #
 # Usage: ops/kafka/replay-dlt.sh <topic>        e.g. ops/kafka/replay-dlt.sh order-events
 #
