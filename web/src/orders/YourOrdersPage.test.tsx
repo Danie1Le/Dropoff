@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { merchant, order, orderPage } from '../test/builders';
 import { problem, serveMerchants, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
@@ -38,6 +38,14 @@ function serveMerchantsById(names: Partial<Record<number, string>>) {
 }
 
 describe('Your orders', () => {
+  // The day the orders below were placed.
+  beforeEach(() => {
+    vi.setSystemTime('2026-11-28T23:00:00Z');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("lists the current customer's orders as order-service returns them, newest first, with status, merchant and total", async () => {
     rememberCustomers(
       [
@@ -76,6 +84,7 @@ describe('Your orders', () => {
   it.each([
     ['evening', '2026-11-28T22:35:00Z', '10:35 PM'],
     ['just after midnight', '2026-11-28T00:05:00Z', '12:05 AM'],
+    ['another day', '2026-11-21T22:35:00Z', 'Nov 21, 10:35 PM'],
   ])('shows when the order was placed beside its merchant: %s', async (_, createdAt, shown) => {
     rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
     serveOrderPages({ 0: orderPage([order({ id: 1042, merchantId: 1, createdAt })]) });

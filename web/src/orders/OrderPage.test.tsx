@@ -19,6 +19,14 @@ function findStatusLine(text: string) {
 const timeline = () => screen.getByRole('list', { name: 'Order status' });
 const step = (name: string) => within(timeline()).getByRole('listitem', { name });
 
+// The day the orders below were placed.
+beforeEach(() => {
+  vi.setSystemTime('2026-11-28T13:00:00Z');
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('order page', () => {
   afterEach(() => {
     focusManager.setFocused(undefined);

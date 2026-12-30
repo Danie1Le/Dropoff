@@ -108,7 +108,7 @@ function MerchantRow({ merchant: m }: { merchant: Merchant }) {
   const headingId = `merchant-${String(m.id)}`;
   return (
     <li aria-labelledby={headingId} className={`${groupedRow} flex items-center gap-3`}>
-      <div className="min-w-0 flex-1 break-words">
+      <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-headline">
           {/* A closed merchant stays a link; only its ink changes. */}
           <Link to={`/merchants/${String(m.id)}`} className={m.open ? rowLink : `${rowLink} text-ink-2`}>
