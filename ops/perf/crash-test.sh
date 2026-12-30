@@ -10,10 +10,13 @@
 #   --no-build  use the images tagged local as they are, instead of building the jars and those images first.
 #   --dry-run   print what would run and the least that must happen, and stop. Needs no Docker.
 #
-# Every 25 s it kills the next of order, dispatch, merchant and Kafka (docker kill -s KILL) and starts it again 3 s
-# later. Docker must be running. The stack runs in its own Compose project, dropoff-crash-test, with
-# empty volumes and no published ports, and is removed at the end or on Ctrl+C. The k6 and service logs stay in a
-# temporary folder, named at the end.
+# Every 25 s it kills one of the services (docker kill -s KILL) and starts it again 3 s later. A round is order,
+# dispatch, merchant, three times over, then Kafka. Only whole rounds run, so 10 minutes make 20 kills: 6 of each
+# service and 2 of Kafka. A run too short for one round (250 s) kills what it has time for, and never Kafka.
+#
+# Docker must be running. The stack runs in its own Compose project, dropoff-crash-test, with empty volumes and no
+# published ports, and is removed at the end or on Ctrl+C. The k6 and service logs stay in a temporary folder, named at
+# the end.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -25,7 +28,8 @@ RATE=10
 DRY_RUN=false
 KILL_EVERY=25
 DOWN_FOR=3
-ROTATION=(order dispatch merchant kafka)
+SERVICES=(order dispatch merchant kafka)
+ROUND=(order dispatch merchant order dispatch merchant order dispatch merchant kafka)
 # The drain is done once nothing has changed for this long, and given up on after DRAIN_LIMIT.
 QUIET_FOR=30
 DRAIN_LIMIT=900
@@ -43,30 +47,37 @@ done
 [[ "$RATE" =~ ^[1-9][0-9]{0,2}$ ]] || die "--rate must be a whole number from 1 to 999"
 [ "$DURATION" -gt "$KILL_EVERY" ] || die "--duration must be over ${KILL_EVERY}s, or nothing is killed"
 
-# One line per kill: the second it happens and the service.
+# One line per kill: the second it happens and the service. Whole rounds only, unless there is no time for one.
 kill_plan() {
-    local at i=0
-    for ((at = KILL_EVERY; at < DURATION; at += KILL_EVERY)); do
-        echo "$at ${ROTATION[i++ % ${#ROTATION[@]}]}"
+    local i kills=$(((DURATION - 1) / KILL_EVERY)) round=${#ROUND[@]}
+    [ "$kills" -lt "$round" ] || kills=$((kills / round * round))
+    for ((i = 0; i < kills; i++)); do
+        echo "$(((i + 1) * KILL_EVERY)) ${ROUND[i % round]}"
     done
 }
 
+KAFKA_NOTE=
+[[ "$(kill_plan)" == *kafka* ]] || KAFKA_NOTE=" Kafka was not killed: the run was too short for a whole round."
+
 # What the run must reach, or its checks had too little to look at: "<what> <at least> <actual>" lines, separated by
 # tabs. The counts of answers and events (\N here) come from the database. Merchants need up to a minute to get an order
-# ready, so events count from the second minute. The event floors are far under the published run (5,286 READY, 165
-# assigned, 152 picked up, 136 delivered in 10 minutes), since Kafka and dispatch are down more often here.
+# ready, so events count from the second minute. READY is half of the orders asked for since then. The courier events
+# are a quarter of the published run's (165 assigned, 152 picked up and 136 delivered in 10 minutes, with as many
+# kills), since how many orders 30 couriers finish varies with the places drawn and with what each kill interrupts.
 KILLS=0
 RESTARTS=0
 SIMULATOR_UP=0
 floors() {
     local planned later=$((DURATION > 60 ? DURATION - 60 : 0))
     planned=$(kill_plan | wc -l)
+    # A quarter of a count from the published run, scaled to this one.
+    quarter() { echo $(($1 * later / 540 / 4 + 1)); }
     printf '%s\t%d\t%s\n' \
         '201 answers' $((RATE * DURATION / 2)) '\N' \
         'OrderReady' $((RATE * later / 2 + 1)) '\N' \
-        'CourierAssigned' $((later / 30 + 1)) '\N' \
-        'OrderPickedUp' $((later / 60 + 1)) '\N' \
-        'OrderDelivered' $((later / 60 + 1)) '\N' \
+        'CourierAssigned' "$(quarter 165)" '\N' \
+        'OrderPickedUp' "$(quarter 152)" '\N' \
+        'OrderDelivered' "$(quarter 136)" '\N' \
         'kills' "$planned" "$KILLS" \
         'restarts after a kill' "$planned" "$RESTARTS" \
         'simulator running until the drain' 1 "$SIMULATOR_UP"
@@ -77,6 +88,7 @@ if $DRY_RUN; then
     echo "Load: $RATE orders a second for $DURATION s, about $((RATE * DURATION)) orders"
     echo "Kills, each down for $DOWN_FOR s:"
     kill_plan | sed 's/^\([0-9]*\) \(.*\)$/  at \1 s: \2/'
+    [ -z "$KAFKA_NOTE" ] || echo "  Kafka is not killed: a whole round takes $((${#ROUND[@]} * KILL_EVERY)) s"
     echo "At least:"
     floors | awk -F '\t' '{ print "  " $1 ": " $2 }'
     echo "Then: stop the simulator, wait up to $DRAIN_LIMIT s for the events to drain, count, remove the project"
@@ -100,7 +112,7 @@ inspect() {
 
 wait_until_healthy() {
     local service end=$((SECONDS + 180))
-    for service in "${ROTATION[@]}"; do
+    for service in "${SERVICES[@]}"; do
         until [ "$(inspect "$service" .State.Health.Status)" = healthy ]; do
             [ "$SECONDS" -lt "$end" ] || die "$service did not become healthy again after its last kill"
             sleep 2
@@ -247,4 +259,4 @@ short=$(sql dropoff -At -c 'SELECT count(*) FROM floors WHERE actual < at_least'
 $drained || die "FAILED: events were still moving $DRAIN_LIMIT s after the load ended"
 [ "$failed" = 0 ] || die "FAILED: $failed checks found events lost, sent twice or applied twice"
 [ "$short" = 0 ] || die "FAILED: too little happened to prove anything: $short of the counts above are too low"
-echo "PASSED: nothing lost, sent twice or applied twice"
+echo "PASSED: nothing lost, sent twice or applied twice.$KAFKA_NOTE"

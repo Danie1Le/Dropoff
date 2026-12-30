@@ -87,7 +87,7 @@ With Docker running, from the repo root (Git Bash on Windows):
 
 ```bash
 ops/perf/crash-test.sh                 # 10 minutes of load, then the drain and the counts
-ops/perf/crash-test.sh --duration 5m   # a shorter trial
+ops/perf/crash-test.sh --duration 5m   # a shorter trial, with 10 kills, 1 of them of Kafka
 ops/perf/crash-test.sh --dry-run       # what it would do, and the least that must happen; needs no Docker
 ```
 
@@ -99,12 +99,15 @@ topic could not be read in full. The checks themselves are in `ops/perf/crash-te
 It also fails when too little happened for the checks to mean anything. A second table sets the least each of these must
 reach beside what it reached: `201` answers, READY orders, courier assignments, pickups and deliveries (all scaled to the
 length of the run), the planned kills, a restart after each, and the simulator still running when the drain starts. The
-event floors are set low, from the run above, and may need adjusting after the first full run.
+floors for courier events are a quarter of what the run above reached, and may need adjusting after the first full run.
+
+It kills in rounds of ten: order, dispatch, merchant, three times over, then Kafka. In 10 minutes that makes the 20 kills
+of the run above, 6 of each service and 2 of Kafka. Only those counts were recorded, not the order of the kills, so the
+order here is a choice. A run under about 4 minutes has no time for a whole round: it never kills Kafka, and says so.
 
 **It has not had a full run yet.** The numbers on this page all come from the run of 2026-11-13. The script differs from
-that run in three ways:
+that run in two ways:
 
-- It kills the next service exactly every 25 s, so 10 minutes make 23 kills, 5 of them of Kafka, instead of 20 and 2.
 - k6 runs in its container on the Compose network, not on the host.
 - An order may be accepted a second time after its first courier was unassigned.
 
