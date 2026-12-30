@@ -387,6 +387,7 @@ gains show up in database time rather than in the endpoint percentiles.
 A [crash test](docs/perf/crash-test.md) placed 10 orders a second for 10 minutes while killing order-service,
 dispatch-service, merchant-service and the Kafka broker 20 times in rotation. Of the 11,029 Kafka events it produced,
 none were lost and none were applied twice; one redelivery after a restart was skipped by the consumer.
+`ops/perf/crash-test.sh` runs such a test again ([how](docs/perf/crash-test.md#run-it-again)).
 
 Run a script with:
 
