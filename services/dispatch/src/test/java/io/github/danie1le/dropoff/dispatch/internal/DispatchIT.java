@@ -326,7 +326,7 @@ class DispatchIT {
         assertThat(courierStatus(second)).isEqualTo("AVAILABLE");
     }
 
-    /** A WAITING order that became READY {@code minutesAgo} at a shop 100 km from every test courier. */
+    /** A WAITING order that became READY {@code minutesAgo} at a shop 100 km north of the test shop. */
     private void unreachableOrder(int minutesAgo) {
         jdbc.sql("UPDATE dispatch_orders SET pickup_lat = 31.2, ready_at = now() - make_interval(mins => ?)"
                         + " WHERE order_id = ?")
@@ -364,6 +364,25 @@ class DispatchIT {
         job.run();
 
         assertThat(openOffers(next)).containsExactly(courier);
+    }
+
+    /** Orders near a courier Redis lost are served from Postgres, so they don't use up the run (ticket #235). */
+    @Test
+    void oneRunReachesAnOrderBehindSixtyNearACourierMissingFromTheGeoSet() {
+        long missing = availableCourierAt(31.2, -97.7431);
+        redis.opsForGeo().remove(CourierGeoIndex.KEY, Long.toString(missing));
+        long courier = availableCourierAt(30.2680, -97.7431);
+        for (int i = 1; i <= 60; i++) {
+            unreachableOrder(i);
+        }
+        long oldest = orderIds.getLast();
+        long reachable = waitingOrder();
+
+        job.run();
+
+        assertThat(openOffers(oldest)).containsExactly(missing);
+        assertThat(courierStatus(missing)).isEqualTo("BUSY");
+        assertThat(openOffers(reachable)).containsExactly(courier);
     }
 
     @Test
