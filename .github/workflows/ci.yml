@@ -77,6 +77,10 @@ jobs:
     # The smoke test adds about 3 min, the end-to-end tests about 2 min (more on a cold browser cache) and saving the
     # images about 1 min to the 8 min a run took before M6-4; 30 leaves room for a slow runner.
     timeout-minutes: 30
+    env:
+      # Gradle's default heap of 512 MB is too small to compile several projects at once: it spends the gain on garbage
+      # collection.
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
