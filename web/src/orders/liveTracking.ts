@@ -114,7 +114,8 @@ export function isFinal(tracking: Tracking): boolean {
   return isFinalStatus(tracking.steps.at(-1)?.status);
 }
 
-function isFinalStatus(status: OrderStatus | undefined): boolean {
+/** Whether an order in this status is Delivered or Cancelled, so it changes no more. */
+export function isFinalStatus(status: OrderStatus | undefined): boolean {
   return status === 'DELIVERED' || status === 'CANCELLED';
 }
 

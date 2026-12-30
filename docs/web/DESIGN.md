@@ -221,6 +221,7 @@ Your orders                     Title 1      Your orders                        
 - Built from the Grouped rows pieces: `groupedList` capped at 760 px, a `groupedRow` per order, `rowLink` on the "Order N" link and the `Chevron`.
 - The whole row is the link, and its accessible name is exactly "Order N".
 - No signal color appears on this screen.
+- While an order on the page is not Delivered or Cancelled, the page is loaded again every 3 s and the rows change in place: no loading or error state, and no announcement.
 
 ### Order tracking
 
@@ -247,6 +248,7 @@ compact 390 (first screen)                   regular 1440
 - The status line is not a status region; it announces changes politely (`aria-live="polite"`). The Connection indicator (Components) stays the page's only status region, with its three words: "Connecting", "Live" and "Reconnecting".
 - The timeline follows the Timeline component: the "Order status" heading labels the list, only the current step's name is semibold, the current step's note sits under its details line, and a Cancelled order has no future steps.
 - Cancel order stays one press, as a secondary button with alert text and an alert edge.
+- **Order again** is a secondary button under the total of the current customer's own Delivered or Cancelled order. It opens the merchant's menu with the same menu items and quantities chosen and places nothing. When something is already chosen from that merchant, a Subhead ink-2 line above the button says that it is replaced. It does not take Cancel order's place, so a double press on that never lands on it.
 - Before the first courier location, the caption under the map reads "Courier assigned; their location shows here once it arrives."
 
 ## The route strip

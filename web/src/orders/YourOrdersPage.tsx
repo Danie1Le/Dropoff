@@ -14,11 +14,15 @@ import { GroupedLoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
+import { isFinalStatus } from './liveTracking';
 import { statusText } from './orderStatus';
 import { StatusPill } from './StatusPill';
 
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
+
+/** How often the page shown is loaded again while an order on it is still on its way (ms). */
+const FOLLOW_EVERY_MS = 3_000;
 
 /** Placeholder rows while the first page loads: about a phone screen's worth. */
 const PLACEHOLDER_ROWS = 4;
@@ -40,6 +44,10 @@ export function YourOrdersPage() {
             }),
           )
       : skipToken,
+    refetchInterval: ({ state }) =>
+      !customerUnknown(state.error) && state.data?.content.some((order) => !isFinalStatus(order.status))
+        ? FOLLOW_EVERY_MS
+        : false,
     // Pages of one customer carry over while the next loads; another customer's orders never do.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === customer?.id ? previous : undefined),
   });
@@ -58,15 +66,21 @@ export function YourOrdersPage() {
   );
 }
 
+/** Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now. */
+function customerUnknown(failure: Error | null): boolean {
+  return failure !== null && problemOf(failure)?.code === 'CUSTOMER_NOT_FOUND';
+}
+
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of orders. */
 function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
-  // Branch on the data, not the status: a failed background reload keeps the orders loaded, and the list stays.
+  // Even with orders loaded: they went with the customer.
+  if (customerUnknown(orders.error)) {
+    return <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />;
+  }
+  // Branch on the data, not the status: any other failed background reload keeps the orders loaded, and the list stays.
   if (!orders.data) {
     if (!orders.isError) return <GroupedLoadingRows label="Loading orders" rows={PLACEHOLDER_ROWS} className={listWidth} />;
-    // Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now.
-    return problemOf(orders.error)?.code === 'CUSTOMER_NOT_FOUND' ? (
-      <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />
-    ) : (
+    return (
       <LoadFailed
         message="Your orders could not be loaded; check that the services are running, then reload them."
         query={orders}
