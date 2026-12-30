@@ -31,5 +31,6 @@ export function demoStompClient(config: StompClientConfig): StompClient {
 
 /** Makes the demo's own customer the current one on a first visit, so a visitor can order straight away. */
 export function rememberDemoCustomer() {
-  if (readCustomers().length === 0) addCustomer({ id: DEMO_CUSTOMER.id, name: DEMO_CUSTOMER.name });
+  const { id, name, address } = DEMO_CUSTOMER;
+  if (readCustomers().length === 0) addCustomer({ id, name, address });
 }
