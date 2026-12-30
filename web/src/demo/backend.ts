@@ -101,20 +101,46 @@ function parse(text: string | null): Saved | undefined {
   }
 }
 
-function paged<T>(all: T[], url: URL): { content: T[]; page: OrderComponents['schemas']['PageMetadata'] } {
-  const number = Math.max(0, Number(url.searchParams.get('page') ?? 0) || 0);
-  const size = Math.min(100, Math.max(1, Number(url.searchParams.get('size') ?? 20) || 20));
-  return {
-    content: all.slice(number * size, number * size + size),
-    page: { number, size, totalElements: all.length, totalPages: Math.ceil(all.length / size) },
+/** The largest Java int, which the services read `page` and `size` into. */
+const MAX_INT = 2 ** 31 - 1;
+
+/** The page of `all` the URL asks for, or the services' 400 when its `page` or `size` is out of range (PageParams). */
+function paged(all: unknown[], url: URL): Response {
+  const errors: { field: string; message: string }[] = [];
+  const read = (field: 'page' | 'size', fallback: number, min: number, max: number) => {
+    const text = url.searchParams.get(field);
+    if (!text) return fallback;
+    const value = Number(text);
+    if (!/^-?\d+$/.test(text) || Math.abs(value) > MAX_INT) errors.push({ field, message: 'must be a valid Integer' });
+    else if (value < min) errors.push({ field, message: `must be greater than or equal to ${String(min)}` });
+    else if (value > max) errors.push({ field, message: `must be less than or equal to ${String(max)}` });
+    return value;
   };
+  const number = read('page', 0, 0, MAX_INT);
+  const size = read('size', 20, 1, 100);
+  if (errors.length > 0) return problem(400, 'VALIDATION_FAILED', 'The request has invalid fields.', errors);
+  const page: OrderComponents['schemas']['PageMetadata'] = {
+    number,
+    size,
+    totalElements: all.length,
+    totalPages: Math.ceil(all.length / size),
+  };
+  return json({ content: all.slice(number * size, number * size + size), page });
+}
+
+/**
+ * Where a browser's order numbers start: a random six-digit number, so a link to an order placed in another browser
+ * finds nothing here instead of this visitor's own order with the same number.
+ */
+function randomOrderId(): number {
+  return 100_000 + Math.floor(Math.random() * 900_000);
 }
 
 /**
  * The three services' REST API as the web app uses it, answered in the browser: merchant-service's merchants and
  * menus, order-service's customers and orders, and dispatch's courier assignment (inside each order's journey). The
  * answers have the same shapes and Problem Details codes as the real services. `now` is the clock, so tests can move
- * time; `storage` keeps customers and orders across visits.
+ * time; `storage` keeps customers and orders across visits; `firstOrderId` numbers the first order when it holds none.
  */
 export class DemoBackend {
   readonly world: World;
@@ -125,6 +151,7 @@ export class DemoBackend {
   constructor(
     private readonly now: () => number = Date.now,
     private readonly storage?: DemoStorage,
+    private readonly firstOrderId = randomOrderId(),
   ) {
     this.world = makeWorld(SEED);
     this.saved = this.restore();
@@ -140,7 +167,7 @@ export class DemoBackend {
     const route = `${method} ${service ?? ''} ${parts.map((part) => (/^\d+$/.test(part) ? '{id}' : part)).join('/')}`;
     switch (route) {
       case 'GET merchant merchants':
-        return json(paged(this.world.merchants, url));
+        return paged(this.world.merchants, url);
       case 'GET merchant merchants/{id}':
         return this.merchant(id(1)) ?? problem(404, 'MERCHANT_NOT_FOUND', `Merchant ${String(id(1))} does not exist.`);
       case 'GET merchant merchants/{id}/menu':
@@ -149,19 +176,19 @@ export class DemoBackend {
           : problem(404, 'MERCHANT_NOT_FOUND', `Merchant ${String(id(1))} does not exist.`);
       case 'POST order customers':
         return this.createCustomer(body);
-      case 'GET order customers/{id}/orders':
-        if (!this.saved.customers.some((customer) => customer.id === id(1))) {
-          return problem(404, 'CUSTOMER_NOT_FOUND', `Customer ${String(id(1))} does not exist.`);
-        }
-        return json(
-          paged(
-            this.saved.orders
-              .filter((order) => order.customerId === id(1))
-              .sort((a, b) => b.journey.placedAt - a.journey.placedAt || b.id - a.id)
-              .map((order) => this.view(order)),
-            url,
-          ),
+      case 'GET order customers/{id}/orders': {
+        const page = paged(
+          this.saved.orders
+            .filter((order) => order.customerId === id(1))
+            .sort((a, b) => b.journey.placedAt - a.journey.placedAt || b.id - a.id)
+            .map((order) => this.view(order)),
+          url,
         );
+        // Bad paging is answered first: the services check it before they look for the customer.
+        return page.ok && !this.saved.customers.some((customer) => customer.id === id(1))
+          ? problem(404, 'CUSTOMER_NOT_FOUND', `Customer ${String(id(1))} does not exist.`)
+          : page;
+      }
       case 'POST order orders':
         return this.placeOrder(headers.get('Idempotency-Key'), body);
       case 'GET order orders/{id}': {
@@ -311,7 +338,7 @@ export class DemoBackend {
       this.saved.orders.map((order) => order.journey),
     );
     const order: StoredOrder = {
-      id: Math.max(1000, ...this.saved.orders.map((o) => o.id)) + 1,
+      id: this.saved.orders.length > 0 ? Math.max(...this.saved.orders.map((o) => o.id)) + 1 : this.firstOrderId,
       customerId: customer.id,
       merchantId: merchant.id ?? 0,
       lines: priced,
@@ -330,6 +357,7 @@ export class DemoBackend {
       return problem(404, 'ORDER_NOT_FOUND', `Order ${String(orderId)} does not exist.`);
     }
     const now = this.now();
+    if (statusAt(order.journey, now) === 'CANCELLED') return json(this.view(order));
     if (!cancellable(order.journey, now)) {
       return problem(409, 'INVALID_STATUS_TRANSITION', `Order ${String(orderId)} can no longer be cancelled.`);
     }
