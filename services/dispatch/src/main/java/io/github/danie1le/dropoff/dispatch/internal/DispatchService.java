@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.geo.Distance;
@@ -97,7 +98,7 @@ class DispatchService {
                 .param(orderId)
                 .query((rs, row) -> new Position(rs.getDouble("pickup_lat"), rs.getDouble("pickup_lng")))
                 .optional()
-                .map(pickup -> offerToNearest(orderId, pickup))
+                .map(pickup -> offerToNearest(orderId, pickup, null))
                 .orElse(false);
     }
 
@@ -107,22 +108,26 @@ class DispatchService {
      * (decision #14, ticket #235). Orders nobody can take are never picked, however many there are. The row is locked
      * with {@code SKIP LOCKED}, so concurrent runs and the listener each take a different order.
      *
+     * <p>The nearest such courier in Postgres is the spare: they get the order when Redis finds nobody, so a courier
+     * missing from the geo set cannot leave orders unserved at the front of the queue.
+     *
      * <p>The picked id is added to {@code tried} before dispatching and taken out once an offer is sent, so if
      * dispatching throws (and rolls back) the caller still knows which order failed. The next call steps past it, and
-     * past one that got no offer because the geo set disagreed or its couriers were taken meanwhile.
+     * past one whose couriers were taken meanwhile.
      *
      * @return whether an order was picked; {@code false} means none is left
      */
     @Transactional
     boolean dispatchNextWaiting(Set<Long> tried) {
         String skipTried = tried.isEmpty() ? "" : " AND d.order_id NOT IN (:tried)";
-        JdbcClient.StatementSpec select = jdbc.sql("SELECT d.order_id, d.pickup_lat, d.pickup_lng"
-                        + " FROM dispatch_orders d WHERE d.status = 'WAITING'"
-                        + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.status = 'OFFERED')"
-                        + " AND EXISTS (SELECT 1 FROM couriers c WHERE c.status = 'AVAILABLE'"
-                        + " AND " + pickupDistanceKm("c.last_lat", "c.last_lng") + " <= :radiusKm"
+        String distance = pickupDistanceKm("c.last_lat", "c.last_lng");
+        JdbcClient.StatementSpec select = jdbc.sql("SELECT d.order_id, d.pickup_lat, d.pickup_lng, spare.id AS spare_id"
+                        + " FROM dispatch_orders d CROSS JOIN LATERAL (SELECT c.id FROM couriers c"
+                        + " WHERE c.status = 'AVAILABLE' AND " + distance + " <= :radiusKm"
                         + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.courier_id = c.id"
-                        + " AND o.offered_at > :cutoff))"
+                        + " AND o.offered_at > :cutoff) ORDER BY " + distance + ", c.id LIMIT 1) spare"
+                        + " WHERE d.status = 'WAITING'"
+                        + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.status = 'OFFERED')"
                         + skipTried
                         + " ORDER BY d.ready_at, d.order_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED")
                 .param("radiusKm", RADIUS.getValue())
@@ -131,19 +136,21 @@ class DispatchService {
             select = select.param("tried", List.copyOf(tried));
         }
         Optional<WaitingOrder> next = select.query((rs, row) -> new WaitingOrder(
-                        rs.getLong("order_id"), new Position(rs.getDouble("pickup_lat"), rs.getDouble("pickup_lng"))))
+                        rs.getLong("order_id"),
+                        new Position(rs.getDouble("pickup_lat"), rs.getDouble("pickup_lng")),
+                        rs.getLong("spare_id")))
                 .optional();
         if (next.isEmpty()) {
             return false;
         }
         tried.add(next.get().orderId());
-        if (offerToNearest(next.get().orderId(), next.get().pickup())) {
+        if (offerToNearest(next.get().orderId(), next.get().pickup(), next.get().spareCourierId())) {
             tried.remove(next.get().orderId());
         }
         return true;
     }
 
-    private record WaitingOrder(long orderId, Position pickup) {}
+    private record WaitingOrder(long orderId, Position pickup, long spareCourierId) {}
 
     /**
      * Offers a courier who is becoming free the oldest WAITING order whose pickup is within {@link #RADIUS}, leaving out
@@ -197,8 +204,8 @@ class DispatchService {
         }
     }
 
-    /** Offers a locked WAITING order to the first candidate that can still be claimed. */
-    private boolean offerToNearest(long orderId, Position pickup) {
+    /** Offers a locked WAITING order to the first candidate that can still be claimed, and last to the spare, if any. */
+    private boolean offerToNearest(long orderId, Position pickup, @Nullable Long spareCourierId) {
         // A separate statement, so it also sees an offer committed after this transaction's first query.
         if (hasOpenOffer(orderId)) {
             return false;
@@ -210,7 +217,7 @@ class DispatchService {
                 return true;
             }
         }
-        return false;
+        return spareCourierId != null && tryOffer(orderId, spareCourierId, now);
     }
 
     /**
