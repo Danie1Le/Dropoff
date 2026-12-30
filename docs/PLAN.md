@@ -87,7 +87,7 @@ PATCH bodies: an absent or null field means unchanged. To change a location, sen
 
 **Event listeners update with conditions**, so out-of-order events can't corrupt state:
 - `CourierAssigned` sets `orders.courier_id` and `orders.assigned_offer_id` only `WHERE status = 'READY' AND (assigned_offer_id IS NULL OR assigned_offer_id < :offerId)`: an offer-id high-water mark (#85).
-- `CourierUnassigned` clears `courier_id` only `WHERE courier_id = :courierId AND assigned_offer_id = :offerId AND status = 'READY'`, and keeps `assigned_offer_id`, so a stale `CourierAssigned` can never bring the courier back.
+- `CourierUnassigned` clears `courier_id` and records its offer in `assigned_offer_id` only `WHERE status = 'READY' AND (assigned_offer_id IS NULL OR assigned_offer_id <= :offerId)`, even when its `CourierAssigned` has not arrived yet (#237), so a stale `CourierAssigned` can never bring the courier back.
 - Dispatch's `OrderPickedUp` / `OrderDelivered` update `dispatch_orders` only `WHERE courier_id = :courierId`.
 - A guard matching 0 rows is logged and skipped.
 
@@ -95,7 +95,7 @@ PATCH bodies: an absent or null field means unchanged. To change a location, sen
 - JDBC event publication registry (`spring-modulith-starter-jdbc`).
 - `spring.modulith.events.completion-mode=delete`.
 - `spring.modulith.events.republish-outstanding-events-on-restart=true`.
-- While a service runs, failed sends at least 3 min old go out again every minute (ADR-0006, #237).
+- While a service runs, failed sends at least 3 min old go out again every 15 s (ADR-0006, #237).
 - Schema initialization off. The `event_publication` table comes from a Flyway migration copied from the Modulith 2.1.2 PostgreSQL schema.
 
 ---
