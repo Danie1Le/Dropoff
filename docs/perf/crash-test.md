@@ -78,4 +78,29 @@ Every lost and duplicated check was 0.
   on.
 - Only 165 courier events flowed, and the merchant kills exercised no events.
 - "Applied once" means at-least-once delivery plus duplicate skipping, not Kafka transactions.
-- The load and crash scripts used for this run are not in the repo; the setup and method above describe them.
+- The load and crash scripts used for this run are not in the repo; the setup and method above describe them. The script
+  below was written from that description afterwards.
+
+## Run it again
+
+With Docker running, from the repo root (Git Bash on Windows):
+
+```bash
+ops/perf/crash-test.sh                 # 10 minutes of load, then the drain and the counts
+ops/perf/crash-test.sh --duration 2m   # a short trial: one kill of each service and of Kafka
+ops/perf/crash-test.sh --dry-run       # what it would do; needs no Docker
+```
+
+It builds the images (`--no-build` skips that), starts the stack in its own Compose project, `dropoff-crash-test`, with
+empty volumes, and removes it at the end, also after a failure or Ctrl+C. It prints one row per check in
+[Method](#method) and exits non-zero if a lost or repeated count is above 0, or if the events never finish draining. The
+checks themselves are in `ops/perf/crash-test-checks.sql`.
+
+**It has not had a full run yet.** The numbers on this page all come from the run of 2026-11-13. The script differs from
+that run in four ways:
+
+- It kills the next service exactly every 25 s, so 10 minutes make 23 kills, 5 of them of Kafka, instead of 20 and 2.
+- k6 runs in its container on the Compose network, not on the host.
+- An event sent to Kafka twice is shown but is not a failure: the outbox may send again after a crash, and the consumer
+  skips the repeat. What fails is an event whose effect was applied twice.
+- An order may be accepted a second time after its first courier was unassigned.
