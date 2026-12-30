@@ -1,5 +1,5 @@
-# Added to compose.yaml by the measurement scripts (measure-lib.sh). No service is published on the host, so a
-# measurement can run beside another stack without a port clash.
+# Added to compose.yaml by the measurement scripts (measure-lib.sh). Nothing but the web app is published on the host, so
+# a measurement can run beside another stack without a port clash.
 services:
   postgres:
     ports: !reset []
@@ -13,6 +13,9 @@ services:
     ports: !reset []
   dispatch:
     ports: !reset []
+  web:
+    ports: !override
+      - "127.0.0.1:${MEASURE_PORT:-18080}:8080"
   # Faster couriers than the demo's 30 km/h, so more orders finish during a crash test.
   simulator:
     command: ["demo", "--speed-kmh", "200"]
