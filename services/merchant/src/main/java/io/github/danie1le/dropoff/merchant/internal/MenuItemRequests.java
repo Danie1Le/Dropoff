@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 /** Request and response bodies of the menu item endpoints (ticket #59). */
 final class MenuItemRequests {
 
-    /** $1,000,000. Keeps any order's total far inside a long, and exact as a JavaScript number. */
+    /** $1,000,000. Keeps any order's total far inside a long, and each price exact as a JavaScript number. */
     private static final String MAX_PRICE_CENTS = "100000000";
 
     private MenuItemRequests() {}
