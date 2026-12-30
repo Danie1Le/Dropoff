@@ -407,4 +407,27 @@ describe('Your orders while an order is on its way', () => {
     await pass(30_000);
     expect(calls).toBe(3);
   });
+
+  it('stops, and asks for a customer, once order-service no longer knows the current one', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    let calls = 0;
+    server.use(
+      http.get('/api/order/v1/customers/:id/orders', () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(orderPage([order({ id: 1042, status: 'PLACED' })]))
+          : problem(404, 'CUSTOMER_NOT_FOUND');
+      }),
+    );
+    serveMerchantsById({ 1: 'Pizza Palace' });
+    renderApp('/orders');
+    expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
+
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+
+    expect(await screen.findByText(/^Dropoff does not know the current customer\./)).toBeVisible();
+    expect(screen.queryByRole('listitem', { name: 'Order 1042' })).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(calls).toBe(2);
+  });
 });

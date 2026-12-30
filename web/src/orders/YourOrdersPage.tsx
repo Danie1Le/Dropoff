@@ -45,7 +45,9 @@ export function YourOrdersPage() {
           )
       : skipToken,
     refetchInterval: ({ state }) =>
-      state.data?.content.some((order) => !isFinalStatus(order.status)) ? FOLLOW_EVERY_MS : false,
+      !customerUnknown(state.error) && state.data?.content.some((order) => !isFinalStatus(order.status))
+        ? FOLLOW_EVERY_MS
+        : false,
     // Pages of one customer carry over while the next loads; another customer's orders never do.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === customer?.id ? previous : undefined),
   });
@@ -64,15 +66,21 @@ export function YourOrdersPage() {
   );
 }
 
+/** Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now. */
+function customerUnknown(failure: Error | null): boolean {
+  return failure !== null && problemOf(failure)?.code === 'CUSTOMER_NOT_FOUND';
+}
+
 /** Whatever the list request has produced so far: placeholders, an error, an empty state or a page of orders. */
 function OrderResults({ orders }: { orders: UseQueryResult<OrderPage> }) {
-  // Branch on the data, not the status: a failed background reload keeps the orders loaded, and the list stays.
+  // Even with orders loaded: they went with the customer.
+  if (customerUnknown(orders.error)) {
+    return <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />;
+  }
+  // Branch on the data, not the status: any other failed background reload keeps the orders loaded, and the list stays.
   if (!orders.data) {
     if (!orders.isError) return <GroupedLoadingRows label="Loading orders" rows={PLACEHOLDER_ROWS} className={listWidth} />;
-    // Stored customers outlive the database (`docker compose down -v`), so the current one may be unknown by now.
-    return problemOf(orders.error)?.code === 'CUSTOMER_NOT_FOUND' ? (
-      <AskForCustomer sentence="Dropoff does not know the current customer. Create a customer to see their orders." />
-    ) : (
+    return (
       <LoadFailed
         message="Your orders could not be loaded; check that the services are running, then reload them."
         query={orders}
