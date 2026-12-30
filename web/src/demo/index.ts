@@ -1,5 +1,5 @@
 import type { StompClient, StompClientConfig } from '../orders/orderTopic';
-import { addCustomer, readCustomers } from '../customers/customerStore';
+import { addCustomer, fillInAddress, readCustomers } from '../customers/customerStore';
 import { DEMO_CUSTOMER, DemoBackend } from './backend';
 import { demoFetch, demoStomp } from './transport';
 
@@ -29,8 +29,12 @@ export function demoStompClient(config: StompClientConfig): StompClient {
   return demoStomp(demo())(config);
 }
 
-/** Makes the demo's own customer the current one on a first visit, so a visitor can order straight away. */
+/**
+ * Makes the demo's own customer the current one on a first visit, so a visitor can order straight away. For a visitor
+ * from before addresses were kept, fills in that customer's address.
+ */
 export function rememberDemoCustomer() {
   const { id, name, address } = DEMO_CUSTOMER;
   if (readCustomers().length === 0) addCustomer({ id, name, address });
+  else fillInAddress({ id, name, address });
 }
