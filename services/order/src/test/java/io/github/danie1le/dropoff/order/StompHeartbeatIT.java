@@ -47,7 +47,7 @@ class StompHeartbeatIT {
                 })
                 .get(5, TimeUnit.SECONDS);
         try {
-            socket.sendText("CONNECT\naccept-version:1.2\nhost:localhost\nheart-beat:10000,10000\n\n\0", true)
+            socket.sendText("CONNECT\naccept-version:1.2\nhost:localhost\nheart-beat:30000,10000\n\n\0", true)
                     .get(5, TimeUnit.SECONDS);
 
             assertThat(received.poll(5, TimeUnit.SECONDS))

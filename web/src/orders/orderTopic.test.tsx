@@ -91,10 +91,12 @@ describe('live tracking over a real STOMP client', () => {
     unmount();
   });
 
-  it('sends a heartbeat every 10 s, and stays live on a quiet order while they arrive', async () => {
+  it('sends a heartbeat every 30 s, and stays live on a quiet order while the server sends its own', async () => {
     const { seen, unmount } = openPage();
     await wait(0);
     socket(0).socket.accept();
+    // What it announces: its own heartbeats every 30 s, which the broker waits three times for, and the server's every 10.
+    expect(socket(0).socket.sent).toEqual([expect.stringContaining('\nheart-beat:30000,10000\n'), expect.any(String)]);
     const before = socket(0).socket.sent.length;
 
     for (let i = 0; i < 6; i++) {
@@ -102,7 +104,7 @@ describe('live tracking over a real STOMP client', () => {
       socket(0).socket.receive('\n');
     }
 
-    expect(socket(0).socket.sent.slice(before)).toEqual(Array(6).fill('\n'));
+    expect(socket(0).socket.sent.slice(before)).toEqual(['\n', '\n']);
     expect(seen).toEqual(['live']);
     unmount();
   });

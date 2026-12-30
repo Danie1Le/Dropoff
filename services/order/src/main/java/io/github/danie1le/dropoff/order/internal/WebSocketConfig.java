@@ -25,9 +25,10 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     static final int MESSAGE_SIZE_LIMIT_BYTES = 8 * 1024;
 
     /**
-     * How often each side sends a heartbeat, for a client that asks for them. The broker drops a session it has not
-     * heard from for three times this long, so a connection that died without closing doesn't keep its subscriptions.
-     * The web app (orderTopic.ts) and nginx's {@code /ws} timeout rely on it.
+     * How often the broker sends a heartbeat, to a client that asks for them, and the shortest interval it expects from
+     * one. The web app (orderTopic.ts) and nginx's {@code /ws} timeout rely on hearing it this often. The broker drops a
+     * session after three of the client's intervals without a word, 90 s for the web app's 30 s, so a connection that
+     * died without closing doesn't keep its subscriptions.
      */
     static final Duration HEARTBEAT = Duration.ofSeconds(10);
 

@@ -40,10 +40,17 @@ const STATUSES: readonly unknown[] = [...LIFECYCLE, 'CANCELLED'];
 const CONNECTION_TIMEOUT = 5000;
 
 /**
- * How often each side sends a heartbeat (ms), as in order-service's WebSocketConfig. After 20 s without a word from the
- * server, checked every 10 s, the connection counts as closed.
+ * How often order-service sends a heartbeat (ms), as in its WebSocketConfig. After 20 s without a word from it, checked
+ * every 10 s, the connection counts as closed.
  */
-const HEARTBEAT = 10_000;
+const SERVER_HEARTBEAT = 10_000;
+
+/**
+ * How often the page sends one (ms). order-service drops a connection after three of these without a word. In a tab
+ * hidden for over 5 minutes Chrome runs timers only about once a minute, so at 10 s (dropped after 30) such a tab would
+ * keep reconnecting and loading its order; at 30 s it has 90 s.
+ */
+const PAGE_HEARTBEAT = 30_000;
 
 /** The first and the longest wait before connecting again (ms). A random wait of up to as much again is added. */
 const RECONNECT_DELAY = 1000;
@@ -122,8 +129,8 @@ export function useOrderTopic(
     const client = createClient({
       brokerURL: `${window.location.origin.replace(/^http/, 'ws')}/ws`,
       connectionTimeout: CONNECTION_TIMEOUT,
-      heartbeatIncoming: HEARTBEAT,
-      heartbeatOutgoing: HEARTBEAT,
+      heartbeatIncoming: SERVER_HEARTBEAT,
+      heartbeatOutgoing: PAGE_HEARTBEAT,
       // A dead connection never answers a close, and the browser waits for that answer; don't wait with it.
       discardWebsocketOnCommFailure: true,
       reconnectDelay: RECONNECT_DELAY,
