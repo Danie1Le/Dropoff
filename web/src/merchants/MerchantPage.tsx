@@ -351,7 +351,7 @@ function OrderBar({
         <div className="mt-4 hidden space-y-2 border-b border-hairline pb-4 lg:block">
           {chosen.map((line) => (
             <p key={line.item.id} className="flex justify-between gap-4">
-              <span>{`${String(line.quantity)} × ${line.item.name ?? ''}`}</span>
+              <span className="min-w-0">{`${String(line.quantity)} × ${line.item.name ?? ''}`}</span>
               <span className="tabular-nums">
                 {formatCents(lineCents(line))}
               </span>
@@ -405,8 +405,9 @@ function MenuRow({
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
     >
       {/* The price sits under the name, and the name block takes the free space and wraps its text, so a long name
-          wraps beside the stepper at standard text sizes and the stepper wraps below it at large ones. */}
-      <div className="flex min-h-11 flex-1 flex-col justify-center">
+          wraps beside the stepper at standard text sizes and the stepper wraps below it at large ones. max-w-full, not
+          min-w-0: the block still never gets narrower than its longest word, unless that word is wider than the row. */}
+      <div className="flex min-h-11 max-w-full flex-1 flex-col justify-center">
         <span id={nameId} className="text-headline">
           {item.name}
         </span>

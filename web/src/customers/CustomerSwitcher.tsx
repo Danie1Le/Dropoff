@@ -80,7 +80,8 @@ export function CustomerSwitcher() {
         <span aria-hidden="true" className={`${disc} text-footnote font-semibold`}>
           {initials(current.name)}
         </span>
-        <span className="font-semibold max-sm:sr-only">{current.name}</span>
+        {/* A long name is cut here to keep the header one row; the menu shows it whole. */}
+        <span className="max-w-56 truncate font-semibold max-sm:sr-only">{current.name}</span>
         <svg
           aria-hidden="true"
           viewBox="0 0 16 16"
@@ -109,11 +110,11 @@ export function CustomerSwitcher() {
                       switchCustomer(customer.id);
                       setOpen(false);
                     }}
-                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left ${menuRowPress} aria-[current=true]:font-semibold`}
+                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-left ${menuRowPress} aria-[current=true]:font-semibold`}
                   >
-                    {customer.name}
+                    <span className="min-w-0">{customer.name}</span>
                     {isCurrent && (
-                      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+                      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className="shrink-0">
                         <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" />
                       </svg>
                     )}

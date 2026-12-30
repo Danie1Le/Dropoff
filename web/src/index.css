@@ -152,8 +152,9 @@
     }
   }
 
+  /* A name or address with no spaces breaks where it would run out of its column (docs/web/DESIGN.md, Layout). */
   body {
-    @apply bg-canvas font-sans text-body text-ink antialiased;
+    @apply bg-canvas font-sans text-body break-words text-ink antialiased;
   }
 
   :focus-visible {

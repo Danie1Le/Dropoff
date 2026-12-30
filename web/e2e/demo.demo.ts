@@ -27,3 +27,25 @@ test('a visitor orders and watches it delivered within about 30 seconds', async 
   await page.reload();
   await expect(current.getByText('Delivered', { exact: true })).toBeVisible();
 });
+
+test('a customer with the longest name and address, with no spaces, fits a 320 px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.goto('./customers/new');
+  await page.getByLabel('Name').fill('N'.repeat(200));
+  await page.getByLabel('Address', { exact: true }).fill('A'.repeat(500));
+  await page.getByRole('button', { name: 'Place pin at map centre' }).click();
+  await page.getByRole('button', { name: 'Create customer', exact: true }).click();
+
+  await page.getByRole('link', { name: 'Congress Tacos' }).click();
+  await page.getByRole('button', { name: /^Customer N/ }).click();
+  await expect(page.getByRole('button', { name: /^N{200}$/ })).toBeVisible();
+  expect(await sideways()).toBe(0);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Add one Breakfast taco' }).click();
+  expect(await sideways()).toBe(0);
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await expect(page.getByText('A'.repeat(500))).toBeVisible();
+  expect(await sideways()).toBe(0);
+});
