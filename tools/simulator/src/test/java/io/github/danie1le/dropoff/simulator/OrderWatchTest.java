@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class OrderWatchTest {
 
-    private static final String CONNECTED = "CONNECTED\nversion:1.2\nheart-beat:0,0\n\n\0";
+    private static final String CONNECTED = "CONNECTED\nversion:1.2\nheart-beat:10000,10000\n\n\0";
     private static final String DISCONNECT = "DISCONNECT\n\n\0";
     private static final String CLOSE = "<close>";
 
@@ -91,6 +91,25 @@ class OrderWatchTest {
         watch.receive(frame.substring(20));
 
         assertThat(printed).contains("2026-11-08T12:00:05Z  STATUS    READY by MERCHANT");
+    }
+
+    @Test
+    void ignoresHeartbeatsBetweenFrames() {
+        api.orderStatuses.put(7L, "PLACED");
+        watch.start();
+        watch.receive(CONNECTED);
+
+        watch.receive("\n");
+        watch.receive("\n");
+        watch.receive(status("PICKED_UP"));
+        watch.receive("\n");
+
+        assertThat(printed)
+                .containsExactly(
+                        "Watching order 7. Ctrl+C to stop.",
+                        "Order 7 is PLACED.",
+                        "2026-11-08T12:20:00Z  STATUS    PICKED_UP by COURIER");
+        assertThat(watch.done()).isNotDone();
     }
 
     @Test

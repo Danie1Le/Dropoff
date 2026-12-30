@@ -1,8 +1,12 @@
 package io.github.danie1le.dropoff.order.internal;
 
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
@@ -20,10 +24,21 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     /** Clients only send small control frames such as {@code SUBSCRIBE}, so 8 KiB is plenty. */
     static final int MESSAGE_SIZE_LIMIT_BYTES = 8 * 1024;
 
-    private final StompClientGuard guard;
+    /**
+     * How often the broker sends a heartbeat, to a client that asks for them, and the shortest interval it expects from
+     * one. The web app (orderTopic.ts) and nginx's {@code /ws} timeout rely on hearing it this often. The broker drops a
+     * session after three of the client's intervals without a word, 90 s for the web app's 30 s, so a connection that
+     * died without closing doesn't keep its subscriptions.
+     */
+    static final Duration HEARTBEAT = Duration.ofSeconds(10);
 
-    WebSocketConfig(StompClientGuard guard) {
+    private final StompClientGuard guard;
+    private final TaskScheduler scheduler;
+
+    /** The scheduler is Spring's own for the message broker, and is lazy because that bean needs this configuration. */
+    WebSocketConfig(StompClientGuard guard, @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler scheduler) {
         this.guard = guard;
+        this.scheduler = scheduler;
     }
 
     @Override
@@ -33,7 +48,9 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");
+        registry.enableSimpleBroker("/topic")
+                .setHeartbeatValue(new long[] {HEARTBEAT.toMillis(), HEARTBEAT.toMillis()})
+                .setTaskScheduler(scheduler);
         // The outbound channel is a thread pool; without this, two STATUS messages for one session can swap places.
         registry.setPreservePublishOrder(true);
     }

@@ -75,7 +75,8 @@ function OrderTracking({ orderId }: { orderId: number }) {
       receive(message.type === 'LOCATION' ? { ...message, receivedAt: Date.now() } : message);
     },
     onConnection: setConnection,
-    onSubscribedAfterGap: () => void queryClient.invalidateQueries({ queryKey: orderQuery(orderId).queryKey }),
+    onSubscribedAfterGap: () =>
+      queryClient.invalidateQueries({ queryKey: orderQuery(orderId).queryKey }, { throwOnError: true }),
   });
   // The lines carry menu item ids only: their names, and the merchant's, come from the merchant's menu.
   const menu = useMenu(order.data?.merchantId ?? null);
