@@ -4,13 +4,19 @@ import { secondaryButton } from './buttons';
 
 /**
  * Catches an error while a page renders, so the page shows an error banner under the header instead of the whole app
- * going blank. The layout keys it by the address, so moving to another page tries again.
+ * going blank. The next `visit` (the location's key) tries again: the layout keys the boundary by the path only, so a
+ * change of page number keeps the list it is changing.
  */
-export class PageErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class PageErrorBoundary extends Component<{ children: ReactNode; visit: string }, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  override componentDidUpdate(previous: { visit: string }, { failed }: { failed: boolean }) {
+    // Only an error already on screen: one thrown by this very visit stays.
+    if (failed && this.state.failed && previous.visit !== this.props.visit) this.setState({ failed: false });
   }
 
   override render() {
