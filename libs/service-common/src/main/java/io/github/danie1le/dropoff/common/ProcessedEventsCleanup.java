@@ -11,9 +11,11 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps {@code processed_events} a bounded size (ticket #238): every hour it deletes the rows older than {@link #KEEP}.
  *
- * <p>A row is only needed while Kafka can still deliver its event. {@code order-events} and {@code courier-events} keep
- * a record for 7 days, or up to 14 when it is the first in its segment, and a row is written after its record. The
- * cutoff comes from the clock {@link ProcessedEvents} writes with, not the database's.
+ * <p>A row outlives its record in {@code order-events} or {@code courier-events}: those keep a record for 7 days, or up
+ * to 14 when it is the first in its segment, and the row is written after it. A dead-letter topic replayed by hand can
+ * send an event again later than that, so a handler must also be safe to run twice.
+ *
+ * <p>The cutoff comes from the clock {@link ProcessedEvents} writes with, not the database's.
  */
 @Component
 class ProcessedEventsCleanup {
