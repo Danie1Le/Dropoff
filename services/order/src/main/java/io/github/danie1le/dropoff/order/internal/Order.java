@@ -1,5 +1,6 @@
 package io.github.danie1le.dropoff.order.internal;
 
+import io.github.danie1le.dropoff.web.DomainException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -92,11 +93,21 @@ class Order {
         this.deliveryLng = deliveryAddress.lng();
         this.lines = new ArrayList<>(lines);
         lines.forEach(line -> line.belongTo(this));
-        this.totalCents = lines.stream().mapToLong(OrderLine::subtotalCents).reduce(0, Math::addExact);
+        this.totalCents = total(lines);
         this.idempotencyKey = idempotencyKey;
         this.requestHash = requestHash;
         this.createdAt = now;
         this.updatedAt = now;
+    }
+
+    /** Merchant limits prices, but a copy from before the limit can hold one that overflows the total. */
+    private static long total(List<OrderLine> lines) {
+        try {
+            return lines.stream().mapToLong(OrderLine::subtotalCents).reduce(0, Math::addExact);
+        } catch (ArithmeticException e) {
+            throw new DomainException(
+                    DomainException.Category.UNPROCESSABLE, "ORDER_TOTAL_TOO_LARGE", "The order's total is too large.");
+        }
     }
 
     long id() {

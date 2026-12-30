@@ -71,6 +71,14 @@ const PLACE_ERRORS = new Map([
   ['MENU_ITEM_UNKNOWN', { reload: true, sentence: MENU_CHANGED }],
   ['MENU_ITEM_WRONG_MERCHANT', { reload: true, sentence: MENU_CHANGED }],
   [
+    'ORDER_TOTAL_TOO_LARGE',
+    {
+      reload: false,
+      sentence:
+        "This order's total is too large. Take something off, then place it again.",
+    },
+  ],
+  [
     'CUSTOMER_UNKNOWN',
     {
       reload: false,
