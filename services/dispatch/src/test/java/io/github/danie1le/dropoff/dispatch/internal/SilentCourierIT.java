@@ -2,6 +2,10 @@ package io.github.danie1le.dropoff.dispatch.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.github.danie1le.dropoff.DispatchTestcontainers;
 import io.github.danie1le.dropoff.dispatch.DispatchFixtures;
@@ -27,6 +31,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -412,6 +417,33 @@ class SilentCourierIT {
         assertThat(courierOf(a.orderId())).containsExactly(a.courierId());
         assertThat(courierStatus(a.courierId())).isEqualTo(CourierStatus.BUSY);
         assertThat(courierStatus(next)).isEqualTo(CourierStatus.AVAILABLE);
+    }
+
+    /** No location can be saved while the database is down, so afterwards every courier looks silent. */
+    @Test
+    void afterADatabaseOutageACourierWhoSendsALocationInTimeKeepsTheOrder(@Autowired CourierAssignments assignments) {
+        CourierAssignments failingOnce = mock(CourierAssignments.class);
+        when(failingOnce.silentCouriers(any(), anyInt()))
+                .thenThrow(new DataAccessResourceFailureException("Postgres is down"))
+                .thenAnswer(call -> assignments.silentCouriers(call.getArgument(0), call.getArgument(1)));
+        SilentCourierJob throughTheOutage = new SilentCourierJob(failingOnce, couriers, clock);
+        Assigned back = assigned();
+        Assigned gone = assigned();
+        clock.advance(Duration.ofMinutes(6));
+        throughTheOutage.run();
+
+        throughTheOutage.run();
+        assertKept(back);
+        assertKept(gone);
+
+        clock.advance(Duration.ofMinutes(4));
+        couriers.moveTo(back.courierId(), AT_THE_SHOP);
+        clock.advance(Duration.ofMinutes(1));
+        throughTheOutage.run();
+
+        assertKept(back);
+        assertThat(orderStatus(gone.orderId())).isEqualTo("WAITING");
+        assertThat(courierStatus(gone.courierId())).isEqualTo(CourierStatus.OFFLINE);
     }
 
     @Test
