@@ -139,6 +139,8 @@ class DispatchMetricsIT {
                 .contains("dropoff_couriers{status=\"OFFLINE\"}")
                 .contains("dropoff_couriers{status=\"AVAILABLE\"}")
                 .contains("dropoff_couriers{status=\"BUSY\"}")
+                .contains("dropoff_unsent_events ")
+                .contains("dropoff_oldest_unsent_event_age_seconds ")
                 .contains("dropoff_dlt_messages_total{topic=\"order-events\"}");
     }
 

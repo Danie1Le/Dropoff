@@ -32,9 +32,15 @@ spring:
   modulith:
     events:
       # Outbox settings (ticket #42, ADR-0006): delete completed publications, retry outstanding ones on restart,
-      # and let Flyway (V1) own the event_publication table.
+      # and let Flyway (V1) own the event_publication table. While the service runs, UnsentEvents sends failed ones again.
       completion-mode: delete
       republish-outstanding-events-on-restart: true
+      # A crash or a lost database write can leave a publication in one of these statuses, where nothing sends it again
+      # (a RESUBMITTED one not even on restart). After 5 min, longer than any send takes, it counts as failed.
+      staleness:
+        processing: 5m
+        resubmitted: 5m
+        check-interval: 5m
       jdbc:
         schema-initialization:
           enabled: false

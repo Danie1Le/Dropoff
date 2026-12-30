@@ -95,6 +95,7 @@ PATCH bodies: an absent or null field means unchanged. To change a location, sen
 - JDBC event publication registry (`spring-modulith-starter-jdbc`).
 - `spring.modulith.events.completion-mode=delete`.
 - `spring.modulith.events.republish-outstanding-events-on-restart=true`.
+- While a service runs, failed sends at least 3 min old go out again every minute (ADR-0006, #237).
 - Schema initialization off. The `event_publication` table comes from a Flyway migration copied from the Modulith 2.1.2 PostgreSQL schema.
 
 ---

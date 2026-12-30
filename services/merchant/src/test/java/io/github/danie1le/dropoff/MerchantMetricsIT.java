@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
  * merchant-service on {@code /actuator/prometheus} (M6-1, ticket #34): request latency with histogram buckets, and the
- * dead-letter counter every service shares. It has no gauges or counters of its own.
+ * dead-letter counter and unsent-event gauges every service shares. It has no gauges or counters of its own.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,6 +35,8 @@ class MerchantMetricsIT {
         assertThat(result).hasStatusOk();
         assertThat(result.getResponse().getContentAsString())
                 .contains("http_server_requests_seconds_bucket{")
+                .contains("dropoff_unsent_events ")
+                .contains("dropoff_oldest_unsent_event_age_seconds ")
                 .contains("dropoff_dlt_messages_total{topic=\"merchants\"}");
     }
 }
