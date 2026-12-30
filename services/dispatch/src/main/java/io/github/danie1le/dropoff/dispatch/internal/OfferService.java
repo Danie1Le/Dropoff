@@ -116,8 +116,8 @@ class OfferService {
     }
 
     /**
-     * Declines the offer: the courier becomes AVAILABLE again and goes back in the geo set, then the order is
-     * dispatched to someone else. The new dispatch runs after the decline commits, in its own transaction, so a failed
+     * Declines the offer: the courier is freed ({@link CourierService#release}), then the order is dispatched to
+     * someone else. The new dispatch runs after the decline commits, in its own transaction, so a failed
      * dispatch cannot undo the decline; it is logged and the dispatch-again job retries the order.
      */
     OfferResponse decline(long courierId, long offerId) {

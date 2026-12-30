@@ -34,7 +34,8 @@ refresh the screenshot, run `ops/media/capture.ps1 -K6Only` on an idle machine.
 - **Orders:** placing an order is idempotent, each line keeps a snapshot of its price, and orders move through their
   statuses with path-scoped commands (`/merchants/{id}/orders/...`).
 - **Dispatch:** each ready order is offered to the nearest available courier, found with Redis geo queries. An offer
-  can be declined or time out, and reassignment then dispatches the order again.
+  can be declined or time out, and reassignment then dispatches the order again. A courier who becomes free is offered
+  the order in range that has waited longest.
 - **Events:** services talk through Kafka (`order-events`, `courier-events`, `courier-locations`, `merchants`,
   `menu-items`), with a transactional outbox, idempotent consumers, retries and dead-letter topics.
 - **Live tracking:** STOMP over WebSocket (`ws://localhost:8082/ws`) pushes order status and courier location.

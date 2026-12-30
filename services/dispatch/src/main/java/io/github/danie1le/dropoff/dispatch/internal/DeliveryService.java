@@ -78,8 +78,8 @@ class DeliveryService {
     }
 
     /**
-     * ASSIGNED or PICKED_UP becomes DONE, and the courier becomes AVAILABLE again and goes back in the geo set unless
-     * they hold another open order. Locks the courier before {@code dispatch_orders}, the lock order every dispatch
+     * ASSIGNED or PICKED_UP becomes DONE, and the courier is freed ({@link CourierService#release}) unless they hold
+     * another open order. Locks the courier before {@code dispatch_orders}, the lock order every dispatch
      * command uses. If the guard misses, the courier may have gone OFFLINE before dispatch heard of the pickup, and
      * {@link #takeBack} closes the order with them; it runs in its own transaction for the reason given on {@link
      * #pickedUp}.
