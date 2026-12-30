@@ -78,4 +78,5 @@ export default function (data) {
     tags: { ...LOAD, name: 'POST /orders' },
   });
   check(res, { 'order placed (201)': (r) => r.status === 201 });
+  return res;
 }
