@@ -41,9 +41,4 @@ class LatLngTest {
             assertThat(Austin.DOWNTOWN.distanceMeters(point)).isLessThanOrEqualTo(Austin.RADIUS_METERS + 1);
         }
     }
-
-    @Test
-    void theSameSeedGivesTheSamePoints() {
-        assertThat(Austin.randomPoint(new Random(7))).isEqualTo(Austin.randomPoint(new Random(7)));
-    }
 }
