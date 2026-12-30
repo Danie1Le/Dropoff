@@ -80,7 +80,7 @@ Lists are grouped rows on the raised ground, every screen leads with what it is 
 - **Content widths** (`index.css`, as `max-w-*`): `column` (42 rem) for a page's one column of controls (the menu, the Create customer form below 1024 px) and `list` (760 px) for a list read across (Your orders). The tracking page stacks by `two-columns` (55 rem) of its own content width.
 - **Spacing steps:** 4, 8, 12, 16, 24, 32, 48, 64 (Tailwind 1, 2, 3, 4, 6, 8, 12, 16). Nothing off the scale.
 - **Radius:** controls (buttons, fields, map controls) 10 px (`rounded-control`); panels (grouped lists, banners, the summary column, the map frame, the customer menu) 12 px (`rounded-panel`). Pills, the stepper's buttons and the initials disc are fully round.
-- **Long text:** names (200 characters) and addresses (500) wrap wherever they appear, breaking inside a word that is wider than its column, so no page scrolls sideways at 320 px. The one exception is the customer button, which cuts a name at 224 px; the customer menu shows it whole.
+- **Long text:** names (200 characters) and addresses (500) wrap wherever they appear, breaking inside a word that is wider than its column, so no page scrolls sideways at 320 px. The one exception is the customer button, which cuts a name at 160 px, 224 px from 768 px, to keep the header one row; the customer menu shows it whole.
 - **Large text:** everything is sized in rem. Rows grow taller, and the header and the order bar wrap instead of clipping at 200% text.
 
 ## Shell

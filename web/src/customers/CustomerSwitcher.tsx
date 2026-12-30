@@ -81,7 +81,7 @@ export function CustomerSwitcher() {
           {initials(current.name)}
         </span>
         {/* A long name is cut here to keep the header one row; the menu shows it whole. */}
-        <span className="max-w-56 truncate font-semibold max-sm:sr-only">{current.name}</span>
+        <span className="max-w-40 truncate font-semibold max-sm:sr-only md:max-w-56">{current.name}</span>
         <svg
           aria-hidden="true"
           viewBox="0 0 16 16"
