@@ -305,6 +305,7 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
   - OFFLINE with an open offer declines it.
   - OFFLINE while `ASSIGNED` publishes `CourierUnassigned`: `dispatch_orders` goes back to `WAITING`, and the order listener clears `courier_id`.
   - OFFLINE while `PICKED_UP` returns 409 `COURIER_HAS_ACTIVE_DELIVERY`.
+  - A job every 30 s does the same for a courier with an `ASSIGNED` order who has sent no location for 5 min: they become OFFLINE and the order is dispatched again. A picked-up order is never taken (#236).
 - Tests: ITs for each path.
 - Decisions: #3, #11, #14, #42.
 
