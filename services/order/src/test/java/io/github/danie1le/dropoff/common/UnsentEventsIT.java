@@ -154,9 +154,11 @@ class UnsentEventsIT {
         return event;
     }
 
+    /** Moves both dates: Spring Modulith sets the second one on a new row too, and staleness counts from it. */
     private void age(String interval) {
-        jdbc.sql("UPDATE event_publication SET publication_date = now() - ?::interval")
-                .param(interval)
+        jdbc.sql("UPDATE event_publication SET publication_date = now() - ?::interval,"
+                        + " last_resubmission_date = now() - ?::interval")
+                .params(interval, interval)
                 .update();
     }
 
