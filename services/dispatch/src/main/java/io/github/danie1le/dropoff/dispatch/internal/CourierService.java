@@ -64,7 +64,12 @@ class CourierService {
      */
     Courier changeStatus(long id, CourierStatus requested) {
         Changed changed = Objects.requireNonNull(transaction.execute(status -> changeAndRelease(id, requested)));
-        for (long orderId : changed.released()) {
+        dispatchAgain(changed.released());
+        return changed.courier();
+    }
+
+    private void dispatchAgain(List<Long> released) {
+        for (long orderId : released) {
             try {
                 dispatch.dispatch(orderId);
             } catch (RuntimeException e) {
@@ -75,7 +80,33 @@ class CourierService {
                         e);
             }
         }
-        return changed.courier();
+    }
+
+    /**
+     * Takes back the ASSIGNED orders of a courier who has sent no location since {@code cutoff}, as if they had gone
+     * OFFLINE, and dispatches them again after the commit (ticket #236). Does nothing if a location arrived meanwhile.
+     *
+     * <p>A picked-up order is never taken: a pickup still in flight is waited for and then seen. A courier who carries
+     * one stays BUSY with it and loses only the orders they have not picked up.
+     */
+    void takeBackIfSilent(long id, Instant cutoff) {
+        dispatchAgain(Objects.requireNonNull(transaction.execute(status -> releaseIfSilent(id, cutoff))));
+    }
+
+    private List<Long> releaseIfSilent(long id, Instant cutoff) {
+        Courier courier = lockedOrThrow(id);
+        if (!courier.silentSince(cutoff)) {
+            return List.of();
+        }
+        Instant now = DbClock.now(clock);
+        boolean carrying = assignments.hasActiveDelivery(id);
+        List<Long> released = assignments.releaseForOffline(id, now);
+        if (!carrying) {
+            courier.timeOut(now);
+            syncGeoIndex(courier);
+        }
+        log.info("Courier {} has sent no location since {}; took back orders {}", id, cutoff, released);
+        return released;
     }
 
     private record Changed(Courier courier, List<Long> released) {}
