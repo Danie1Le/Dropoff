@@ -1,8 +1,9 @@
 -- The checks of the crash test (docs/perf/crash-test.md), run by ops/perf/crash-test.sh once the services are stopped.
--- It expects the schemas order_db, dispatch_db and merchant_db (each service's tables) and three tables it loaded:
+-- It expects the schemas order_db, dispatch_db and merchant_db (each service's tables) and four tables it loaded:
 --   answered      the order ids k6 got a 201 for
---   records       every record on order-events and courier-events, with its headers as Kafka's console consumer prints them
+--   records       every record on the five event topics, with its headers as Kafka's console consumer prints them
 --   dead_letters  the number of records on the dead-letter topics
+--   floors        the least that must have happened; the counts of 201 answers and events are filled in here
 -- It fills `checks`. A count above 0 in any row but an `info` one is a failure.
 
 CREATE TABLE events AS
@@ -39,7 +40,8 @@ CREATE TABLE checks (n int GENERATED ALWAYS AS IDENTITY, kind text, what text, c
 INSERT INTO checks (kind, what, count) VALUES
 ('info', 'orders answered with 201', (SELECT count(*) FROM answered)),
 ('info', 'orders in order-service', (SELECT count(*) FROM order_db.orders)),
-('info', 'events published', (SELECT count(*) FROM events));
+('info', 'events on order-events and courier-events', (
+    SELECT count(*) FROM events WHERE topic IN ('order-events', 'courier-events')));
 INSERT INTO checks (kind, what, count) SELECT 'info', '  ' || type, count(*) FROM events GROUP BY type ORDER BY type;
 
 INSERT INTO checks (kind, what, count) VALUES
@@ -84,7 +86,8 @@ INSERT INTO checks (kind, what, count) VALUES
 -- Courier events are told apart by offer, since an order can be assigned again after a courier goes OFFLINE.
 ('applied twice', 'changes published as two events', (
     SELECT count(*) FROM (
-        SELECT FROM events GROUP BY type, order_id, offer_id HAVING count(DISTINCT event_id) > 1) r)),
+        SELECT FROM events WHERE topic IN ('order-events', 'courier-events')
+        GROUP BY type, order_id, offer_id HAVING count(DISTINCT event_id) > 1) r)),
 ('applied twice', 'orders with two open offers', (
     SELECT count(*) FROM (
         SELECT FROM dispatch_db.offers WHERE status = 'OFFERED' GROUP BY order_id HAVING count(*) > 1) r)),
@@ -103,3 +106,6 @@ INSERT INTO checks (kind, what, count) VALUES
 ('sent twice', 'event ids on a topic more than once', (
     SELECT coalesce(sum(times - 1), 0) FROM (
         SELECT count(*) AS times FROM events GROUP BY topic, event_id) r));
+
+UPDATE floors SET actual = (SELECT count(*) FROM answered) WHERE what = '201 answers';
+UPDATE floors SET actual = (SELECT count(*) FROM events WHERE type = what) WHERE actual IS NULL;

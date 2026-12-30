@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Crash test (docs/perf/crash-test.md): places orders while killing the services and the Kafka broker in turn, lets the
-# events drain, then counts the ones lost, sent twice or applied twice. Exits non-zero if any check fails. Run by hand,
-# never in CI.
+# events drain, then counts the ones lost, sent twice or applied twice. Exits non-zero if any check fails, or if too
+# little happened for the checks to mean anything. Run by hand, never in CI.
 #
 # Usage: ops/perf/crash-test.sh [--duration 10m] [--rate 10] [--no-build] [--dry-run]
-#   --duration  how long to place orders and kill services (90s, 10m); 2m is enough for a trial. The build, the start
-#               and the drain come on top.
+#   --duration  how long to place orders and kill services (90s, 10m). Use 5m for a trial: a shorter run can
+#               end before enough orders are delivered. The build, the start and the drain come on top.
 #   --rate      orders a second.
 #   --no-build  use the images tagged local as they are, instead of building the jars and those images first.
-#   --dry-run   print what would run, and stop. Needs no Docker.
+#   --dry-run   print what would run and the least that must happen, and stop. Needs no Docker.
 #
 # Every 25 s it kills the next of order, dispatch, merchant and Kafka (docker kill -s KILL) and starts it again 3 s
 # later. Docker must be running. The stack runs in its own Compose project, dropoff-crash-test, with
@@ -33,7 +33,7 @@ DRAIN_LIMIT=900
 while [ $# -gt 0 ]; do
     case "$1" in
         --duration) DURATION=$(seconds "${2:-}"); shift 2 ;;
-        --rate) RATE="${2:-}"; shift 2 ;;
+        --rate) RATE="${2:-}"; [ -n "$RATE" ] || usage_error "--rate needs a value"; shift 2 ;;
         --no-build) BUILD=false; shift ;;
         --dry-run) DRY_RUN=true; shift ;;
         -h | --help) usage; exit 0 ;;
@@ -51,11 +51,34 @@ kill_plan() {
     done
 }
 
+# What the run must reach, or its checks had too little to look at: "<what> <at least> <actual>" lines, separated by
+# tabs. The counts of answers and events (\N here) come from the database. Merchants need up to a minute to get an order
+# ready, so events count from the second minute. The event floors are far under the published run (5,286 READY, 165
+# assigned, 152 picked up, 136 delivered in 10 minutes), since Kafka and dispatch are down more often here.
+KILLS=0
+RESTARTS=0
+SIMULATOR_UP=0
+floors() {
+    local planned later=$((DURATION > 60 ? DURATION - 60 : 0))
+    planned=$(kill_plan | wc -l)
+    printf '%s\t%d\t%s\n' \
+        '201 answers' $((RATE * DURATION / 2)) '\N' \
+        'OrderReady' $((RATE * later / 2 + 1)) '\N' \
+        'CourierAssigned' $((later / 30 + 1)) '\N' \
+        'OrderPickedUp' $((later / 60 + 1)) '\N' \
+        'OrderDelivered' $((later / 60 + 1)) '\N' \
+        'kills' "$planned" "$KILLS" \
+        'restarts after a kill' "$planned" "$RESTARTS" \
+        'simulator running until the drain' 1 "$SIMULATOR_UP"
+}
+
 if $DRY_RUN; then
     echo "Compose project $PROJECT, build: $BUILD"
     echo "Load: $RATE orders a second for $DURATION s, about $((RATE * DURATION)) orders"
     echo "Kills, each down for $DOWN_FOR s:"
     kill_plan | sed 's/^\([0-9]*\) \(.*\)$/  at \1 s: \2/'
+    echo "At least:"
+    floors | awk -F '\t' '{ print "  " $1 ": " $2 }'
     echo "Then: stop the simulator, wait up to $DRAIN_LIMIT s for the events to drain, count, remove the project"
     exit 0
 fi
@@ -71,10 +94,14 @@ sql() {
     compose exec -T postgres psql -U dropoff -d "$database" -v ON_ERROR_STOP=1 -q "$@"
 }
 
+inspect() {
+    docker inspect -f "{{$2}}" "$(container "$1")"
+}
+
 wait_until_healthy() {
     local service end=$((SECONDS + 180))
     for service in "${ROTATION[@]}"; do
-        until [ "$(docker inspect -f '{{.State.Health.Status}}' "$(container "$service")")" = healthy ]; do
+        until [ "$(inspect "$service" .State.Health.Status)" = healthy ]; do
             [ "$SECONDS" -lt "$end" ] || die "$service did not become healthy again after its last kill"
             sleep 2
         done
@@ -111,19 +138,32 @@ drain() {
     return 1
 }
 
-# Every record of the two event topics, one "<topic> <headers> <value>" line each, separated by tabs.
-dump_events() {
-    compose exec -T kafka bash -s << 'DUMP'
-set -euo pipefail
-for topic in order-events courier-events; do
-    /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic "$topic" --from-beginning \
-        --timeout-ms 20000 --formatter-property print.headers=true < /dev/null 2> /dev/null \
-        | awk -v topic="$topic" '{ print topic "\t" $0 }'
-done
-DUMP
+# The sum of the earliest or latest offsets of the topics matching a pattern: offsets <pattern> <earliest|latest>
+offsets() {
+    compose exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic "$1" \
+        --time "$2" 2>> "$WORK/kafka-errors.log" \
+        | awk -F: 'NF == 3 { n += $3; rows++ } END { if (!rows) exit 1; print n }' \
+        || die "FAILED: could not read the $2 offsets of $1, see $WORK/kafka-errors.log"
+}
+
+# Writes every record of a topic to $WORK/<topic>.tsv, one "<headers> <value>" line each. The consumer can stop early
+# and still exit 0, so the lines must add up to the records the topic holds. None has been compacted away: Kafka never
+# compacts a partition's newest segment, and a run fills no more than that one.
+dump() {
+    local topic=$1 first last dumped
+    compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic "$topic" \
+        --from-beginning --timeout-ms 20000 --formatter-property print.headers=true \
+        > "$WORK/$topic.tsv" 2>> "$WORK/kafka-errors.log" \
+        || die "FAILED: could not dump $topic, see $WORK/kafka-errors.log"
+    first=$(offsets "$topic" earliest)
+    last=$(offsets "$topic" latest)
+    dumped=$(wc -l < "$WORK/$topic.tsv")
+    [ "$dumped" -eq $((last - first)) ] \
+        || die "FAILED: dumped $dumped of the $((last - first)) records on $topic, see $WORK/kafka-errors.log"
 }
 
 count_events() {
+    local database topic dead
     # The three service databases, readable side by side in the admin database.
     {
         echo 'CREATE EXTENSION postgres_fdw;'
@@ -135,13 +175,19 @@ count_events() {
         done
         echo 'CREATE TABLE answered (order_id bigint);
             CREATE TABLE records (topic text, headers text, value jsonb);
-            CREATE TABLE dead_letters (records bigint);'
+            CREATE TABLE dead_letters (records bigint);
+            CREATE TABLE floors (what text, at_least bigint, actual bigint);'
     } | sql dropoff
     sed -n 's/.*order-created \([0-9][0-9]*\).*/\1/p' "$WORK/k6.log" | sql dropoff -c 'COPY answered FROM STDIN'
-    # The quote is a character JSON never holds, so nothing in a value is taken for one.
-    dump_events | sql dropoff -c "COPY records FROM STDIN (FORMAT csv, DELIMITER E'\\t', QUOTE E'\\x01')"
-    compose exec -T kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic '.*\.DLT' \
-        | awk -F: '{ n += $3 } END { print n + 0 }' | sql dropoff -c 'COPY dead_letters FROM STDIN'
+    for topic in order-events courier-events courier-locations merchants menu-items; do
+        dump "$topic"
+        # The quote is a character JSON never holds, so nothing in a value is taken for one.
+        awk -v topic="$topic" '{ print topic "\t" $0 }' "$WORK/$topic.tsv" \
+            | sql dropoff -c "COPY records FROM STDIN (FORMAT csv, DELIMITER E'\\t', QUOTE E'\\x01')"
+    done
+    dead=$(offsets '.*\.DLT' latest)
+    echo "$dead" | sql dropoff -c 'COPY dead_letters FROM STDIN'
+    floors | sql dropoff -c 'COPY floors FROM STDIN'
     sql dropoff < ops/perf/crash-test-checks.sql
 }
 
@@ -165,17 +211,22 @@ until grep -q order-created "$WORK/k6.log"; do
     sleep 1
 done
 start=$SECONDS
-kills=0
 while read -r at service; do
     while [ $((SECONDS - start)) -lt "$at" ]; do sleep 1; done
+    # Killing a service that is still down would prove nothing.
+    [ "$(inspect "$service" .State.Health.Status)" = healthy ] || die "FAILED: $service was not healthy at $at s"
+    started=$(inspect "$service" .State.StartedAt)
     echo "  $at s: killing $service"
     docker kill -s KILL "$(container "$service")" > /dev/null
+    KILLS=$((KILLS + 1))
     sleep "$DOWN_FOR"
     docker start "$(container "$service")" > /dev/null
-    kills=$((kills + 1))
+    [ "$(inspect "$service" .State.StartedAt)" = "$started" ] || RESTARTS=$((RESTARTS + 1))
 done < <(kill_plan)
 wait "$load" || die "The load failed: $(tail -n 5 "$WORK/k6.log")"
 wait_until_healthy
+
+[ "$(inspect simulator .State.Running)" != true ] || SIMULATOR_UP=1
 
 echo "Draining"
 compose stop simulator
@@ -188,9 +239,12 @@ compose logs --no-color order dispatch merchant > "$WORK/services.log"
 echo "Counting"
 count_events
 sql dropoff -P footer=off -c 'SELECT kind, what, count FROM checks ORDER BY n'
-echo "Forced crashes: $kills. Redeliveries a consumer skipped: $(grep -c 'Skipped event' "$WORK/services.log" || true)."
+sql dropoff -P footer=off -c 'SELECT what AS "must reach", at_least, actual FROM floors'
+echo "Redeliveries a consumer skipped: $(grep -c 'Skipped event' "$WORK/services.log" || true)."
 echo "Logs: $WORK"
 failed=$(sql dropoff -At -c "SELECT count(*) FROM checks WHERE kind <> 'info' AND count > 0")
+short=$(sql dropoff -At -c 'SELECT count(*) FROM floors WHERE actual < at_least')
 $drained || die "FAILED: events were still moving $DRAIN_LIMIT s after the load ended"
 [ "$failed" = 0 ] || die "FAILED: $failed checks found events lost, sent twice or applied twice"
+[ "$short" = 0 ] || die "FAILED: too little happened to prove anything: $short of the counts above are too low"
 echo "PASSED: nothing lost, sent twice or applied twice"

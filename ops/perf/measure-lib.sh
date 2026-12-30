@@ -8,13 +8,19 @@ die() {
     exit 1
 }
 
-# Prints the comment at the top of the script as its help.
+# Prints the comment at the top of the script as its help. The scripts are in this folder and run from the repo root.
 usage() {
-    sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "$0"
+    sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "ops/perf/$(basename "$0")"
+}
+
+usage_error() {
+    { echo "$*"; echo; usage; } >&2
+    exit 2
 }
 
 # 90, 90s or 10m, in seconds.
 seconds() {
+    [ -n "$1" ] || usage_error "--duration needs a value"
     [[ "$1" =~ ^([1-9][0-9]{0,5})(s|m)?$ ]] || die "Not a duration: '$1' (use 90s or 10m)"
     if [ "${BASH_REMATCH[2]}" = m ]; then echo $((BASH_REMATCH[1] * 60)); else echo "${BASH_REMATCH[1]}"; fi
 }

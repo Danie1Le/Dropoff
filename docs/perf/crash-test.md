@@ -87,14 +87,19 @@ With Docker running, from the repo root (Git Bash on Windows):
 
 ```bash
 ops/perf/crash-test.sh                 # 10 minutes of load, then the drain and the counts
-ops/perf/crash-test.sh --duration 2m   # a short trial: one kill of each service and of Kafka
-ops/perf/crash-test.sh --dry-run       # what it would do; needs no Docker
+ops/perf/crash-test.sh --duration 5m   # a shorter trial
+ops/perf/crash-test.sh --dry-run       # what it would do, and the least that must happen; needs no Docker
 ```
 
 It builds the images (`--no-build` skips that), starts the stack in its own Compose project, `dropoff-crash-test`, with
 empty volumes, and removes it at the end, also after a failure or Ctrl+C. It prints one row per check in
-[Method](#method) and exits non-zero if any of them is above 0, or if the events never finish draining. The
-checks themselves are in `ops/perf/crash-test-checks.sql`.
+[Method](#method) and exits non-zero if any of them is above 0, if the events never finish draining, or if a
+topic could not be read in full. The checks themselves are in `ops/perf/crash-test-checks.sql`.
+
+It also fails when too little happened for the checks to mean anything. A second table sets the least each of these must
+reach beside what it reached: `201` answers, READY orders, courier assignments, pickups and deliveries (all scaled to the
+length of the run), the planned kills, a restart after each, and the simulator still running when the drain starts. The
+event floors are set low, from the run above, and may need adjusting after the first full run.
 
 **It has not had a full run yet.** The numbers on this page all come from the run of 2026-11-13. The script differs from
 that run in three ways:
