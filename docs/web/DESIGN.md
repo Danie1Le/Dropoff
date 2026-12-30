@@ -275,6 +275,11 @@ Fixed positions: the merchant square at the left end, the delivery pin at the ri
 
 The glyphs are 16 to 20 px and the line flexes, so the strip fits at 320 px.
 
+## Icon and link preview
+
+- **Icon** (`web/src/icon.svg`): a D with the delivery pin's round hole, in canvas on the merchant's ink square. In dark the two swap, as the tokens do; where a dark tab bar does not match the system theme, the D still stands out. It carries no signal: an icon is never live. The file repeats the ink and canvas values, since an icon cannot read `index.css`.
+- **Link preview** (`web/public-demo/link-preview.png`, 1200 x 630): the icon, the name and one sentence on the raised ground, beside a real screenshot of an order on its way. Only the demo build has it, with absolute addresses (`web/vite.config.ts`).
+
 ## Motion
 
 Quiet everywhere, with one orchestrated moment.
