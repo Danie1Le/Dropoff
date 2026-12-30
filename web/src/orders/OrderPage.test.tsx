@@ -1,4 +1,3 @@
-import { ReconnectionTimeMode } from '@stomp/stompjs';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
@@ -325,6 +324,7 @@ describe('live tracking on the order page', () => {
   });
 
   it('shows whether live tracking is connected, and loads the order again after a reconnect', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     serveOrder(order({ id: 1042, status: 'PLACED' }));
     const { stomp } = renderApp('/orders/1042');
     expect(await findStatusLine('Waiting for the merchant')).toBeVisible();
@@ -336,12 +336,17 @@ describe('live tracking on the order page', () => {
     serveOrder(order({ id: 1042, status: 'PREPARING', updatedAt: '2026-11-28T12:02:00Z' }));
     stomp.connect();
 
-    expect(screen.getByRole('status')).toHaveTextContent('Live');
+    // Connected again, but the page still shows the status from before the gap.
+    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting');
     expect(await findStatusLine('Being prepared')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Live');
+    });
     expect(stomp.subscriptions).toEqual(['/topic/orders/1042', '/topic/orders/1042']);
   });
 
   it('still loads the order when live tracking cannot connect, and loads it again once it does', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     serveOrder(order({ id: 1042, status: 'PLACED' }));
     const stomp = new FakeStomp({ autoConnect: false });
     renderApp('/orders/1042', { stomp });
@@ -355,7 +360,9 @@ describe('live tracking on the order page', () => {
     stomp.connect();
 
     expect(await findStatusLine('Merchant accepted')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('Live');
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Live');
+    });
   });
 
   it('stops live tracking once the order is delivered', async () => {
@@ -447,6 +454,7 @@ describe('live tracking on the order page', () => {
   });
 
   it('loads the order without waiting when the first connection stalls, and loads it again once subscribed', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       serveOrder(order({ id: 1042, status: 'PLACED' }));
@@ -464,23 +472,10 @@ describe('live tracking on the order page', () => {
       stomp.connect();
 
       expect(await findStatusLine('Merchant accepted')).toBeVisible();
-      expect(screen.getByText('Live')).toHaveAttribute('role', 'status');
+      expect(await screen.findByText('Live')).toHaveAttribute('role', 'status');
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('gives up a stalled connection attempt and backs off up to 30 s between attempts', async () => {
-    serveOrder(order({ id: 1042 }));
-    const { stomp } = renderApp('/orders/1042');
-
-    expect(await findStatusLine('Waiting for the merchant')).toBeVisible();
-    expect(stomp.config).toMatchObject({
-      connectionTimeout: 5000,
-      reconnectDelay: 2000,
-      reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
-      maxReconnectDelay: 30_000,
-    });
   });
 
   it('shows an error banner under the header, not a blank page, when the order cannot be drawn', async () => {

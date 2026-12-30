@@ -58,7 +58,10 @@ final class OrderWatch {
         return done;
     }
 
-    /** Sends {@code CONNECT}. Heart-beats are off ({@code 0,0}): the watch is short and runs on localhost. */
+    /**
+     * Sends {@code CONNECT}. Heart-beats are off ({@code 0,0}): the watch is short and runs on localhost. The broker
+     * then sends none, and does not wait for any, whatever it offers in {@code CONNECTED}.
+     */
     void start() {
         transport.send(StompFrame.of("CONNECT", "accept-version", "1.2", "host", host, "heart-beat", "0,0")
                 .encode());
