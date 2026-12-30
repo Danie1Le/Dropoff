@@ -14,10 +14,11 @@ ARG ALPINE_VERSION=3.24
 # (#36, amended); this one is about 60 MB. jdk.localedata and jdk.charsets are not used by our code today: they are a
 # safety net for a library that formats a non-English locale or opens a legacy charset.
 FROM eclipse-temurin:21-jdk-alpine-${ALPINE_VERSION} AS build
-ARG JAR
 WORKDIR /build
 RUN jlink --add-modules java.base,java.compiler,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.charsets,jdk.crypto.ec,jdk.jfr,jdk.localedata,jdk.management,jdk.naming.dns,jdk.net,jdk.unsupported,jdk.zipfs \
     --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output jre
+# Below jlink on purpose: an ARG above it would give each service its own copy of the same runtime layer to build.
+ARG JAR
 COPY build/libs/${JAR} application.jar
 RUN java -Djarmode=tools -jar application.jar extract --layers --launcher --destination extracted
 
