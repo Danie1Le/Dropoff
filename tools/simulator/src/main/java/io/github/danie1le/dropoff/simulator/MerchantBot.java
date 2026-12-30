@@ -12,7 +12,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * A merchant (ticket #33). It polls {@code GET /merchants/{id}/orders?status=PLACED} every 3 s, then steps each new
- * order through accept, start-preparing and ready, waiting a random 5–20 s before each step.
+ * order through accept, start-preparing and ready, waiting a random time before each step: 5–20 s in the demo, less in
+ * the {@link Smoke} test.
  */
 final class MerchantBot implements Bot {
 
@@ -26,6 +27,8 @@ final class MerchantBot implements Bot {
     private final DropoffApi api;
     private final Random random;
     private final Stats stats;
+    private final Duration minStepDelay;
+    private final Duration maxStepDelay;
 
     /** Orders in progress, by id, in the order they were first seen so a run is repeatable. */
     private final Map<Long, PendingStep> pending = new LinkedHashMap<>();
@@ -37,16 +40,23 @@ final class MerchantBot implements Bot {
     private record PendingStep(MerchantStep step, Instant dueAt) {}
 
     MerchantBot(long merchantId, DropoffApi api, Random random, Stats stats) {
+        this(merchantId, api, random, stats, MIN_STEP_DELAY, MAX_STEP_DELAY);
+    }
+
+    MerchantBot(
+            long merchantId, DropoffApi api, Random random, Stats stats, Duration minStepDelay, Duration maxStepDelay) {
         this.merchantId = merchantId;
         this.api = api;
         this.random = random;
         this.stats = stats;
+        this.minStepDelay = minStepDelay;
+        this.maxStepDelay = maxStepDelay;
     }
 
-    /** A random delay from 5 s to 20 s, both inclusive, to the millisecond. */
-    static Duration stepDelay(Random random) {
-        long spreadMillis = MAX_STEP_DELAY.minus(MIN_STEP_DELAY).toMillis();
-        return MIN_STEP_DELAY.plusMillis(random.nextInt((int) spreadMillis + 1));
+    /** A random delay from the shortest to the longest, both inclusive, to the millisecond. */
+    Duration stepDelay() {
+        long spreadMillis = maxStepDelay.minus(minStepDelay).toMillis();
+        return minStepDelay.plusMillis(random.nextInt((int) spreadMillis + 1));
     }
 
     @Override
@@ -68,7 +78,7 @@ final class MerchantBot implements Bot {
             return;
         }
         for (long orderId : placed) {
-            pending.computeIfAbsent(orderId, id -> new PendingStep(MerchantStep.ACCEPT, now.plus(stepDelay(random))));
+            pending.computeIfAbsent(orderId, id -> new PendingStep(MerchantStep.ACCEPT, now.plus(stepDelay())));
         }
     }
 
@@ -104,7 +114,7 @@ final class MerchantBot implements Bot {
                 stats.ordersReady++;
                 entries.remove();
             } else {
-                entry.setValue(new PendingStep(next, now.plus(stepDelay(random))));
+                entry.setValue(new PendingStep(next, now.plus(stepDelay())));
             }
         }
     }
