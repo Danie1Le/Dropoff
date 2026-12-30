@@ -114,6 +114,7 @@ describe('order page', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Order not found' })).toBeVisible();
     expect(document.title).toBe('Order not found · Dropoff');
+    expect(screen.getByText(/There is nothing at this address\./)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Browse merchants' })).toHaveAttribute('href', '/');
   });
 

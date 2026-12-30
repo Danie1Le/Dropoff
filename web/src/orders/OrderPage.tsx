@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import type { Order } from '../api/clients';
 import { problemOf } from '../api/request';
 import { useCustomers } from '../customers/customerStore';
+import { DEMO } from '../demo/mode';
 import { useMenu, type Menu } from '../merchants/useMenu';
 import { NotFoundPage } from '../NotFoundPage';
 import { routeId } from '../routeId';
@@ -29,9 +30,19 @@ const CANCEL_MESSAGE_GRACE_MS = 15_000;
  */
 export function OrderPage() {
   const orderId = routeId(useParams().id);
-  if (orderId === null) return <NotFoundPage heading="Order not found" />;
+  if (orderId === null) return <OrderNotFound />;
   // Keyed by the id, so moving to another order starts its tracking afresh instead of folding in the last one's.
   return <OrderTracking key={orderId} orderId={orderId} />;
+}
+
+/** No order at this address. In the demo that is often a link shared from another browser, so it says why. */
+function OrderNotFound() {
+  return (
+    <NotFoundPage
+      heading="Order not found"
+      reason={DEMO ? 'Demo orders live only in the browser that placed them.' : undefined}
+    />
+  );
 }
 
 /**
@@ -80,7 +91,7 @@ function OrderTracking({ orderId }: { orderId: number }) {
   // The lines carry menu item ids only: their names, and the merchant's, come from the merchant's menu.
   const menu = useMenu(order.data?.merchantId ?? null);
 
-  if (notFound) return <NotFoundPage heading="Order not found" />;
+  if (notFound) return <OrderNotFound />;
   const heading = `Order ${String(orderId)}`;
   // At regular width the status and details take the left 5/12 and the map the right 7/12, sticky; below 880 px of
   // the page's own width (so also at 200% text) they stack, the map after the status (docs/web/DESIGN.md, Order
