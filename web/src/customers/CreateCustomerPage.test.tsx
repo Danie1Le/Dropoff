@@ -90,6 +90,20 @@ describe('create customer', () => {
     expect(body?.lng).toBeCloseTo(-97.7431 + 0.034, 2);
   });
 
+  it('saves a pin placed on the next copy of the world map with its real longitude', async () => {
+    const bodies = serveCreatedCustomer();
+    const { user } = renderApp('/customers/new');
+
+    await fillDetails(user);
+    // The world is 256 px wide at zoom 0 and doubles with each zoom; the map opens at zoom 11.
+    clickMap({ clientX: INSIDE.clientX - 256 * 2 ** 11, clientY: 0 });
+    await user.click(screen.getByRole('button', { name: 'Create customer' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Merchants' });
+    const [body] = bodies as { lng: number }[];
+    expect(body?.lng).toBeCloseTo(-97.7431 + 0.034, 2);
+  });
+
   it('keeps the pin where it was and says why when the map is clicked outside the demo area', async () => {
     const { user } = renderApp('/customers/new');
 

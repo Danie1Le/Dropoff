@@ -25,7 +25,8 @@ const FALLBACK_ZOOM = 11;
 export function useLeafletMap() {
   const [map, setMap] = useState<L.Map | null>(null);
   const ref = useCallback((element: HTMLDivElement) => {
-    const created = L.map(element).setView(DEMO_AREA.center, FALLBACK_ZOOM);
+    // Panned onto the next copy of the world, the map jumps back to the first, where its markers and circle are.
+    const created = L.map(element, { worldCopyJump: true }).setView(DEMO_AREA.center, FALLBACK_ZOOM);
     created.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     L.tileLayer(TILE_URL, {
       attribution: TILE_ATTRIBUTION,
