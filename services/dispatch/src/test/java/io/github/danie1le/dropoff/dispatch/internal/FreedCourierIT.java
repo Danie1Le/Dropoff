@@ -1,9 +1,12 @@
 package io.github.danie1le.dropoff.dispatch.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.danie1le.dropoff.DispatchTestcontainers;
 import io.github.danie1le.dropoff.dispatch.DispatchFixtures;
+import io.github.danie1le.dropoff.web.DomainException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,6 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class FreedCourierIT {
 
     private final DispatchService dispatch;
+    private final DispatchAgainJob job;
     private final DeliveryService delivery;
     private final OfferService offers;
     private final CourierService couriers;
@@ -45,6 +49,7 @@ class FreedCourierIT {
 
     FreedCourierIT(
             @Autowired DispatchService dispatch,
+            @Autowired DispatchAgainJob job,
             @Autowired DeliveryService delivery,
             @Autowired OfferService offers,
             @Autowired CourierService couriers,
@@ -52,6 +57,7 @@ class FreedCourierIT {
             @Autowired JdbcClient jdbc,
             @Autowired TransactionTemplate transaction) {
         this.dispatch = dispatch;
+        this.job = job;
         this.delivery = delivery;
         this.offers = offers;
         this.couriers = couriers;
@@ -358,6 +364,134 @@ class FreedCourierIT {
             release.countDown();
             executor.shutdownNow();
         }
+    }
+
+    /** Runs {@code action} while the database refuses every offer of {@code orderId}, so the freed courier's offer fails. */
+    private void whileOffersFail(long orderId, Runnable action) {
+        jdbc.sql("ALTER TABLE offers ADD CONSTRAINT test_refuses_offers CHECK (order_id <> " + orderId + ")")
+                .update();
+        try {
+            action.run();
+        } finally {
+            jdbc.sql("ALTER TABLE offers DROP CONSTRAINT test_refuses_offers").update();
+        }
+    }
+
+    @Test
+    void aDeliveryCommitsWhenOfferingTheNextOrderFails() {
+        Offered done = carrying();
+        long waiting = orderWaiting(30);
+
+        whileOffersFail(waiting, () -> delivery.delivered(done.orderId(), done.courierId()));
+
+        assertThat(dispatchStatus(done.orderId())).isEqualTo("DONE");
+        assertThat(dispatchStatus(waiting)).isEqualTo("WAITING");
+        assertBackInThePool(done.courierId());
+
+        job.run();
+
+        assertOfferedOnly(done.courierId(), waiting);
+    }
+
+    @Test
+    void aDeclineCommitsWhenOfferingTheNextOrderFails() {
+        Offered declined = offered(60);
+        long waiting = orderWaiting(30);
+
+        whileOffersFail(waiting, () -> offers.decline(declined.courierId(), declined.offerId()));
+
+        assertThat(offerStatus(declined.offerId())).isEqualTo("DECLINED");
+        assertBackInThePool(declined.courierId());
+    }
+
+    @Test
+    void goingAvailableCommitsWhenOfferingTheNextOrderFails() {
+        long courier = offlineCourier();
+        long waiting = orderWaiting(30);
+
+        whileOffersFail(waiting, () -> couriers.changeStatus(courier, CourierStatus.AVAILABLE));
+
+        assertBackInThePool(courier);
+    }
+
+    @Test
+    void goingAvailableAgainWithTheOfferStillOpenGivesTheSameAnswer() {
+        long courier = offlineCourier();
+        long waiting = orderWaiting(30);
+        couriers.changeStatus(courier, CourierStatus.AVAILABLE);
+
+        assertThat(couriers.changeStatus(courier, CourierStatus.AVAILABLE).status())
+                .isEqualTo(CourierStatus.BUSY);
+
+        assertOfferedOnly(courier, waiting);
+    }
+
+    @Test
+    void goingAvailableWithADeliveryIsStillRefused() {
+        Offered o = carrying();
+
+        assertThatThrownBy(() -> couriers.changeStatus(o.courierId(), CourierStatus.AVAILABLE))
+                .isInstanceOfSatisfying(
+                        DomainException.class, e -> assertThat(e.code()).isEqualTo("COURIER_BUSY"));
+    }
+
+    /**
+     * The courier who picked the order up went OFFLINE before dispatch heard of it, so it is WAITING again. It is offered
+     * to a freed courier in a transaction that commits while the late pickup waits for the order's row.
+     */
+    @Test
+    void aLatePickupFreesACourierWhoWasOfferedTheOrderMeanwhile() throws Exception {
+        Offered carried = offered(30);
+        offers.accept(carried.courierId(), carried.offerId());
+        couriers.changeStatus(carried.courierId(), CourierStatus.OFFLINE);
+        long freed = offlineCourier();
+        CountDownLatch offerSent = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> pull = executor.submit(() -> transaction.executeWithoutResult(status -> {
+                couriers.changeStatus(freed, CourierStatus.AVAILABLE);
+                offerSent.countDown();
+                await().atMost(Duration.ofSeconds(10)).until(this::someoneWaitsOnDispatchOrders);
+            }));
+            assertThat(offerSent.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<?> pickup = executor.submit(() -> delivery.pickedUp(carried.orderId(), carried.courierId()));
+            pull.get(20, TimeUnit.SECONDS);
+            pickup.get(20, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(dispatchStatus(carried.orderId())).isEqualTo("PICKED_UP");
+        assertThat(courierStatus(carried.courierId())).isEqualTo("BUSY");
+        assertThat(jdbc.sql("SELECT status FROM offers WHERE order_id = ? AND courier_id = ?")
+                        .params(carried.orderId(), freed)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("WITHDRAWN");
+        assertThat(openOffersTo(freed)).isEmpty();
+        assertThat(courierStatus(freed)).isEqualTo("AVAILABLE");
+    }
+
+    /** Whether a session is blocked on a row lock in a statement on {@code dispatch_orders}. */
+    private boolean someoneWaitsOnDispatchOrders() {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                        + " AND query LIKE '%dispatch_orders%' AND pid <> pg_backend_pid())")
+                .query(Boolean.class)
+                .single();
+    }
+
+    private String dispatchStatus(long orderId) {
+        return jdbc.sql("SELECT status FROM dispatch_orders WHERE order_id = ?")
+                .param(orderId)
+                .query(String.class)
+                .single();
+    }
+
+    private String offerStatus(long offerId) {
+        return jdbc.sql("SELECT status FROM offers WHERE id = ?")
+                .param(offerId)
+                .query(String.class)
+                .single();
     }
 
     /** Runs both on their own threads, released at the same moment, and rethrows what either threw. */
