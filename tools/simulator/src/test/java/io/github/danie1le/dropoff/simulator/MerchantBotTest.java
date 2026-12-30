@@ -63,10 +63,10 @@ class MerchantBotTest {
 
     @Test
     void delaysStayBetweenFiveAndTwentySeconds() {
-        Random random = new Random(42);
+        MerchantBot bot = new MerchantBot(MERCHANT, api, new Random(42), new Stats());
 
         for (int i = 0; i < 1_000; i++) {
-            assertThat(MerchantBot.stepDelay(random)).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(20));
+            assertThat(bot.stepDelay()).isBetween(Duration.ofSeconds(5), Duration.ofSeconds(20));
         }
     }
 

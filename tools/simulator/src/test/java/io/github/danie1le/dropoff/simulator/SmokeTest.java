@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -199,6 +200,19 @@ class SmokeTest {
 
         assertThat(smoke.finished()).isTrue();
         assertThat(smoke.passed()).isFalse();
+    }
+
+    @Test
+    void itsMerchantsWaitAtMostOneSecondBeforeEachStep() {
+        api.placedOrders.put(1L, new ArrayDeque<>(List.of(List.of(50L))));
+        Smoke smoke = smoke(1);
+
+        for (int s = 0; s <= 3; s++) {
+            smoke.tick(T0.plusSeconds(s));
+        }
+
+        // Seen at 0 s, then one step a second at the latest; the demo's merchants take 15 s or more.
+        assertThat(api.calls).containsSubsequence("ACCEPT 1 50", "START_PREPARING 1 50", "READY 1 50");
     }
 
     @Test
