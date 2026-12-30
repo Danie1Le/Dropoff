@@ -129,6 +129,16 @@ export function addCustomer(customer: RememberedCustomer) {
   write({ customers: [...read().customers.filter((c) => c.id !== customer.id), customer], currentId: customer.id });
 }
 
+/**
+ * Gives the customer remembered with this id and name their address, when they were remembered before the address was
+ * kept. The others, their order and the current customer stay as they are.
+ */
+export function fillInAddress({ id, name, address }: Required<RememberedCustomer>) {
+  const { customers, currentId } = read();
+  const lacksIt = (c: RememberedCustomer) => c.id === id && c.name === name && c.address === undefined;
+  if (customers.some(lacksIt)) write({ customers: customers.map((c) => (lacksIt(c) ? { ...c, address } : c)), currentId });
+}
+
 /** The customers created in this browser, oldest first, read outside React. */
 export function readCustomers(): RememberedCustomer[] {
   return read().customers;
