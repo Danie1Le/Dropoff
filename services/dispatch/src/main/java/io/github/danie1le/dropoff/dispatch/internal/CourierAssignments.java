@@ -32,6 +32,16 @@ class CourierAssignments {
     /** An open offer that going OFFLINE closed, and how it closed. */
     private record Closed(long orderId, OfferStatus status) {}
 
+    /** Whether the courier has an offer they can still answer. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean hasOpenOffer(long courierId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM offers WHERE courier_id = ? AND status = 'OFFERED'"
+                        + " AND expires_at > now())")
+                .param(courierId)
+                .query(Boolean.class)
+                .single();
+    }
+
     /**
      * Whether the courier has picked up an order that is not delivered yet. Locks the courier's open {@code
      * dispatch_orders} rows first, so a pickup still in flight is waited for and then seen, not missed (ticket #85).

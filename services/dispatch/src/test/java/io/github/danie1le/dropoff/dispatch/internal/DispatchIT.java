@@ -299,13 +299,14 @@ class DispatchIT {
 
     @Test
     void theJobDispatchesAWaitingOrderOnceACourierComesIntoRange() {
-        long courier = courierAt(30.2680, -97.7431);
+        long courier = availableCourierAt(30.40, -97.74);
         long orderId = waitingOrder();
 
         job.run();
         assertThat(openOffers(orderId)).isEmpty();
 
-        couriers.changeStatus(courier, CourierStatus.AVAILABLE);
+        couriers.moveTo(courier, new Position(30.2680, -97.7431));
+        assertThat(openOffers(orderId)).isEmpty();
         job.run();
 
         assertThat(openOffers(orderId)).containsExactly(courier);

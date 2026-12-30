@@ -96,7 +96,7 @@ export interface paths {
         head?: never;
         /**
          * Go available or offline
-         * @description Only AVAILABLE and OFFLINE can be requested; BUSY is set by the system when the courier accepts an offer.
+         * @description Only AVAILABLE and OFFLINE can be requested; BUSY is set by the system when the courier is offered an order. Going AVAILABLE answers BUSY when a waiting order was offered straight away, and so does asking again while that offer is open: read offers/current next.
          */
         patch: operations["changeStatus"];
         trace?: never;

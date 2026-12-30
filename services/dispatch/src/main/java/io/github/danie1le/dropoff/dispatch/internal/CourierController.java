@@ -62,7 +62,7 @@ class CourierController {
     @Operation(
             summary = "Go available or offline",
             description =
-                    "Only AVAILABLE and OFFLINE can be requested; BUSY is set by the system when the courier accepts an offer.")
+                    "Only AVAILABLE and OFFLINE can be requested; BUSY is set by the system when the courier is offered an order. Going AVAILABLE answers BUSY when a waiting order was offered straight away, and so does asking again while that offer is open: read offers/current next.")
     @PatchMapping("/{id}/status")
     CourierResponse changeStatus(@PathVariable long id, @Valid @RequestBody ChangeStatus request) {
         return CourierResponse.of(service.changeStatus(id, request.requested()));
