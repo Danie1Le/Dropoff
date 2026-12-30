@@ -185,7 +185,9 @@ function MerchantMenu({
   function keyFor(body: PlaceOrder) {
     const text = JSON.stringify(body);
     if (attempt.current?.body !== text) {
-      attempt.current = { body: text, key: crypto.randomUUID() };
+      // 128 random bits. Not crypto.randomUUID, which browsers offer only over https and on localhost.
+      const key = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      attempt.current = { body: text, key };
       saveAttempt(merchantId, attempt.current);
     }
     return attempt.current.key;
