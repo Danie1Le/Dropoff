@@ -41,13 +41,16 @@ class DispatchService {
     static final Duration OFFER_TTL = Duration.ofSeconds(30);
 
     /**
-     * Kilometres from an order's pickup to {@code (:lat, :lng)}: the haversine formula with the earth radius Redis uses,
+     * SQL for the kilometres from an order's pickup to a point: the haversine formula with the earth radius Redis uses,
      * so this and {@code GEOSEARCH} agree on who is in range. {@code least} keeps rounding from pushing {@code asin}
      * past 1.
      */
-    private static final String PICKUP_DISTANCE_KM = "2 * 6372.797560856 * asin(least(1, sqrt("
-            + "power(sin(radians(d.pickup_lat - :lat) / 2), 2) + cos(radians(:lat)) * cos(radians(d.pickup_lat))"
-            + " * power(sin(radians(d.pickup_lng - :lng) / 2), 2))))";
+    private static String pickupDistanceKm(String lat, String lng) {
+        return ("2 * 6372.797560856 * asin(least(1, sqrt("
+                        + "power(sin(radians(d.pickup_lat - %1$s) / 2), 2) + cos(radians(%1$s)) * cos(radians(d.pickup_lat))"
+                        + " * power(sin(radians(d.pickup_lng - %2$s) / 2), 2))))")
+                .formatted(lat, lng);
+    }
 
     private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
@@ -99,12 +102,14 @@ class DispatchService {
     }
 
     /**
-     * Dispatches the oldest WAITING order that has no open offer and is not in {@code tried} (decision #14). The row is
-     * locked with {@code SKIP LOCKED}, so concurrent runs and the listener each take a different order.
+     * Dispatches the oldest WAITING order that has no open offer, is not in {@code tried} and has a courier who can take
+     * it: AVAILABLE, within {@link #RADIUS} and not offered it in the last {@link CandidateSelection#EXCLUSION_WINDOW}
+     * (decision #14, ticket #235). Orders nobody can take are never picked, however many there are. The row is locked
+     * with {@code SKIP LOCKED}, so concurrent runs and the listener each take a different order.
      *
-     * <p>The picked id is added to {@code tried} before dispatching, so if dispatching throws (and rolls back) the caller
-     * still knows which order failed, and the next call steps past it. An order with no courier in range is also
-     * stepped past.
+     * <p>The picked id is added to {@code tried} before dispatching and taken out once an offer is sent, so if
+     * dispatching throws (and rolls back) the caller still knows which order failed. The next call steps past it, and
+     * past one that got no offer because the geo set disagreed or its couriers were taken meanwhile.
      *
      * @return whether an order was picked; {@code false} means none is left
      */
@@ -112,10 +117,16 @@ class DispatchService {
     boolean dispatchNextWaiting(Set<Long> tried) {
         String skipTried = tried.isEmpty() ? "" : " AND d.order_id NOT IN (:tried)";
         JdbcClient.StatementSpec select = jdbc.sql("SELECT d.order_id, d.pickup_lat, d.pickup_lng"
-                + " FROM dispatch_orders d WHERE d.status = 'WAITING'"
-                + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.status = 'OFFERED')"
-                + skipTried
-                + " ORDER BY d.ready_at, d.order_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED");
+                        + " FROM dispatch_orders d WHERE d.status = 'WAITING'"
+                        + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.status = 'OFFERED')"
+                        + " AND EXISTS (SELECT 1 FROM couriers c WHERE c.status = 'AVAILABLE'"
+                        + " AND " + pickupDistanceKm("c.last_lat", "c.last_lng") + " <= :radiusKm"
+                        + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id AND o.courier_id = c.id"
+                        + " AND o.offered_at > :cutoff))"
+                        + skipTried
+                        + " ORDER BY d.ready_at, d.order_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED")
+                .param("radiusKm", RADIUS.getValue())
+                .param("cutoff", Timestamp.from(DbClock.now(clock).minus(CandidateSelection.EXCLUSION_WINDOW)));
         if (!tried.isEmpty()) {
             select = select.param("tried", List.copyOf(tried));
         }
@@ -126,7 +137,9 @@ class DispatchService {
             return false;
         }
         tried.add(next.get().orderId());
-        offerToNearest(next.get().orderId(), next.get().pickup());
+        if (offerToNearest(next.get().orderId(), next.get().pickup())) {
+            tried.remove(next.get().orderId());
+        }
         return true;
     }
 
@@ -162,7 +175,7 @@ class DispatchService {
     private boolean tryOfferOldestWaiting(long courierId, Position position, Instant now) {
         while (true) {
             Optional<Long> oldest = jdbc.sql("SELECT d.order_id FROM dispatch_orders d WHERE d.status = 'WAITING'"
-                            + " AND " + PICKUP_DISTANCE_KM + " <= :radiusKm"
+                            + " AND " + pickupDistanceKm(":lat", ":lng") + " <= :radiusKm"
                             + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id"
                             + " AND (o.status = 'OFFERED' OR (o.courier_id = :courierId AND o.offered_at > :cutoff)))"
                             + " ORDER BY d.ready_at, d.order_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED")
