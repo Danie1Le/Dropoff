@@ -82,6 +82,12 @@ class CourierService {
 
     private Changed changeAndRelease(long id, CourierStatus requested) {
         Courier courier = lockedOrThrow(id);
+        // A client that lost the answer to going AVAILABLE asks again; it gets the same answer, not a 409.
+        if (requested == CourierStatus.AVAILABLE
+                && courier.status() == CourierStatus.BUSY
+                && assignments.hasOpenOffer(id)) {
+            return new Changed(courier, List.of());
+        }
         Instant now = DbClock.now(clock);
         boolean offline = requested == CourierStatus.OFFLINE;
         boolean wasOffline = courier.status() == CourierStatus.OFFLINE;
