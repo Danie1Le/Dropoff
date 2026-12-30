@@ -78,4 +78,38 @@ Every lost and duplicated check was 0.
   on.
 - Only 165 courier events flowed, and the merchant kills exercised no events.
 - "Applied once" means at-least-once delivery plus duplicate skipping, not Kafka transactions.
-- The load and crash scripts used for this run are not in the repo; the setup and method above describe them.
+- The load and crash scripts used for this run are not in the repo; the setup and method above describe them. The script
+  below was written from that description afterwards.
+
+## Run it again
+
+With Docker running, from the repo root (Git Bash on Windows):
+
+```bash
+ops/perf/crash-test.sh                 # 10 minutes of load, then the drain and the counts
+ops/perf/crash-test.sh --duration 5m   # a shorter trial, with 10 kills, 1 of them of Kafka
+ops/perf/crash-test.sh --dry-run       # what it would do, and the least that must happen; needs no Docker
+```
+
+It builds the images (`--no-build` skips that), starts the stack in its own Compose project, `dropoff-crash-test`, with
+empty volumes, and removes it at the end, also after a failure or Ctrl+C. It prints one row per check in
+[Method](#method) and exits non-zero if any of them is above 0, if the events never finish draining, or if a
+topic could not be read in full. The checks themselves are in `ops/perf/crash-test-checks.sql`.
+
+It also fails when too little happened for the checks to mean anything. A second table sets the least each of these must
+reach beside what it reached: `201` answers, READY orders, courier assignments, pickups and deliveries (all scaled to the
+length of the run), the planned kills, a restart after each, and the simulator still running when the drain starts. The
+floors for courier events are a quarter of what the run above reached, and may need adjusting after the first full run.
+
+It kills in rounds of ten: order, dispatch, merchant, three times over, then Kafka. In 10 minutes that makes the 20 kills
+of the run above, 6 of each service and 2 of Kafka. Only those counts were recorded, not the order of the kills, so the
+order here is a choice. A run under about 4 minutes has no time for a whole round: it never kills Kafka, and says so.
+
+**It has not had a full run yet.** The numbers on this page all come from the run of 2026-11-13. The script differs from
+that run in two ways:
+
+- k6 runs in its container on the Compose network, not on the host.
+- An order may be accepted a second time after its first courier was unassigned.
+
+As in that run, the same event id on a topic more than once is a failure. It has a row of its own, `sent twice`, apart from
+the `applied twice` rows: the outbox may send an event again after a crash, and the consumer then skips the repeat.

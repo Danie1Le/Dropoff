@@ -1,0 +1,18 @@
+# Added to compose.yaml by the measurement scripts (measure-lib.sh). No service is published on the host, so a
+# measurement can run beside another stack without a port clash.
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  merchant:
+    ports: !reset []
+  order:
+    ports: !reset []
+  dispatch:
+    ports: !reset []
+  # Faster couriers than the demo's 30 km/h, so more orders finish during a crash test.
+  simulator:
+    command: ["demo", "--speed-kmh", "200"]
