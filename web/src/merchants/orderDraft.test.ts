@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forgetDraft, saveAttempt, savedAttempt, savedQuantities, saveQuantities } from './orderDraft';
+import { forgetDraft, saveAttempt, savedAttempt, savedQuantities, saveQuantities, startDraft } from './orderDraft';
 
 const ATTEMPT = { body: '{"customerId":5}', key: '9dbbf48e-fd2a-41c7-b8cc-b602d3e1a6ea' };
 
@@ -26,6 +26,16 @@ describe('order draft', () => {
     expect(savedAttempt(1)).toEqual(ATTEMPT);
     saveAttempt(1, { ...ATTEMPT, key: 'other' });
     expect(savedQuantities(1)).toEqual({ 11: 2 });
+  });
+
+  it('starts a new draft in place of the old one, without its attempt', () => {
+    saveQuantities(1, { 11: 1, 12: 3 });
+    saveAttempt(1, ATTEMPT);
+
+    startDraft(1, { 11: 2 });
+
+    expect(savedQuantities(1)).toEqual({ 11: 2 });
+    expect(savedAttempt(1)).toBeNull();
   });
 
   it('drops stored quantities that are not whole numbers from 0 to 999', () => {
