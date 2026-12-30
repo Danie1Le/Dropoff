@@ -682,7 +682,7 @@ const TABLES = [
   { name: 'processed_events', mod: 'common', ms: 'M5', cols: [['consumer_group', '', 'pk'], ['event_id', 'UUID', 'pk'], ['processed_at', 'TIMESTAMPTZ']], note: 'Consumer dedupe per consumer group; each service keeps its own after the split.' },
   { name: 'merchant_copies', mod: 'order', ms: 'M5', cols: [['merchant_id', 'BIGINT', 'pk'], ['name, address', ''], ['open', 'BOOLEAN'], ['lat, lng', 'pickup location']], note: 'Local copy fed by MerchantChanged on a compacted topic keyed by merchantId (ADR-0007).' },
   { name: 'menu_item_copies', mod: 'order', ms: 'M5', cols: [['menu_item_id', 'BIGINT', 'pk'], ['merchant_id', ''], ['name', ''], ['price_cents', 'BIGINT ≥ 0'], ['available', 'BOOLEAN']], note: 'Local copy fed by MenuItemChanged on a compacted topic keyed by menuItemId (ADR-0007). No foreign keys.' },
-  { name: 'event_publication', mod: 'common', ms: 'M2', cols: [['(Modulith 2.1.2 schema)', 'Flyway copy of the PostgreSQL DDL']], note: 'Spring Modulith JDBC registry = the outbox (ADR-0006). completion-mode=delete; republish on restart.' },
+  { name: 'event_publication', mod: 'common', ms: 'M2', cols: [['(Modulith 2.1.2 schema)', 'Flyway copy of the PostgreSQL DDL']], note: 'Spring Modulith JDBC registry = the outbox (ADR-0006). completion-mode=delete; republish on restart, and failed sends again every 15 s (#237).' },
 ];
 const FK = { menu_items: ['merchants'], orders: ['customers', 'merchants', 'couriers'], order_lines: ['orders', 'menu_items'], order_events: ['orders'], dispatch_orders: ['orders', 'couriers'], offers: ['dispatch_orders', 'couriers'] };
 

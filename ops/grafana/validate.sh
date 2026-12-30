@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Grafana provisioning files (M6-2) without starting Grafana:
 #   - the dashboard is valid JSON with 9 panels, and every panel and rule uses the provisioned datasource uid;
-#   - the alert rules file has the 3 rules from decision #34;
+#   - the alert rules file has the 3 rules from decision #34 and the unsent event rule;
 #   - every PromQL expression parses: they are copied into a Prometheus rule file and checked by promtool, which
 #     ships in the prom/prometheus image (Docker must be running).
 # Needs python with PyYAML (`pip install pyyaml`).
@@ -22,8 +22,8 @@ alerts = yaml.safe_load(open("provisioning/alerting/rules.yaml"))
 rules = alerts["groups"][0]["rules"]
 
 assert len(dash["panels"]) == 9, f"expected 9 panels, got {len(dash['panels'])}"
-assert len(rules) == 3, f"expected 3 alert rules, got {len(rules)}"
-assert len({r["uid"] for r in rules}) == 3, "alert rule uids must be unique"
+assert len(rules) == 4, f"expected 4 alert rules, got {len(rules)}"
+assert len({r["uid"] for r in rules}) == 4, "alert rule uids must be unique"
 assert len({p["id"] for p in dash["panels"]}) == 9, "panel ids must be unique"
 
 exprs = []

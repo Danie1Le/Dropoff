@@ -60,25 +60,24 @@ class CourierAssignmentWriter {
     }
 
     /**
-     * Clears the courier. Only the assignment the event undoes is cleared: the order must still be READY, with this
-     * courier, recorded from this offer. {@code assigned_offer_id} is kept, so a redelivered {@code CourierAssigned} for
-     * the same offer cannot put the courier back.
+     * Clears the courier on a READY order, unless a newer offer is recorded. The event's own {@code CourierAssigned} may
+     * still be on its way (ADR-0006, #237), so the offer is recorded even when there is no courier to clear: {@link
+     * #record} then refuses it, and it cannot put the courier back. A courier from an older offer is cleared too, since
+     * dispatch makes a new offer only after it has undone the last.
      */
     void clear(CourierUnassigned event) {
-        int updated = jdbc.sql("UPDATE orders SET courier_id = NULL, updated_at = :now"
-                        + " WHERE id = :id AND courier_id = :courierId AND assigned_offer_id = :offerId"
-                        + " AND status = 'READY'")
+        int updated = jdbc.sql("UPDATE orders SET courier_id = NULL, assigned_offer_id = :offerId, updated_at = :now"
+                        + " WHERE id = :id AND status = 'READY'"
+                        + " AND (assigned_offer_id IS NULL OR assigned_offer_id <= :offerId)")
+                .param("offerId", event.offerId())
                 .param("now", Timestamp.from(DbClock.now(clock)))
                 .param("id", event.orderId())
-                .param("courierId", event.courierId())
-                .param("offerId", event.offerId())
                 .update();
         if (updated == 0) {
             log.warn(
-                    "Skipped CourierUnassigned {}: order {} is not READY with courier {} from offer {}",
+                    "Skipped CourierUnassigned {}: order {} is not READY or already has an offer newer than {}",
                     event.eventId(),
                     event.orderId(),
-                    event.courierId(),
                     event.offerId());
         }
     }
