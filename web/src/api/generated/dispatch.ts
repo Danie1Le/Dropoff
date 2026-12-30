@@ -118,6 +118,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/couriers/{id}/deliveries/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the courier current delivery
+         * @description For a courier who lost the answer to an accept or restarted: the order they accepted, until it is delivered. 204 means they have none; an offer they have not answered is in offers/current. With two orders, the one already picked up comes first.
+         */
+        get: operations["currentDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/couriers/{courierId}/offers/current": {
         parameters: {
             query?: never;
@@ -212,6 +232,44 @@ export interface components {
              * @enum {string}
              */
             status: "AVAILABLE" | "OFFLINE";
+        };
+        CurrentDelivery: {
+            /**
+             * Format: int64
+             * @example 1042
+             */
+            orderId?: number;
+            /**
+             * @description False on the way to the merchant, true on the way to the customer.
+             * @example false
+             */
+            pickedUp?: boolean;
+            /** @example Pizza Palace */
+            merchantName?: string;
+            /** @example 1 Dam Square, Amsterdam */
+            merchantAddress?: string;
+            /**
+             * Format: double
+             * @example 52.3731
+             */
+            pickupLat?: number;
+            /**
+             * Format: double
+             * @example 4.8926
+             */
+            pickupLng?: number;
+            /** @example 20 Prinsengracht, Amsterdam */
+            deliveryAddress?: string;
+            /**
+             * Format: double
+             * @example 52.3667
+             */
+            deliveryLat?: number;
+            /**
+             * Format: double
+             * @example 4.883
+             */
+            deliveryLng?: number;
         };
         CurrentOffer: {
             /**
@@ -650,6 +708,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourierResponse"];
+                };
+            };
+            /** @description Bad Request. Problem Details; `code` is one of: VALIDATION_FAILED. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found. Problem Details; `code` is one of: COURIER_NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error. Problem Details; `code` is one of: INTERNAL_ERROR. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    currentDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the courier.
+                 * @example 7
+                 */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order the courier accepted and has not delivered yet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentDelivery"];
+                };
+            };
+            /** @description The courier has no delivery. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentDelivery"];
                 };
             };
             /** @description Bad Request. Problem Details; `code` is one of: VALIDATION_FAILED. */

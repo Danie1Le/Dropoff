@@ -288,6 +288,7 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
 **M3-3 Offer endpoints and accepting.**
 - Scope:
   - `GET /api/v1/couriers/{id}/offers/current`: 200 `{offerId, orderId, merchantName, merchantAddress, pickupLat, pickupLng, deliveryAddress, deliveryLat, deliveryLng, expiresAt}` from `dispatch_orders`, or 204.
+  - `GET /api/v1/couriers/{id}/deliveries/current`: 200 `{orderId, pickedUp, …}` with the same pickup and delivery fields, from the accept until the order is delivered, or 204 (#236).
   - `POST …/offers/{offerId}/accept` and `decline`.
   - A late accept is blocked by `UPDATE … AND expires_at > now()` and returns 409 `OFFER_CLOSED`. Another courier's offer returns 404 `OFFER_NOT_FOUND`; a repeat returns 200 no-op.
   - Accept locks the courier, then the offer, then `dispatch_orders`. A courier who is not BUSY (OFFLINE while the offer is open) gets 409 `COURIER_NOT_BUSY` and the offer stays open.
