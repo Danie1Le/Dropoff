@@ -78,8 +78,8 @@ class DeliveryService {
     }
 
     /**
-     * ASSIGNED or PICKED_UP becomes DONE, and the courier becomes AVAILABLE again and goes back in the geo set unless
-     * they hold another open order. Locks the courier before {@code dispatch_orders}, the lock order every dispatch
+     * ASSIGNED or PICKED_UP becomes DONE, and the courier is freed ({@link CourierService#release}) unless they hold
+     * another open order. Locks the courier before {@code dispatch_orders}, the lock order every dispatch
      * command uses. If the guard misses, the courier may have gone OFFLINE before dispatch heard of the pickup, and
      * {@link #takeBack} closes the order with them; it runs in its own transaction for the reason given on {@link
      * #pickedUp}.
@@ -183,8 +183,12 @@ class DeliveryService {
         for (long id : involved) {
             locked.put(id, couriers.lock(id));
         }
-        List<OpenOffer> open = openOffers(orderId, courierId, " FOR UPDATE");
+        // Only locks them: offers come before dispatch_orders in the lock order.
+        openOffers(orderId, courierId, " FOR UPDATE");
         Row row = row(orderId, " FOR UPDATE").orElseThrow();
+        // Read under the row lock: a dispatch that held it may have offered the order meanwhile, to a courier who is
+        // not in `locked`, so this attempt is retried. No new offer can follow while the row is locked.
+        List<OpenOffer> open = openOffers(orderId, courierId, "");
         if (!reassignable(row)) {
             return TakeBack.SKIPPED;
         }

@@ -261,9 +261,10 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
 - Scope:
   - Migration `couriers`, plus the `orders.courier_id → couriers` FK (ADR-0003).
   - `POST /api/v1/couriers {name}` creates the courier OFFLINE with no location. `GET /api/v1/couriers/{id}`.
-  - `PATCH /api/v1/couriers/{id}/status {status: AVAILABLE|OFFLINE}`. BUSY returns 400; no location gives 409 `COURIER_LOCATION_UNKNOWN`; AVAILABLE while BUSY gives 409 `COURIER_BUSY`.
+  - `PATCH /api/v1/couriers/{id}/status {status: AVAILABLE|OFFLINE}`. BUSY returns 400; no location gives 409 `COURIER_LOCATION_UNKNOWN`; AVAILABLE while BUSY gives 409 `COURIER_BUSY`, except that a courier with an open offer gets 200 and stays BUSY (#235).
+  - A courier who becomes free (AVAILABLE, a decline or a delivery) is first offered the oldest waiting order in range and is then BUSY. Only without one do they become AVAILABLE and enter the geo set (#235).
   - `PUT /api/v1/couriers/{id}/location` is allowed in any status and writes Postgres every time. A new courier's path is: create, send a location, then AVAILABLE.
-  - Redis geo key `couriers:available`: `GEOADD` when becoming AVAILABLE and on each update while AVAILABLE; `ZREM` on OFFLINE. Writes happen after commit.
+  - Redis geo key `couriers:available`: `GEOADD` when becoming AVAILABLE with no waiting order in range, and on each update while AVAILABLE; `ZREM` on OFFLINE. Writes happen after commit.
 - Tests: ITs with Postgres + Redis containers for each rule.
 - Decisions: #3, #12, #42.
 
@@ -291,7 +292,7 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
   - A late accept is blocked by `UPDATE … AND expires_at > now()` and returns 409 `OFFER_CLOSED`. Another courier's offer returns 404 `OFFER_NOT_FOUND`; a repeat returns 200 no-op.
   - Accept locks the courier, then the offer, then `dispatch_orders`. A courier who is not BUSY (OFFLINE while the offer is open) gets 409 `COURIER_NOT_BUSY` and the offer stays open.
   - Accept sets `dispatch_orders` to `ASSIGNED` and publishes `CourierAssigned`. The order-module listener sets `orders.courier_id`.
-  - Decline sends the courier back to AVAILABLE (`GEOADD`) and dispatches again.
+  - Decline frees the courier (see M3-1) and dispatches again.
   - The `contracts` package is created: `OrderPlaced`, `OrderCancelled`, `OrderReady` and `Actor` move there from `order`, and `CourierAssigned` is added there, so order and dispatch never depend on each other (ADR-0008).
   - `dropoff_dispatch_duration_seconds` is computed later (M6-1) from `ready_at`.
 - Tests: ITs for accept, decline, a late accept, the wrong courier and a repeat; `ModularityTest`, plus a test that `contracts` holds only records and enums with no Spring.
@@ -309,7 +310,7 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
 **M3-5 Pickup and delivery.**
 - Scope:
   - Courier `pick-up` / `deliver` commands in the order module (wrong courier: 404; deliver before pick-up: 409). They publish `OrderPickedUp` and `OrderDelivered`.
-  - Dispatch listeners set `dispatch_orders` to `PICKED_UP`, then `DONE`. On delivery the courier becomes AVAILABLE (`GEOADD`).
+  - Dispatch listeners set `dispatch_orders` to `PICKED_UP`, then `DONE`. Delivery frees the courier (see M3-1).
 - Tests: ITs for each path, including the OFFLINE-after-pickup 409.
 - Decisions: #10, #11, #42.
 

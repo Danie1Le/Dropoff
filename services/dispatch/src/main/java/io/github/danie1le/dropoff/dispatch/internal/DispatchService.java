@@ -10,10 +10,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.Metrics;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -24,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  * from the Redis geo set, but Postgres decides: a courier is claimed with {@code UPDATE couriers ... WHERE status =
  * 'AVAILABLE'}, so of two orders racing for one courier only one gets them. The unique index {@code
  * one_open_offer_per_order} is the last guard: a second open offer fails and rolls back its claim with it.
+ *
+ * <p>The other way round, a courier who becomes free is offered the order in range that has waited longest before any
+ * dispatch can find them (ticket #235): see {@link #offerOldestWaiting}.
  */
 @Service
 class DispatchService {
@@ -33,6 +39,17 @@ class DispatchService {
 
     /** How long a courier has to respond to an offer (ticket #11). */
     static final Duration OFFER_TTL = Duration.ofSeconds(30);
+
+    /**
+     * Kilometres from an order's pickup to {@code (:lat, :lng)}: the haversine formula with the earth radius Redis uses,
+     * so this and {@code GEOSEARCH} agree on who is in range. {@code least} keeps rounding from pushing {@code asin}
+     * past 1.
+     */
+    private static final String PICKUP_DISTANCE_KM = "2 * 6372.797560856 * asin(least(1, sqrt("
+            + "power(sin(radians(d.pickup_lat - :lat) / 2), 2) + cos(radians(:lat)) * cos(radians(d.pickup_lat))"
+            + " * power(sin(radians(d.pickup_lng - :lng) / 2), 2))))";
+
+    private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
     private final JdbcClient jdbc;
     private final CourierGeoIndex geoIndex;
@@ -115,6 +132,58 @@ class DispatchService {
 
     private record WaitingOrder(long orderId, Position pickup) {}
 
+    /**
+     * Offers a courier who is becoming free the oldest WAITING order whose pickup is within {@link #RADIUS}, leaving out
+     * orders with an open offer and orders this courier was offered in the last {@link
+     * CandidateSelection#EXCLUSION_WINDOW}. The caller holds the courier's row lock and makes them BUSY if this returns
+     * {@code true}.
+     *
+     * <p>This locks the courier before the order, the reverse of {@link #dispatch}. The order is taken with {@code SKIP
+     * LOCKED}, so it never waits while holding the courier and the two cannot deadlock.
+     *
+     * <p>A failure is logged and undone back to a savepoint, so the delivery, decline or status change that freed the
+     * courier still commits; the dispatch-again job retries the order. The savepoint is plain SQL because Spring's
+     * {@code Propagation.NESTED} does not work with Hibernate.
+     *
+     * @return whether an offer was sent
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean offerOldestWaiting(long courierId, Position position, Instant now) {
+        jdbc.sql("SAVEPOINT before_offer").update();
+        try {
+            return tryOfferOldestWaiting(courierId, position, now);
+        } catch (RuntimeException e) {
+            jdbc.sql("ROLLBACK TO SAVEPOINT before_offer").update();
+            log.warn("Offering a waiting order to freed courier {} failed; they return to the pool", courierId, e);
+            return false;
+        }
+    }
+
+    private boolean tryOfferOldestWaiting(long courierId, Position position, Instant now) {
+        while (true) {
+            Optional<Long> oldest = jdbc.sql("SELECT d.order_id FROM dispatch_orders d WHERE d.status = 'WAITING'"
+                            + " AND " + PICKUP_DISTANCE_KM + " <= :radiusKm"
+                            + " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.order_id = d.order_id"
+                            + " AND (o.status = 'OFFERED' OR (o.courier_id = :courierId AND o.offered_at > :cutoff)))"
+                            + " ORDER BY d.ready_at, d.order_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED")
+                    .param("lat", position.lat())
+                    .param("lng", position.lng())
+                    .param("radiusKm", RADIUS.getValue())
+                    .param("courierId", courierId)
+                    .param("cutoff", Timestamp.from(now.minus(CandidateSelection.EXCLUSION_WINDOW)))
+                    .query(Long.class)
+                    .optional();
+            if (oldest.isEmpty()) {
+                return false;
+            }
+            // A dispatch may have offered this order and committed while the query ran; the next query sees that.
+            if (!hasOpenOffer(oldest.get())) {
+                insertOffer(oldest.get(), courierId, now);
+                return true;
+            }
+        }
+    }
+
     /** Offers a locked WAITING order to the first candidate that can still be claimed. */
     private boolean offerToNearest(long orderId, Position pickup) {
         // A separate statement, so it also sees an offer committed after this transaction's first query.
@@ -149,6 +218,11 @@ class DispatchService {
         if (claimed == 0) {
             return false;
         }
+        insertOffer(orderId, courierId, now);
+        return true;
+    }
+
+    private void insertOffer(long orderId, long courierId, Instant now) {
         jdbc.sql("INSERT INTO offers (order_id, courier_id, status, offered_at, expires_at)"
                         + " VALUES (:orderId, :courierId, 'OFFERED', :now, :expiresAt)")
                 .param("orderId", orderId)
@@ -156,7 +230,6 @@ class DispatchService {
                 .param("now", Timestamp.from(now))
                 .param("expiresAt", Timestamp.from(now.plus(OFFER_TTL)))
                 .update();
-        return true;
     }
 
     private boolean hasOpenOffer(long orderId) {

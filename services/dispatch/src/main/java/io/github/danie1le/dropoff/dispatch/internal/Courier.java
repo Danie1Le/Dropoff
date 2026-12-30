@@ -93,6 +93,12 @@ class Courier {
         }
     }
 
+    /** Keeps a courier who is becoming free at work: the oldest waiting order in range was offered to them (ticket #235). */
+    void takeOffer(Instant now) {
+        this.status = CourierStatus.BUSY;
+        this.updatedAt = now;
+    }
+
     /**
      * Puts the courier back to work on an order they picked up after going OFFLINE before dispatch heard of the pickup
      * (ticket #85): any status becomes BUSY. The pickup already happened, so their own status request cannot refuse it.

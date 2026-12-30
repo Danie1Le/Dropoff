@@ -55,9 +55,10 @@ class CourierService {
     }
 
     /**
-     * AVAILABLE adds the courier to the geo set at their last location; OFFLINE removes them and releases what they
-     * hold (M3-4, ticket #85): an open offer is declined (TIMED_OUT if it has expired), an ASSIGNED order is unassigned, and a picked-up order refuses
-     * the change with 409 {@code COURIER_HAS_ACTIVE_DELIVERY}. Released orders are dispatched again after the change
+     * AVAILABLE offers the courier the oldest waiting order in range, which makes them BUSY, or else adds them to the
+     * geo set at their last location (ticket #235). Asking again while that offer is open changes nothing. OFFLINE
+     * removes them and releases what they hold (M3-4, ticket #85): an open offer is declined (TIMED_OUT if it has expired), an ASSIGNED order is unassigned, and
+     * a picked-up order refuses the change with 409 {@code COURIER_HAS_ACTIVE_DELIVERY}. Released orders are dispatched again after the change
      * commits, each in its own transaction, so a failed dispatch cannot undo it; it is logged and the dispatch-again
      * job retries the order.
      */
@@ -81,10 +82,20 @@ class CourierService {
 
     private Changed changeAndRelease(long id, CourierStatus requested) {
         Courier courier = lockedOrThrow(id);
+        // A client that lost the answer to going AVAILABLE asks again; it gets the same answer, not a 409.
+        if (requested == CourierStatus.AVAILABLE
+                && courier.status() == CourierStatus.BUSY
+                && assignments.hasOpenOffer(id)) {
+            return new Changed(courier, List.of());
+        }
         Instant now = DbClock.now(clock);
         boolean offline = requested == CourierStatus.OFFLINE;
+        boolean wasOffline = courier.status() == CourierStatus.OFFLINE;
         courier.changeStatus(requested, offline && assignments.hasActiveDelivery(id), now);
         List<Long> released = offline ? assignments.releaseForOffline(id, now) : List.of();
+        if (wasOffline) {
+            offerOldestWaiting(courier, now);
+        }
         syncGeoIndex(courier);
         return new Changed(courier, released);
     }
@@ -114,13 +125,26 @@ class CourierService {
     }
 
     /**
-     * Frees a courier locked with {@link #lock} after they decline an offer or deliver an order, and puts them back in
-     * the geo set.
+     * Frees a courier locked with {@link #lock} after they decline an offer or deliver an order: they are offered the
+     * oldest waiting order in range, or go back in the geo set when there is none (ticket #235).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     void release(Courier courier) {
-        courier.release(DbClock.now(clock));
+        Instant now = DbClock.now(clock);
+        courier.release(now);
+        offerOldestWaiting(courier, now);
         syncGeoIndex(courier);
+    }
+
+    /**
+     * Runs before the courier's AVAILABLE status commits, so an order that has just become READY cannot claim them ahead
+     * of one that has waited longer.
+     */
+    private void offerOldestWaiting(Courier courier, Instant now) {
+        if (courier.status() == CourierStatus.AVAILABLE
+                && dispatch.offerOldestWaiting(courier.id(), courier.position().orElseThrow(), now)) {
+            courier.takeOffer(now);
+        }
     }
 
     /**

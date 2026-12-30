@@ -209,8 +209,9 @@ class DispatchMetricsIT {
         double waiting = gauge("dropoff.orders.waiting.for.courier");
         double available = gauge("dropoff.couriers", "status", "AVAILABLE");
 
-        waitingOrder(120);
+        // The courier first: one who goes AVAILABLE with an order waiting is offered it and turns BUSY (ticket #235).
         availableCourier();
+        waitingOrder(120);
 
         assertThat(gauge("dropoff.orders.waiting.for.courier")).isEqualTo(waiting + 1);
         assertThat(gauge("dropoff.oldest.waiting.order.age")).isGreaterThanOrEqualTo(120.0);
