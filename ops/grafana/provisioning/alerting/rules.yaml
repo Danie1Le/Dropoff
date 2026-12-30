@@ -64,6 +64,33 @@ groups:
               expression: B
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      - uid: dropoff-unsent-event-too-old
+        title: Event not sent to Kafka for over 5 min
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: The oldest event of a service has waited over 5 minutes to reach Kafka. Failed sends are tried again every minute, so check Kafka and that service's log.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max by (service) (dropoff_oldest_unsent_event_age_seconds)
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last, settings: { mode: dropNN } }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [300] }
       - uid: dropoff-p95-latency-high
         title: p95 request latency over 500 ms
         condition: C
