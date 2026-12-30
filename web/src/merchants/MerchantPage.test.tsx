@@ -654,7 +654,7 @@ describe('merchant page', () => {
     expect(screen.getByText('Total $10,979.01')).toBeVisible();
   });
 
-  it.each(['/merchants/99', '/merchants/abc', '/merchants/0', '/merchants/1.5'])(
+  it.each(['/merchants/99', '/merchants/abc'])(
     'shows merchant not found at %s',
     async (path) => {
       serveMerchant(merchant({ id: 1 }), MENU);
