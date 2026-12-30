@@ -80,6 +80,7 @@ Lists are grouped rows on the raised ground, every screen leads with what it is 
 - **Content widths** (`index.css`, as `max-w-*`): `column` (42 rem) for a page's one column of controls (the menu, the Create customer form below 1024 px) and `list` (760 px) for a list read across (Your orders). The tracking page stacks by `two-columns` (55 rem) of its own content width.
 - **Spacing steps:** 4, 8, 12, 16, 24, 32, 48, 64 (Tailwind 1, 2, 3, 4, 6, 8, 12, 16). Nothing off the scale.
 - **Radius:** controls (buttons, fields, map controls) 10 px (`rounded-control`); panels (grouped lists, banners, the summary column, the map frame, the customer menu) 12 px (`rounded-panel`). Pills, the stepper's buttons and the initials disc are fully round.
+- **Long text:** names (200 characters) and addresses (500) wrap wherever they appear, breaking inside a word that is wider than its column, so no page scrolls sideways at 320 px. The one exception is the customer button, which cuts a name at 224 px; the customer menu shows it whole.
 - **Large text:** everything is sized in rem. Rows grow taller, and the header and the order bar wrap instead of clipping at 200% text.
 
 ## Shell
@@ -122,7 +123,7 @@ One of each kind, shared from `web/src/ui/`.
 Leaflet with OpenStreetMap tiles (the tile server comes from `VITE_TILE_URL`), with visible attribution.
 
 - **Muted tiles:** grayscale in light (`grayscale(1) contrast(.92) brightness(1.04)`, land about #e5e5e5) and grayscale, mostly inverted, in dark (`grayscale(1) invert(.88)`). Measured on real OpenStreetMap tiles of the demo area, the dark tiles render land #2b2b2b, residential #373737, water #464646, parks #4a4a4a and roads #1f1f1f; a full invert would take land to about #0d0d0d, darker than the raised frame. Only the courier carries color.
-- **Markers** (`map/markers.ts`), drawn inline rather than from Leaflet's images, each with an accessible name: the merchant is an ink rounded square with a canvas fork; the delivery address is an ink pin with a canvas center; the courier is a signal dot with a 2 px canvas ring. A courier with no location for 15 s fades and gets an ink-2 "Last seen 20 s ago" label.
+- **Markers** (`map/markers.ts`), drawn inline rather than from Leaflet's images, each with an accessible name: the merchant is an ink rounded square with a canvas fork; the delivery address is an ink pin with a canvas center; the courier is a signal dot with a 2 px canvas ring. A courier with no location for 15 s fades and gets an ink-2 "Last seen 20 s ago" label, in minutes from one minute on ("Last seen 2 min ago") and in hours from one hour on.
 - **Controls:** 44 px zoom buttons on canvas with an edge border and 10 px radius; at a limit they take the raised fill and an ink-2 icon. The bar clips at its rounded corners, so a zoom button draws its focus ring inside its edge; the map itself takes the usual ring outside.
 - **Frame:** the map sits in a panel (12 px radius, hairline edge, raised ground while tiles load) with a fixed aspect, so it never collapses. The map is a labelled region, and the same facts are always in text beside it.
 - **Pin picker** (Create customer): the demo area is a 1 px dashed ink circle with no fill, and the pin is the ink delivery pin.
@@ -213,7 +214,7 @@ Your orders                     Title 1      Your orders                        
 │ …                                │         └────────────────────────────────────────────────────────┘
 ```
 
-- Grouped rows capped at 760 px. Each row has "Order N" in Headline, then the merchant and the time placed in Subhead ink-2. The time comes from the order's creation time, as h:mm AM/PM in tabular figures.
+- Grouped rows capped at 760 px. Each row has "Order N" in Headline, then the merchant and the time placed in Subhead ink-2. The time comes from the order's creation time, as h:mm AM/PM in tabular figures; a time from another day starts with its date ("Dec 28, 10:35 PM"), here and on the timeline, and with its year when that is not this one.
 - The trailing side holds the status as Status text (plain Subhead ink-2, no border or fill), the total in tabular figures, and the chevron.
 - Built from the Grouped rows pieces: `groupedList` capped at 760 px, a `groupedRow` per order, `rowLink` on the "Order N" link and the `Chevron`.
 - The whole row is the link, and its accessible name is exactly "Order N".

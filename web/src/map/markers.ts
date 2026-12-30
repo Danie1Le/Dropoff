@@ -63,7 +63,13 @@ export function courierDot(lastSeenSeconds?: number): L.DivIcon {
   });
 }
 
-/** "Last seen 20 s ago": how long ago a quiet courier sent its last location, on the map and in the text beside it. */
+/**
+ * "Last seen 20 s ago": how long ago a quiet courier sent its last location, on the map and in the text beside it, in
+ * whole minutes from one minute on and whole hours from one hour on.
+ */
 export function lastSeenText(seconds: number): string {
-  return `Last seen ${String(seconds)} s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return `Last seen ${String(seconds)} s ago`;
+  if (minutes < 60) return `Last seen ${String(minutes)} min ago`;
+  return `Last seen ${String(Math.floor(minutes / 60))} h ago`;
 }
