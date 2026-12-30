@@ -137,9 +137,12 @@ class DispatchService {
      * <p>This locks the courier before the order, the reverse of {@link #dispatch}. The order is taken with {@code SKIP
      * LOCKED}, so it never waits while holding the courier and the two cannot deadlock.
      *
+     * <p>Runs behind a savepoint, and only JDBC: if it throws, the caller can catch that and still commit the delivery,
+     * decline or status change that freed the courier.
+     *
      * @return whether an offer was sent
      */
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.NESTED)
     boolean offerOldestWaiting(long courierId, Position position, Instant now) {
         while (true) {
             Optional<Long> oldest = jdbc.sql("SELECT d.order_id FROM dispatch_orders d WHERE d.status = 'WAITING'"

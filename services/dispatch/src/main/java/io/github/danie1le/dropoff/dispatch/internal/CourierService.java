@@ -56,8 +56,8 @@ class CourierService {
 
     /**
      * AVAILABLE offers the courier the oldest waiting order in range, which makes them BUSY, or else adds them to the
-     * geo set at their last location (ticket #235); OFFLINE removes them and releases what they hold
-     * (M3-4, ticket #85): an open offer is declined (TIMED_OUT if it has expired), an ASSIGNED order is unassigned, and
+     * geo set at their last location (ticket #235). Asking again while that offer is open changes nothing. OFFLINE
+     * removes them and releases what they hold (M3-4, ticket #85): an open offer is declined (TIMED_OUT if it has expired), an ASSIGNED order is unassigned, and
      * a picked-up order refuses the change with 409 {@code COURIER_HAS_ACTIVE_DELIVERY}. Released orders are dispatched again after the change
      * commits, each in its own transaction, so a failed dispatch cannot undo it; it is logged and the dispatch-again
      * job retries the order.
@@ -132,12 +132,20 @@ class CourierService {
 
     /**
      * Runs before the courier's AVAILABLE status commits, so an order that has just become READY cannot claim them ahead
-     * of one that has waited longer.
+     * of one that has waited longer. A failure undoes only the offer: the courier goes back to the pool and the
+     * dispatch-again job retries the order.
      */
     private void offerOldestWaiting(Courier courier, Instant now) {
-        if (courier.status() == CourierStatus.AVAILABLE
-                && dispatch.offerOldestWaiting(courier.id(), courier.position().orElseThrow(), now)) {
-            courier.takeOffer(now);
+        if (courier.status() != CourierStatus.AVAILABLE) {
+            return;
+        }
+        Position position = courier.position().orElseThrow();
+        try {
+            if (dispatch.offerOldestWaiting(courier.id(), position, now)) {
+                courier.takeOffer(now);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Offering a waiting order to freed courier {} failed; they return to the pool", courier.id(), e);
         }
     }
 
