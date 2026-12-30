@@ -94,7 +94,7 @@ compact 390                                  regular 1440
 - **Header:** one row, 56 px tall below 1024 px and 64 px from 1024 px, with a hairline under it. The wordmark "Dropoff" (Headline, bold) sits left; the nav and the customer button sit right. Below about 360 px, or at large text sizes, the row wraps instead of clipping.
 - **Nav:** "Merchants" and "Your orders", in Body ink-2; the page shown is ink and semibold. Each link is a 44 px target.
 - **Customer button:** a 32 px initials disc ("SL") on the raised ground. Below 640 px the disc is the whole button, inside a 44 px target; from 640 px the name and a chevron follow it. Its accessible name is always "Customer <name>", and it reports `aria-expanded`. With no customer yet, it is the link "Create customer", shown below 640 px as a 32 px plus disc in a 44 px target.
-- **Customer menu:** a full-width panel below 640 px and a 288 px popover from 640 px, on canvas with a hairline edge. It lists the customers made in this browser ("Switch customer"), marks the current one with a check and semibold text, and ends with the link "Create customer". Escape closes it and returns focus to the button.
+- **Customer menu:** a full-width panel below 640 px and a 288 px popover from 640 px, on canvas with a hairline edge. It lists the customers made in this browser ("Switch customer"), marks the current one with a check and semibold text, and ends with the link "Create customer". Escape closes it and returns focus to the button; it also closes when keyboard focus leaves it, so it never covers the control that has focus.
 - **Skip link** to the main region first in the tab order; it shows on focus.
 
 ## Components
@@ -125,6 +125,7 @@ Leaflet with OpenStreetMap tiles (the tile server comes from `VITE_TILE_URL`), w
 - **Markers** (`map/markers.ts`), drawn inline rather than from Leaflet's images, each with an accessible name: the merchant is an ink rounded square with a canvas fork; the delivery address is an ink pin with a canvas center; the courier is a signal dot with a 2 px canvas ring. A courier with no location for 15 s fades and gets an ink-2 "Last seen 20 s ago" label.
 - **Controls:** 44 px zoom buttons on canvas with an edge border and 10 px radius; at a limit they take the raised fill and an ink-2 icon. The bar clips at its rounded corners, so a zoom button draws its focus ring inside its edge; the map itself takes the usual ring outside.
 - **Frame:** the map sits in a panel (12 px radius, hairline edge, raised ground while tiles load) with a fixed aspect, so it never collapses. The map is a labelled region, and the same facts are always in text beside it.
+- **One world:** the map repeats the world sideways; panned onto a copy, it jumps back to the first one, where the markers are.
 - **Pin picker** (Create customer): the demo area is a 1 px dashed ink circle with no fill, and the pin is the ink delivery pin.
 
 ## Screens

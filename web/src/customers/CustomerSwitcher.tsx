@@ -58,6 +58,10 @@ export function CustomerSwitcher() {
       ref={root}
       // On phones the menu spans the header (a sheet) rather than hanging off the toggle, which may sit at either edge.
       className="sm:relative"
+      // No relatedTarget means focus went nowhere on the page (another window, a click), so the menu stays.
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           setOpen(false);
