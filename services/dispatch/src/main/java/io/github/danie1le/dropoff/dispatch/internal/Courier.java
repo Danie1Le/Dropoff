@@ -38,6 +38,10 @@ class Courier {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /**
+     * Every location the courier sends moves this, even an unchanged one. It also tells how long a courier with an
+     * ASSIGNED order has been silent (ticket #236): while they hold one, only a late pickup of another order moves it too.
+     */
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -76,7 +80,18 @@ class Courier {
         this.updatedAt = now;
     }
 
-    /** Takes the courier off work after they let an offer time out (ticket #11, point 8). */
+    /**
+     * Whether a courier holding an ASSIGNED order has sent no location since {@code cutoff}. Being offered the order
+     * counts too, so a courier who stood still before accepting it is not silent at once.
+     */
+    boolean silentSince(Instant cutoff) {
+        return !updatedAt.isAfter(cutoff);
+    }
+
+    /**
+     * Takes the courier off work after they let an offer time out (ticket #11, point 8) or went silent with an order
+     * they had not picked up (ticket #236).
+     */
     void timeOut(Instant now) {
         this.status = CourierStatus.OFFLINE;
         this.updatedAt = now;

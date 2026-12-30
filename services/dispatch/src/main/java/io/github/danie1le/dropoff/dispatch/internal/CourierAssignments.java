@@ -1,6 +1,7 @@
 package io.github.danie1le.dropoff.dispatch.internal;
 
 import io.github.danie1le.dropoff.contracts.CourierUnassigned;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +56,19 @@ class CourierAssignments {
                 .query(String.class)
                 .list()
                 .contains("PICKED_UP");
+    }
+
+    /**
+     * Couriers who hold an ASSIGNED order and have sent no location since {@code cutoff}, longest silent first (ticket
+     * #236). Nothing is locked, so the caller checks {@link Courier#silentSince} again under the courier's row lock.
+     */
+    List<Long> silentCouriers(Instant cutoff, int limit) {
+        return jdbc.sql(
+                        "SELECT c.id FROM couriers c WHERE c.updated_at <= ? AND EXISTS (SELECT 1 FROM dispatch_orders d"
+                                + " WHERE d.courier_id = c.id AND d.status = 'ASSIGNED') ORDER BY c.updated_at, c.id LIMIT ?")
+                .params(Timestamp.from(cutoff), limit)
+                .query(Long.class)
+                .list();
     }
 
     /**
