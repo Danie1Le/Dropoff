@@ -71,6 +71,11 @@ export function saveQuantities(merchantId: number, quantities: Quantities) {
   write(merchantId, { ...read(merchantId), quantities });
 }
 
+/** Starts a merchant's draft over with these quantities: with no attempt kept, placing it always makes a new order. */
+export function startDraft(merchantId: number, quantities: Quantities) {
+  write(merchantId, { quantities, attempt: null });
+}
+
 /** The last attempt to place the order kept for a merchant's menu (see `read`), or null. */
 export function savedAttempt(merchantId: number): Attempt | null {
   return read(merchantId).attempt;

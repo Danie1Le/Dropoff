@@ -14,6 +14,7 @@ import { formatCents } from '../ui/money';
 import { pill } from '../ui/pill';
 import { CancelOrder } from './CancelOrder';
 import { describeStatus, isFinal, NOTHING_YET, routeStrip, track, type Tracking } from './liveTracking';
+import { OrderAgain } from './OrderAgain';
 import { OrderMap } from './OrderMap';
 import { orderQuery } from './orderQuery';
 import { OrderTimeline } from './OrderTimeline';
@@ -234,6 +235,8 @@ function OrderDetails({
           })}
         </ul>
         <p className="mt-4 text-end text-headline tabular-nums">Total {formatCents(order.totalCents ?? 0)}</p>
+        {/* Down here, not where Cancel order was: a double press on that must not land on this. */}
+        {yours && isFinal(tracking) && <OrderAgain order={order} />}
       </section>
       <section aria-labelledby="delivery-address" className="mt-8">
         <h2 id="delivery-address" className="text-title-2">

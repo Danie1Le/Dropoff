@@ -4,13 +4,13 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { switchCustomer } from '../customers/customerStore';
-import { locationMessage, menuItem, order, statusMessage } from '../test/builders';
+import { locationMessage, menuItem, merchant, order, statusMessage } from '../test/builders';
 import { FakeStomp } from '../test/fakeStomp';
-import { problem, serveOrder } from '../test/handlers';
+import { problem, serveMerchant, serveOrder } from '../test/handlers';
 import { markerPosition } from '../test/leaflet';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
-import { rememberCustomers } from '../test/storage';
+import { rememberCustomers, rememberQuantities } from '../test/storage';
 
 /** The status line: the status in words, which the timeline (an `ol`) may repeat as a step name. */
 function findStatusLine(text: string) {
@@ -922,5 +922,108 @@ describe('cancelling an order on the order page', () => {
       expect(cancelOffered()).toBe(false);
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('ordering again from the order page', () => {
+  const REPLACES = 'This replaces the menu items you have already chosen from this merchant.';
+  const orderAgain = () => screen.findByRole('button', { name: 'Order again' });
+
+  beforeEach(() => {
+    rememberCustomers([{ id: 5, name: 'Ada' }], 5);
+  });
+
+  it.each(['DELIVERED', 'CANCELLED'] as const)(
+    'opens the menu with the quantities of a %s order at current prices, leaving out what cannot be ordered',
+    async (status) => {
+      const ordered = [
+        { menuItemId: 11, quantity: 2, priceCents: 1099 },
+        { menuItemId: 12, quantity: 3, priceCents: 1299 },
+        { menuItemId: 99, quantity: 1, priceCents: 500 },
+      ];
+      // Since then the Margherita costs more, the Pepperoni is unavailable and menu item 99 is gone.
+      serveOrder(order({ id: 1042, merchantId: 1, customerId: 5, status, lines: ordered }), [
+        menuItem({ id: 11, name: 'Margherita', priceCents: 1199 }),
+        menuItem({ id: 12, name: 'Pepperoni', available: false }),
+      ]);
+      const placements: unknown[] = [];
+      server.use(
+        http.post('/api/order/v1/orders', async ({ request }) => {
+          placements.push(await request.json());
+          return HttpResponse.json(order({ id: 1043 }), { status: 201 });
+        }),
+      );
+      const { user } = renderApp('/orders/1042');
+
+      await user.click(await orderAgain());
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Pizza Palace' })).toBeVisible();
+      expect(window.location.pathname).toBe('/merchants/1');
+      expect(screen.getByText('Total $23.98')).toBeVisible();
+      expect(placements).toEqual([]);
+      await user.click(screen.getByRole('button', { name: 'Place order' }));
+      await waitFor(() => {
+        expect(placements).toEqual([{ customerId: 5, merchantId: 1, lines: [{ menuItemId: 11, quantity: 2 }] }]);
+      });
+    },
+  );
+
+  it.each([
+    ['is still on its way', 5, 'PICKED_UP', 'On its way to you'],
+    ["is another customer's", 6, 'DELIVERED', 'Delivered'],
+  ] as const)('is not offered while the order %s', async (_, customerId, status, sentence) => {
+    serveOrder(order({ id: 1042, customerId, status }));
+
+    renderApp('/orders/1042');
+
+    expect(await findStatusLine(sentence)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Order again' })).not.toBeInTheDocument();
+  });
+
+  it('is offered as soon as the order is delivered', async () => {
+    serveOrder(order({ id: 1042, customerId: 5, status: 'PICKED_UP' }));
+    const { stomp } = renderApp('/orders/1042');
+    expect(await findStatusLine('On its way to you')).toBeVisible();
+
+    stomp.send(statusMessage('DELIVERED', 'COURIER', '2026-11-28T12:20:00Z'));
+
+    expect(await orderAgain()).toBeVisible();
+  });
+
+  it('says beforehand that it replaces the menu items already chosen from that merchant', async () => {
+    rememberQuantities(1, { 12: 4 });
+    serveOrder(order({ id: 1042, customerId: 5, status: 'DELIVERED' }), [
+      menuItem({ id: 11, name: 'Margherita', priceCents: 1099 }),
+      menuItem({ id: 12, name: 'Pepperoni', priceCents: 1299 }),
+    ]);
+    const { user } = renderApp('/orders/1042');
+
+    const button = await orderAgain();
+    expect(button).toHaveAccessibleDescription(REPLACES);
+    await user.click(button);
+
+    expect(await screen.findByText('Total $21.98')).toBeVisible();
+  });
+
+  it('says nothing about replacing when nothing is chosen from that merchant', async () => {
+    rememberQuantities(1, { 12: 0 });
+    rememberQuantities(2, { 21: 1 });
+    serveOrder(order({ id: 1042, merchantId: 1, customerId: 5, status: 'DELIVERED' }));
+
+    renderApp('/orders/1042');
+
+    expect(await orderAgain()).toBeVisible();
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+  });
+
+  it('opens the menu of a merchant that has closed, which says so', async () => {
+    serveOrder(order({ id: 1042, merchantId: 1, customerId: 5, status: 'DELIVERED' }));
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace', open: false }));
+    const { user } = renderApp('/orders/1042');
+
+    await user.click(await orderAgain());
+
+    expect(await screen.findByText(/This merchant is closed\./)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Place order' })).not.toBeInTheDocument();
   });
 });
