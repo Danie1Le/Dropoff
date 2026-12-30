@@ -372,6 +372,10 @@ built from that commit, the services from the `main` images). These are lab numb
 | Lighthouse, merchant list (`/`) | Performance 97, accessibility 100, best practices 100, SEO 82 | Lighthouse 12.8.2, mobile defaults (its simulated throttling, not a real slow network), against the local stack on one machine, median of 3 runs (the three runs agreed on every score), map tiles blocked |
 | Lighthouse, tracking page (`/orders/{id}`) | Performance 96, accessibility 100, best practices 100, SEO 82 | The same, on an order waiting for its merchant (performance 96, 96 and 97) |
 
+`ops/perf/status-latency.sh` measures the status change to screen again: 50 orders, 3 changes each, on a stack of its own
+that it removes afterwards (`--duration 60s` for a short trial, `--help` for what it needs). It was written after the
+measurement above and has not had a full run yet, so the table keeps the numbers of 2026-11-29.
+
 SEO loses points for two things a local demo does not need: the page has no meta description, and `/robots.txt` is
 answered by the app's own page, because nginx sends every unknown path to the app for client-side routing.
 
