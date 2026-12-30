@@ -74,13 +74,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    # The smoke test adds about 3 min, the end-to-end tests about 2 min (more on a cold browser cache) and saving the
-    # images about 1 min to the 8 min a run took before M6-4; 30 leaves room for a slow runner.
+    # A run takes about 6 min; 30 leaves room for a slow runner and for cold caches.
     timeout-minutes: 30
-    env:
-      # Gradle's default heap of 512 MB is too small to compile several projects at once: it spends the gain on garbage
-      # collection.
-      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx2g
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,9 +100,9 @@ jobs:
           restore-keys: gradle-build-cache-${{ runner.os }}-
 
       # Spotless, Error Prone + NullAway and unit tests (*Test). Tasks whose inputs have not changed since a cached run
-      # are taken from the build cache.
+      # are taken from the build cache. Not `--parallel`: measured, it saved nothing here (#248).
       - name: Format, static checks and unit tests
-        run: ./gradlew build -x integrationTest --parallel --build-cache
+        run: ./gradlew build -x integrationTest --build-cache
 
       # The build step made the boot jars; the Dockerfiles copy them (M6-3, ticket #114). The web image builds the app
       # from web/ inside Docker (M9-1). This is the only image build in the run: the smoke test runs these images, and
