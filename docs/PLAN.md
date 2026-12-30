@@ -279,7 +279,7 @@ Build order, issues (#82–#87) and implementation notes: `docs/milestones/M3.md
     - `GEOSEARCH` 5 km nearest first, excluding couriers with an offer for this order in the last 5 min.
     - Claim the courier with `UPDATE couriers … WHERE status='AVAILABLE'` and `ZREM` it.
     - Insert an OFFERED offer expiring in 30 s.
-  - A dispatch-again job every 10 s takes `WAITING` rows with no OFFERED offer (`SKIP LOCKED`, max 50).
+  - A dispatch-again job every 10 s takes the `WAITING` rows with no OFFERED offer that a free courier can serve (`SKIP LOCKED`).
 - Tests:
   - TDD unit tests for candidate selection and exclusion.
   - ITs for two orders racing for one courier, the listener-vs-job race (unique index) and dispatching again.

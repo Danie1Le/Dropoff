@@ -326,6 +326,81 @@ class DispatchIT {
         assertThat(courierStatus(second)).isEqualTo("AVAILABLE");
     }
 
+    /** A WAITING order that became READY {@code minutesAgo} at a shop 100 km north of the test shop. */
+    private void unreachableOrder(int minutesAgo) {
+        jdbc.sql("UPDATE dispatch_orders SET pickup_lat = 31.2, ready_at = now() - make_interval(mins => ?)"
+                        + " WHERE order_id = ?")
+                .params(minutesAgo, waitingOrder())
+                .update();
+    }
+
+    /** More orders than the 50 one run used to try, all older than the one a courier can serve (ticket #235). */
+    @Test
+    void oneRunReachesAnOrderBehindSixtyThatNoCourierCanReach() {
+        long courier = availableCourierAt(30.2680, -97.7431);
+        for (int i = 1; i <= 60; i++) {
+            unreachableOrder(i);
+        }
+        long reachable = waitingOrder();
+
+        job.run();
+
+        assertThat(openOffers(reachable)).containsExactly(courier);
+    }
+
+    @Test
+    void oneRunReachesAnOrderBehindSixtyItsOnlyCourierJustDeclined() {
+        long courier = availableCourierAt(30.2680, -97.7431);
+        for (int i = 1; i <= 60; i++) {
+            long declined = waitingOrder();
+            jdbc.sql("INSERT INTO offers (order_id, courier_id, status, offered_at, expires_at, responded_at)"
+                            + " VALUES (?, ?, 'DECLINED', now() - interval '1 minute', now() - interval '30 seconds',"
+                            + " now() - interval '50 seconds')")
+                    .params(declined, courier)
+                    .update();
+        }
+        long next = waitingOrder();
+
+        job.run();
+
+        assertThat(openOffers(next)).containsExactly(courier);
+    }
+
+    /** Orders near a courier Redis lost are served from Postgres, so they don't use up the run (ticket #235). */
+    @Test
+    void oneRunReachesAnOrderBehindSixtyNearACourierMissingFromTheGeoSet() {
+        long missing = availableCourierAt(31.2, -97.7431);
+        redis.opsForGeo().remove(CourierGeoIndex.KEY, Long.toString(missing));
+        long courier = availableCourierAt(30.2680, -97.7431);
+        for (int i = 1; i <= 60; i++) {
+            unreachableOrder(i);
+        }
+        long oldest = orderIds.getLast();
+        long reachable = waitingOrder();
+
+        job.run();
+
+        assertThat(openOffers(oldest)).containsExactly(missing);
+        assertThat(courierStatus(missing)).isEqualTo("BUSY");
+        assertThat(openOffers(reachable)).containsExactly(courier);
+    }
+
+    @Test
+    void oneRunServesEveryOrderThatHasAFreeCourier() {
+        for (int i = 0; i < 55; i++) {
+            availableCourierAt(30.2680, -97.7431);
+        }
+        List<Long> waiting = new ArrayList<>();
+        for (int i = 0; i < 55; i++) {
+            waiting.add(waitingOrder());
+        }
+
+        job.run();
+
+        assertThat(waiting)
+                .allSatisfy(orderId -> assertThat(openOffers(orderId)).hasSize(1));
+    }
+
     /** Runs the tasks on their own threads, released at the same moment, and returns their results in order. */
     private static List<Boolean> race(List<Callable<Boolean>> tasks) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
