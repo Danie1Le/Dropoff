@@ -65,9 +65,9 @@ export function CreateCustomerPage() {
 
   const create = useMutation({
     mutationFn: async (body: components['schemas']['CreateCustomer']) => {
-      const { id, name } = await dataOf(orderApi.POST('/customers', { body }));
+      const { id, name, address } = await dataOf(orderApi.POST('/customers', { body }));
       if (id === undefined || name === undefined) throw new Error('POST /customers answered without an id and name');
-      return { id, name };
+      return { id, name, address };
     },
     onSuccess: (customer) => {
       addCustomer(customer);

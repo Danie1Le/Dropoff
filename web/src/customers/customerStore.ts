@@ -1,9 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-/** A customer created in this browser: the id the services know them by and the name the header shows. */
+/**
+ * A customer created in this browser: the id the services know them by, the name the header shows and the address their
+ * orders go to. Customers remembered before the address was kept have none.
+ */
 export interface RememberedCustomer {
   id: number;
   name: string;
+  address?: string | undefined;
 }
 
 interface Saved {
@@ -79,7 +83,11 @@ function parse(raw: string | null): Saved {
 
 function isCustomer(value: unknown): value is RememberedCustomer {
   const c = value as Partial<Record<keyof RememberedCustomer, unknown>> | null;
-  return Number.isInteger(c?.id) && typeof c?.name === 'string';
+  return (
+    Number.isInteger(c?.id) &&
+    typeof c?.name === 'string' &&
+    (c.address === undefined || typeof c.address === 'string')
+  );
 }
 
 function write(saved: Saved) {
@@ -119,6 +127,16 @@ export function useCustomers(): { customers: RememberedCustomer[]; current: Reme
  */
 export function addCustomer(customer: RememberedCustomer) {
   write({ customers: [...read().customers.filter((c) => c.id !== customer.id), customer], currentId: customer.id });
+}
+
+/**
+ * Gives the customer remembered with this id and name their address, when they were remembered before the address was
+ * kept. The others, their order and the current customer stay as they are.
+ */
+export function fillInAddress({ id, name, address }: Required<RememberedCustomer>) {
+  const { customers, currentId } = read();
+  const lacksIt = (c: RememberedCustomer) => c.id === id && c.name === name && c.address === undefined;
+  if (customers.some(lacksIt)) write({ customers: customers.map((c) => (lacksIt(c) ? { ...c, address } : c)), currentId });
 }
 
 /** The customers created in this browser, oldest first, read outside React. */
