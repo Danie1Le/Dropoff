@@ -6,6 +6,7 @@ import { AFTER } from './journey';
 import { demoFetch, demoStomp } from './transport';
 
 const T0 = Date.parse('2026-11-30T12:00:00Z');
+const FIRST_ORDER_ID = 1001;
 
 /** A backend on a clock the test moves, with storage kept in a variable. */
 function setup(stored: string | null = null) {
@@ -17,7 +18,7 @@ function setup(stored: string | null = null) {
       saved.text = text;
     },
   };
-  const backend = new DemoBackend(() => now, storage);
+  const backend = new DemoBackend(() => now, storage, FIRST_ORDER_ID);
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = backend.handle(method, new URL(`https://demo.test${path}`), new Headers(headers), body);
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
@@ -42,6 +43,28 @@ describe('the demo backend', () => {
     expect(status).toBe(200);
     expect(body['content']).toHaveLength(4);
     expect(body['page']).toEqual({ number: 0, size: 4, totalElements: 10, totalPages: 3 });
+  });
+
+  it.each([
+    ['page=-1', 'page', 'must be greater than or equal to 0'],
+    ['page=abc', 'page', 'must be a valid Integer'],
+    ['page=1.5', 'page', 'must be a valid Integer'],
+    ['page=2147483648', 'page', 'must be a valid Integer'],
+    ['size=0', 'size', 'must be greater than or equal to 1'],
+    ['size=101', 'size', 'must be less than or equal to 100'],
+  ])('rejects %s with VALIDATION_FAILED naming the field, on both paged lists', async (query, field, message) => {
+    const { call } = setup();
+    // An unknown customer too: the services check the paging before they look for the customer.
+    for (const list of ['merchant/v1/merchants', 'order/v1/customers/1/orders', 'order/v1/customers/9/orders']) {
+      const { status, body } = await call('GET', `/api/${list}?${query}`);
+      expect([status, body['code'], body['errors']]).toEqual([400, 'VALIDATION_FAILED', [{ field, message }]]);
+    }
+  });
+
+  it('takes the first 20 rows without paging, and the largest page size', async () => {
+    const { call } = setup();
+    expect((await call('GET', '/api/merchant/v1/merchants')).body['page']).toMatchObject({ number: 0, size: 20 });
+    expect((await call('GET', '/api/merchant/v1/merchants?page=&size=100')).body['page']).toMatchObject({ number: 0, size: 100 });
   });
 
   it('answers an unknown merchant, order or customer with the services’ 404 codes', async () => {
@@ -138,6 +161,36 @@ describe('the demo backend', () => {
     expect(notYours.body['code']).toBe('ORDER_NOT_FOUND');
   });
 
+  it('answers a repeated cancel with the order as it is, as order-service does', async () => {
+    const { call, place, at } = setup();
+    await place();
+    const cancel = () => call('POST', '/api/order/v1/customers/1/orders/1001/cancel');
+    const first = await cancel();
+    at(AFTER.PREPARING);
+
+    expect(await cancel()).toEqual(first);
+    expect([first.status, first.body['status']]).toEqual([200, 'CANCELLED']);
+  });
+
+  it('numbers a new browser’s orders from a random start, and goes on from the orders already there', async () => {
+    const { saved } = setup();
+    const storage: DemoStorage = { load: () => saved.text, save: (text) => (saved.text = text) };
+    const place = async (key: string) => {
+      const order = { customerId: DEMO_CUSTOMER.id, merchantId: 1, lines: [{ menuItemId: 101, quantity: 1 }] };
+      const url = new URL('https://demo.test/api/order/v1/orders');
+      // A backend of its own each time, as on each visit.
+      const answer = new DemoBackend(() => T0, storage).handle('POST', url, new Headers({ 'Idempotency-Key': key }), order);
+      return ((await answer.json()) as Order).id;
+    };
+
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    expect(await place('key-1')).toBe(550_000);
+    vi.spyOn(Math, 'random').mockReturnValue(0.9);
+    expect(await place('key-2')).toBe(550_001);
+    saved.text = null;
+    expect(await place('key-1')).toBe(910_000);
+  });
+
   it('pushes each status change once, and the courier’s location while it drives', async () => {
     const { place, backend } = setup();
     await place();
@@ -165,7 +218,7 @@ describe('the demo backend', () => {
         tabA.saved.text = text;
       },
     };
-    const tabB = new DemoBackend(() => T0, storage);
+    const tabB = new DemoBackend(() => T0, storage, FIRST_ORDER_ID);
     const callB = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
       const response = tabB.handle(method, new URL(`https://demo.test${path}`), new Headers(headers), body);
       return { status: response.status, body: (await response.json()) as Record<string, unknown> };
@@ -201,7 +254,7 @@ describe('the demo transport', () => {
 
   it('connects, then pushes the subscribed order’s messages every tick until deactivated', async () => {
     vi.useFakeTimers({ now: T0 });
-    const backend = new DemoBackend(Date.now);
+    const backend = new DemoBackend(Date.now, undefined, FIRST_ORDER_ID);
     backend.handle(
       'POST',
       new URL('https://demo.test/api/order/v1/orders'),
