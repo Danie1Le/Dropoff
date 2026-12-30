@@ -285,6 +285,7 @@ function MerchantMenu({
             {merchant.open && (
               <OrderBar
                 chosen={chosen}
+                address={customer?.address}
                 pending={place.isPending}
                 onPlace={placeOrder}
               />
@@ -298,16 +299,16 @@ function MerchantMenu({
 
 /**
  * The bar's place on the page: along the bottom of the viewport below 1024px, where `useBarClearance` keeps the
- * focused control from hiding behind it; from 1024px the sticky summary column. The bar's own controls take a negative
- * scroll margin of the same height: they are always in view, so focusing or pressing Place order must not scroll the
- * page to the end.
+ * focused control from hiding behind it (`bar-stuck`, index.css); after the menu in a window too short for both; from
+ * 1024px the sticky summary column. The stuck bar's own controls take a negative scroll margin of the same height: they
+ * are always in view, so focusing or pressing Place order must not scroll the page to the end.
  */
 function StickyBar({ children }: { children: ReactNode }) {
   const ref = useBarClearance<HTMLDivElement>();
   return (
     <div
       ref={ref}
-      className="sticky bottom-0 max-lg:**:scroll-mb-[calc(-1*var(--bar-clearance,0px))] -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:top-22 lg:bottom-auto lg:ms-0 lg:me-0 lg:mt-0"
+      className="bar-stuck:sticky bar-stuck:bottom-0 bar-stuck:**:scroll-mb-[calc(-1*var(--bar-clearance,0px))] -ms-(--gutter-start) -me-(--gutter-end) mt-6 bg-canvas lg:sticky lg:top-22 lg:ms-0 lg:me-0 lg:mt-0"
     >
       {children}
     </div>
@@ -328,23 +329,26 @@ function lineCents({ item, quantity }: ChosenLine) {
 /** A failure banner directly above the order bar, inside the bar's gutters below 1024px. */
 const failureBanner = `ms-(--gutter-start) me-(--gutter-end) mb-3 lg:ms-0 lg:me-0 lg:mb-4 ${errorBanner}`;
 
-/** An extra line in the order bar (nothing chosen, placing): its own line above the total, so the bar grows. */
+/** An extra line in the order bar (where the order goes, nothing chosen, placing): its own line above the total, so the bar grows. */
 const barLine = "mb-3 lg:mt-4 lg:mb-0";
 
 /**
  * The order bar (docs/web/DESIGN.md, Merchant page): one element, restyled by width. Below 1024px it runs along the
  * bottom of the viewport, above the safe area, with the total and Place order side by side; from 1024px it is a
  * summary column that also lists the chosen lines. The lines are paragraphs, not list items, so the main region's list
- * items stay the menu. Extra lines (nothing chosen, placing) sit above the total, so the bar grows rather than
+ * items stay the menu. Extra lines (where the order goes, nothing chosen, placing) sit above the total, so the bar grows rather than
  * squeezing. Place order is aria-disabled while nothing is chosen or the order is being placed, and `onPlace` must send
  * nothing then.
  */
 function OrderBar({
   chosen,
+  address,
   pending,
   onPlace,
 }: {
   chosen: ChosenLine[];
+  /** The current customer's address, when there is a customer and it is known. */
+  address: string | undefined;
   pending: boolean;
   onPlace: () => void;
 }) {
@@ -369,6 +373,7 @@ function OrderBar({
           ))}
         </div>
       )}
+      {address && <DeliveringTo address={address} />}
       {chosen.length === 0 && (
         <p className={barLine}>Choose at least one menu item.</p>
       )}
@@ -390,6 +395,26 @@ function OrderBar({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Where the order will go, with a way to send it elsewhere: a customer has one address, so that is another customer.
+ * Below 1024px a long address stops after three lines, so the bar leaves room for the menu.
+ */
+function DeliveringTo({ address }: { address: string }) {
+  const { pathname } = useLocation();
+  return (
+    <div className={`${barLine} flex flex-wrap items-center gap-x-4 text-subhead text-ink-2`}>
+      <p className="line-clamp-3 min-w-0 flex-1 basis-40 lg:line-clamp-none">Delivering to {address}</p>
+      <Link
+        to={CREATE_CUSTOMER_PATH}
+        state={createCustomerState(pathname)}
+        className={`${textLink} inline-flex min-h-11 items-center`}
+      >
+        Create another customer
+      </Link>
+    </div>
   );
 }
 

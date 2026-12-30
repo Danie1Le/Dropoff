@@ -126,6 +126,14 @@
   }
 }
 
+/* Where the order bar sticks to the bottom of the window: below 1024px, and only in a window tall enough to show the
+   menu above it (at 400% zoom a window can be 256px tall, about the height of the bar). */
+@custom-variant bar-stuck {
+  @media (width < 64rem) and (height >= 30rem) {
+    @slot;
+  }
+}
+
 @layer base {
   /* Page gutters: 16px, 24px from 640px, never inside a notch (viewport-fit=cover in index.html). */
   :root {
@@ -140,15 +148,11 @@
     }
   }
 
-  /* Below 1024px a focused control scrolls into view above the order bar (useBarClearance sets its height); the
-     bar's own controls cancel it, since the bar is always in view (MerchantPage StickyBar). */
+  /* While the order bar is stuck to the bottom, a focused control scrolls into view above it (useBarClearance sets its
+     height); the bar's own controls cancel it, since the bar is always in view then (MerchantPage StickyBar). */
   html {
-    scroll-padding-bottom: var(--bar-clearance, 0px);
-  }
-
-  @media (width >= 64rem) {
-    html {
-      scroll-padding-bottom: 0;
+    @variant bar-stuck {
+      scroll-padding-bottom: var(--bar-clearance, 0px);
     }
   }
 

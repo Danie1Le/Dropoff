@@ -131,6 +131,58 @@ describe('merchant page', () => {
     expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(MENU.length);
   });
 
+  it("says where the order will go: the current customer's address, following the customer", async () => {
+    rememberCustomers(
+      [
+        { id: 5, name: 'Alex Jansen', address: '500 Congress Ave' },
+        { id: 6, name: 'Sam Lee', address: '12 Rainey St' },
+        { id: 7, name: 'No Address' },
+      ],
+      5,
+    );
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
+    const { user } = renderApp('/merchants/1');
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    const switchTo = async (from: string, to: string) => {
+      await user.click(screen.getByRole('button', { name: `Customer ${from}` }));
+      await user.click(screen.getByRole('button', { name: to }));
+    };
+
+    expect(within(orderBar()).getByText('Delivering to 500 Congress Ave')).toBeVisible();
+
+    await switchTo('Alex Jansen', 'Sam Lee');
+    expect(within(orderBar()).getByText('Delivering to 12 Rainey St')).toBeVisible();
+
+    // Remembered before addresses were kept.
+    await switchTo('Sam Lee', 'No Address');
+    expect(screen.queryByText(/^Delivering to/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create another customer' })).not.toBeInTheDocument();
+  });
+
+  it('delivers to another customer created from the order bar, keeping the quantities chosen', async () => {
+    serveCreatedCustomer(customer({ id: 7, name: 'Sam Lee', address: '12 Rainey St' }));
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
+    rememberCustomers([{ id: 5, name: 'Alex Jansen', address: '500 Congress Ave' }], 5);
+    const { user } = renderApp('/merchants/1');
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    await add(user, 'Margherita');
+
+    await user.click(within(orderBar()).getByRole('link', { name: 'Create another customer' }));
+    await createCustomer(user, 'Sam Lee');
+
+    expect(await screen.findByText('Delivering to 12 Rainey St')).toBeVisible();
+    expect(screen.getByText('Total $10.99')).toBeVisible();
+  });
+
+  it('says nothing about where the order goes without a customer', async () => {
+    serveMerchant(merchant({ id: 1, name: 'Pizza Palace' }), MENU);
+    renderApp('/merchants/1');
+
+    await screen.findByRole('listitem', { name: 'Margherita' });
+    expect(orderBar()).toBeVisible();
+    expect(screen.queryByText(/^Delivering to/)).not.toBeInTheDocument();
+  });
+
   it('leaves an item out of the bar once its quantity is back to 0', async () => {
     const { user } = await openMenu();
     await add(user, 'Margherita');
