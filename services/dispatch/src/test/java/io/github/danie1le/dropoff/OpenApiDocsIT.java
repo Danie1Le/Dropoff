@@ -36,6 +36,7 @@ class OpenApiDocsIT {
             Map.entry("/api/v1/couriers/{id}", List.of("get")),
             Map.entry("/api/v1/couriers/{id}/status", List.of("patch")),
             Map.entry("/api/v1/couriers/{id}/location", List.of("put")),
+            Map.entry("/api/v1/couriers/{id}/deliveries/current", List.of("get")),
             Map.entry("/api/v1/couriers/{courierId}/offers/current", List.of("get")),
             Map.entry("/api/v1/couriers/{courierId}/offers/{offerId}/accept", List.of("post")),
             Map.entry("/api/v1/couriers/{courierId}/offers/{offerId}/decline", List.of("post")));
@@ -101,11 +102,13 @@ class OpenApiDocsIT {
                 .extractingPath("$.paths['/api/v1/couriers/{id}/status'].patch.responses.409.description")
                 .asString()
                 .contains("COURIER_LOCATION_UNKNOWN", "COURIER_BUSY", "COURIER_HAS_ACTIVE_DELIVERY");
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.paths['/api/v1/couriers/{courierId}/offers/current'].get.responses")
-                .asMap()
-                .containsKeys("200", "204", "404");
+        for (String current : List.of("{id}/deliveries", "{courierId}/offers")) {
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.paths['/api/v1/couriers/%s/current'].get.responses".formatted(current))
+                    .asMap()
+                    .containsKeys("200", "204", "404");
+        }
         for (String command : List.of("accept", "decline")) {
             String responses =
                     "$.paths['/api/v1/couriers/{courierId}/offers/{offerId}/%s'].post.responses".formatted(command);

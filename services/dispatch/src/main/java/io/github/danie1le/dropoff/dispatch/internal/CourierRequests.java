@@ -49,6 +49,23 @@ final class CourierRequests {
         }
     }
 
+    /** The order the courier accepted and has not delivered yet, with what they need to carry on (ticket #236). */
+    record CurrentDelivery(
+            @Schema(example = "1042") long orderId,
+
+            @Schema(
+                    description = "False on the way to the merchant, true on the way to the customer.",
+                    example = "false")
+            boolean pickedUp,
+
+            @Schema(example = "Pizza Palace") String merchantName,
+            @Schema(example = "1 Dam Square, Amsterdam") String merchantAddress,
+            @Schema(example = "52.3731") double pickupLat,
+            @Schema(example = "4.8926") double pickupLng,
+            @Schema(example = "20 Prinsengracht, Amsterdam") String deliveryAddress,
+            @Schema(example = "52.3667") double deliveryLat,
+            @Schema(example = "4.8830") double deliveryLng) {}
+
     /** {@code lat} and {@code lng} are null until the courier sends a first location. */
     record CourierResponse(
             @Schema(example = "7") long id,

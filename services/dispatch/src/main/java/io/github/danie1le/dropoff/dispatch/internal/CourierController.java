@@ -3,10 +3,13 @@ package io.github.danie1le.dropoff.dispatch.internal;
 import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.ChangeStatus;
 import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.CourierResponse;
 import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.CreateCourier;
+import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.CurrentDelivery;
 import io.github.danie1le.dropoff.dispatch.internal.CourierRequests.UpdateLocation;
 import io.github.danie1le.dropoff.web.ProblemResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -53,6 +56,23 @@ class CourierController {
     @GetMapping("/{id}")
     CourierResponse get(@PathVariable long id) {
         return CourierResponse.of(service.get(id));
+    }
+
+    @ApiResponse(
+            responseCode = "200",
+            description = "The order the courier accepted and has not delivered yet.",
+            content = @Content(schema = @Schema(implementation = CurrentDelivery.class)))
+    @ApiResponse(responseCode = "204", description = "The courier has no delivery.")
+    @ProblemResponse(status = 404, codes = "COURIER_NOT_FOUND")
+    @Operation(
+            summary = "Get the courier current delivery",
+            description =
+                    "For a courier who lost the answer to an accept or restarted: the order they accepted, until it is delivered. 204 means they have none; an offer they have not answered is in offers/current. With two orders, the one already picked up comes first.")
+    @GetMapping("/{id}/deliveries/current")
+    ResponseEntity<CurrentDelivery> currentDelivery(@PathVariable long id) {
+        return service.currentDelivery(id)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @ProblemResponse(status = 404, codes = "COURIER_NOT_FOUND")
