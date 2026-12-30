@@ -37,6 +37,15 @@ async function fillDetails(user: ReturnType<typeof renderApp>['user']) {
   await user.type(screen.getByLabelText('Address'), '500 Congress Ave');
 }
 
+/**
+ * Opens the customer menu once the merchants show after a create. The header names the new customer just before the page
+ * changes, and a menu opened in between closes when focus moves to the new page.
+ */
+async function openMenuOnMerchants(user: ReturnType<typeof renderApp>['user']) {
+  await screen.findByRole('heading', { level: 1, name: 'Merchants' });
+  await user.click(screen.getByRole('button', { name: 'Customer Alex Jansen' }));
+}
+
 describe('create customer', () => {
   // The merchant list the app opens after a create.
   beforeEach(() => {
@@ -69,7 +78,7 @@ describe('create customer', () => {
     await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
     await user.click(screen.getByRole('button', { name: 'Create customer' }));
 
-    await user.click(await screen.findByRole('button', { name: 'Customer Alex Jansen' }));
+    await openMenuOnMerchants(user);
     expect(screen.getAllByRole('button', { name: 'Alex Jansen' })).toHaveLength(1);
     expect(screen.queryByText('Old Name')).not.toBeInTheDocument();
   });
@@ -271,7 +280,7 @@ describe('create customer', () => {
     await fillDetails(user);
     await user.click(screen.getByRole('button', { name: 'Place pin at map centre' }));
     await user.click(screen.getByRole('button', { name: 'Create customer' }));
-    await user.click(await screen.findByRole('button', { name: 'Customer Alex Jansen' }));
+    await openMenuOnMerchants(user);
 
     expect(screen.getByRole('button', { name: 'Sam Lee' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Alex Jansen' })).toHaveAttribute('aria-current', 'true');
