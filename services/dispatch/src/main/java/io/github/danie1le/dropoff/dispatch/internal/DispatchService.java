@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.Metrics;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -46,6 +48,8 @@ class DispatchService {
     private static final String PICKUP_DISTANCE_KM = "2 * 6372.797560856 * asin(least(1, sqrt("
             + "power(sin(radians(d.pickup_lat - :lat) / 2), 2) + cos(radians(:lat)) * cos(radians(d.pickup_lat))"
             + " * power(sin(radians(d.pickup_lng - :lng) / 2), 2))))";
+
+    private static final Logger log = LoggerFactory.getLogger(DispatchService.class);
 
     private final JdbcClient jdbc;
     private final CourierGeoIndex geoIndex;
@@ -137,13 +141,25 @@ class DispatchService {
      * <p>This locks the courier before the order, the reverse of {@link #dispatch}. The order is taken with {@code SKIP
      * LOCKED}, so it never waits while holding the courier and the two cannot deadlock.
      *
-     * <p>Runs behind a savepoint, and only JDBC: if it throws, the caller can catch that and still commit the delivery,
-     * decline or status change that freed the courier.
+     * <p>A failure is logged and undone back to a savepoint, so the delivery, decline or status change that freed the
+     * courier still commits; the dispatch-again job retries the order. The savepoint is plain SQL because Spring's
+     * {@code Propagation.NESTED} does not work with Hibernate.
      *
      * @return whether an offer was sent
      */
-    @Transactional(propagation = Propagation.NESTED)
+    @Transactional(propagation = Propagation.MANDATORY)
     boolean offerOldestWaiting(long courierId, Position position, Instant now) {
+        jdbc.sql("SAVEPOINT before_offer").update();
+        try {
+            return tryOfferOldestWaiting(courierId, position, now);
+        } catch (RuntimeException e) {
+            jdbc.sql("ROLLBACK TO SAVEPOINT before_offer").update();
+            log.warn("Offering a waiting order to freed courier {} failed; they return to the pool", courierId, e);
+            return false;
+        }
+    }
+
+    private boolean tryOfferOldestWaiting(long courierId, Position position, Instant now) {
         while (true) {
             Optional<Long> oldest = jdbc.sql("SELECT d.order_id FROM dispatch_orders d WHERE d.status = 'WAITING'"
                             + " AND " + PICKUP_DISTANCE_KM + " <= :radiusKm"

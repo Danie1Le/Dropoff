@@ -138,20 +138,12 @@ class CourierService {
 
     /**
      * Runs before the courier's AVAILABLE status commits, so an order that has just become READY cannot claim them ahead
-     * of one that has waited longer. A failure undoes only the offer: the courier goes back to the pool and the
-     * dispatch-again job retries the order.
+     * of one that has waited longer.
      */
     private void offerOldestWaiting(Courier courier, Instant now) {
-        if (courier.status() != CourierStatus.AVAILABLE) {
-            return;
-        }
-        Position position = courier.position().orElseThrow();
-        try {
-            if (dispatch.offerOldestWaiting(courier.id(), position, now)) {
-                courier.takeOffer(now);
-            }
-        } catch (RuntimeException e) {
-            log.warn("Offering a waiting order to freed courier {} failed; they return to the pool", courier.id(), e);
+        if (courier.status() == CourierStatus.AVAILABLE
+                && dispatch.offerOldestWaiting(courier.id(), courier.position().orElseThrow(), now)) {
+            courier.takeOffer(now);
         }
     }
 
