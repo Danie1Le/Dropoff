@@ -114,11 +114,11 @@ function OrderRows({ orders, busy }: { orders: Order[]; busy: boolean }) {
             <Link
               id={labelId}
               to={`/orders/${String(order.id)}`}
-              className={`${rowLink} col-start-1 row-start-1 justify-self-start break-words text-headline tabular-nums`}
+              className={`${rowLink} col-start-1 row-start-1 justify-self-start text-headline tabular-nums`}
             >
               Order {order.id}
             </Link>
-            <p className="col-start-1 row-start-2 break-words text-subhead text-ink-2">
+            <p className="col-start-1 row-start-2 text-subhead text-ink-2">
               <span>{merchantNames.get(order.merchantId) ?? `Merchant ${String(order.merchantId)}`}</span>
               {order.createdAt && (
                 <>

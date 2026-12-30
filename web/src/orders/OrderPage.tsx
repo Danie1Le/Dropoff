@@ -226,7 +226,7 @@ function OrderDetails({
             const labelId = `line-${String(line.menuItemId)}`;
             return (
               <li key={line.menuItemId} aria-labelledby={labelId} className="flex justify-between gap-4 py-3">
-                <span id={labelId}>
+                <span id={labelId} className="min-w-0">
                   {line.quantity} × {nameOf(line.menuItemId)}
                 </span>
                 <span className="tabular-nums">{formatCents((line.priceCents ?? 0) * (line.quantity ?? 0))}</span>
