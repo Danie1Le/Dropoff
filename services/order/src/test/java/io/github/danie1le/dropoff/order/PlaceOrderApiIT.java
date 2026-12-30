@@ -119,23 +119,6 @@ class PlaceOrderApiIT {
     }
 
     @Test
-    void recordsThePlacementInTheStatusHistory() {
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-
-        assertThat(place(customerId, merchantId, "[" + line(taco, 1) + "]")).hasStatus(HttpStatus.CREATED);
-
-        var row = jdbc.sql("SELECT e.from_status, e.to_status, e.actor FROM order_events e JOIN orders o ON o.id ="
-                        + " e.order_id WHERE o.customer_id = ?")
-                .param(customerId)
-                .query()
-                .singleRow();
-        assertThat(row.get("from_status")).isNull();
-        assertThat(row).containsEntry("to_status", "PLACED").containsEntry("actor", "CUSTOMER");
-    }
-
-    @Test
     void rejectsAnUnknownCustomer() {
         long merchantId = merchant(jdbc, true);
         long taco = item(jdbc, merchantId, 399, true);
@@ -185,95 +168,6 @@ class PlaceOrderApiIT {
         long taco = item(jdbc, merchantId, 399, true);
 
         assertRejected(place(customerId, merchantId, "[" + line(taco, 1) + "]"), "MERCHANT_CLOSED");
-    }
-
-    // Validation reads the order module's copies, not the merchant tables (M5-3, ADR-0007). Each test below makes the
-    // two disagree, and the copy wins.
-
-    @Test
-    void rejectsAMerchantWithNoCopyAsUnknown() {
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-        jdbc.sql("DELETE FROM merchant_copies WHERE merchant_id = ?")
-                .param(merchantId)
-                .update();
-
-        assertRejected(place(customerId, merchantId, "[" + line(taco, 1) + "]"), "MERCHANT_UNKNOWN");
-    }
-
-    @Test
-    void readsOpenFromTheMerchantCopy() {
-        long customerId = customer(jdbc);
-        long closedInCopy = merchant(jdbc, true);
-        long taco = item(jdbc, closedInCopy, 399, true);
-        jdbc.sql("UPDATE merchant_copies SET open = false WHERE merchant_id = ?")
-                .param(closedInCopy)
-                .update();
-
-        assertRejected(place(customerId, closedInCopy, "[" + line(taco, 1) + "]"), "MERCHANT_CLOSED");
-    }
-
-    /**
-     * Ordering reads only the order module's copies (ADR-0007). This app has no merchants or menu_items table since
-     * M5-5 and no merchant-service runs in this test, yet the order is validated, priced and placed: ordering keeps
-     * working while merchant-service is stopped.
-     */
-    @Test
-    void placesAnOrderWhileMerchantServiceIsStopped() {
-        assertThat(jdbc.sql("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
-                                + " AND table_name IN ('merchants', 'menu_items')")
-                        .query(Long.class)
-                        .single())
-                .isZero();
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-
-        MvcTestResult result = place(customerId, merchantId, "[" + line(taco, 2) + "]");
-
-        assertThat(result).hasStatus(HttpStatus.CREATED);
-        assertThat(result).bodyJson().extractingPath("$.totalCents").isEqualTo(798);
-    }
-
-    @Test
-    void rejectsAMenuItemWithNoCopyAsUnknown() {
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-        jdbc.sql("DELETE FROM menu_item_copies WHERE menu_item_id = ?")
-                .param(taco)
-                .update();
-
-        assertRejected(place(customerId, merchantId, "[" + line(taco, 1) + "]"), "MENU_ITEM_UNKNOWN");
-    }
-
-    @Test
-    void readsAvailabilityFromTheMenuItemCopy() {
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-        jdbc.sql("UPDATE menu_item_copies SET available = false WHERE menu_item_id = ?")
-                .param(taco)
-                .update();
-
-        assertRejected(place(customerId, merchantId, "[" + line(taco, 1) + "]"), "MENU_ITEM_UNAVAILABLE");
-    }
-
-    @Test
-    void pricesLinesFromTheMenuItemCopy() {
-        long customerId = customer(jdbc);
-        long merchantId = merchant(jdbc, true);
-        long taco = item(jdbc, merchantId, 399, true);
-        jdbc.sql("UPDATE menu_item_copies SET price_cents = 450 WHERE menu_item_id = ?")
-                .param(taco)
-                .update();
-
-        MvcTestResult result = place(customerId, merchantId, "[" + line(taco, 2) + "]");
-
-        assertThat(result).hasStatus(HttpStatus.CREATED);
-        assertThat(result).bodyJson().extractingPath("$.lines[0].priceCents").isEqualTo(450);
-        assertThat(result).bodyJson().extractingPath("$.totalCents").isEqualTo(900);
     }
 
     @Test

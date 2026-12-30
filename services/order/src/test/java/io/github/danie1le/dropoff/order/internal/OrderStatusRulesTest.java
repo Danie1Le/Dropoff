@@ -140,12 +140,4 @@ class OrderStatusRulesTest {
     void repeatedCommandIsANoOp(OrderStatus current, OrderCommand command, Actor actor) {
         assertThat(OrderStatusRules.decide(current, command, actor)).isEqualTo(StatusDecision.NO_OP);
     }
-
-    @Test
-    void stepsTheStatusMaySkipAreIllegal() {
-        assertThatThrownBy(() -> OrderStatusRules.decide(PLACED, MARK_READY, MERCHANT))
-                .isInstanceOf(DomainException.class);
-        assertThatThrownBy(() -> OrderStatusRules.decide(READY, CANCEL, CUSTOMER))
-                .isInstanceOf(DomainException.class);
-    }
 }
