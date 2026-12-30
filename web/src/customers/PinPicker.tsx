@@ -33,7 +33,10 @@ export function PinPicker({
   const { ref, map } = useLeafletMap();
   const [outside, setOutside] = useState(false);
 
-  function placePin(point: L.LatLng) {
+  function placePin(at: L.LatLng) {
+    // The map repeats the world sideways; on a copy the longitude is 360 degrees off for each world over.
+    // Any other longitude stays as it is: wrapping would change its last digits.
+    const point = Math.abs(at.lng) > 180 ? at.wrap() : at;
     const inside = isInDemoArea(point);
     setOutside(!inside);
     if (inside) onPin(point);
