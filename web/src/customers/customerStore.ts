@@ -1,9 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-/** A customer created in this browser: the id the services know them by and the name the header shows. */
+/**
+ * A customer created in this browser: the id the services know them by, the name the header shows and the address their
+ * orders go to. Customers remembered before the address was kept have none.
+ */
 export interface RememberedCustomer {
   id: number;
   name: string;
+  address?: string | undefined;
 }
 
 interface Saved {
@@ -79,7 +83,11 @@ function parse(raw: string | null): Saved {
 
 function isCustomer(value: unknown): value is RememberedCustomer {
   const c = value as Partial<Record<keyof RememberedCustomer, unknown>> | null;
-  return Number.isInteger(c?.id) && typeof c?.name === 'string';
+  return (
+    Number.isInteger(c?.id) &&
+    typeof c?.name === 'string' &&
+    (c.address === undefined || typeof c.address === 'string')
+  );
 }
 
 function write(saved: Saved) {
