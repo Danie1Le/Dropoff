@@ -57,6 +57,7 @@ class OrderController {
                 "MENU_ITEM_UNKNOWN",
                 "MENU_ITEM_WRONG_MERCHANT",
                 "MENU_ITEM_UNAVAILABLE",
+                "ORDER_TOTAL_TOO_LARGE",
                 "IDEMPOTENCY_KEY_REUSED"
             })
     @ApiResponse(

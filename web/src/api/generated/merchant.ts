@@ -153,7 +153,7 @@ export interface components {
              */
             name: string;
             /**
-             * @description Price in whole cents.
+             * @description Price in whole cents, at most 100000000 ($1,000,000).
              * @example 1099
              */
             priceCents: number;
@@ -216,7 +216,7 @@ export interface components {
              */
             name?: string;
             /**
-             * @description New price in whole cents. Absent or null means unchanged.
+             * @description New price in whole cents, at most 100000000 ($1,000,000). Absent or null means unchanged.
              * @example 1299
              */
             priceCents?: number;

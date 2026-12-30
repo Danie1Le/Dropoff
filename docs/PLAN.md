@@ -63,7 +63,7 @@ These apply across many PRs, and #42 is the source for all of them.
 - 400: `VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`.
 - 404 (resource in the URL path): `MERCHANT_NOT_FOUND`, `MENU_ITEM_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `ORDER_NOT_FOUND`, `COURIER_NOT_FOUND`, `OFFER_NOT_FOUND`.
 - 409: `INVALID_STATUS_TRANSITION`, `OFFER_CLOSED`, `COURIER_NOT_BUSY`, `COURIER_BUSY`, `COURIER_LOCATION_UNKNOWN`, `COURIER_HAS_ACTIVE_DELIVERY`.
-- 422 (an id or rule in the body): `CUSTOMER_UNKNOWN`, `MERCHANT_UNKNOWN`, `MENU_ITEM_UNKNOWN`, `MENU_ITEM_UNAVAILABLE`, `MENU_ITEM_WRONG_MERCHANT`, `MERCHANT_CLOSED`, `IDEMPOTENCY_KEY_REUSED`.
+- 422 (an id or rule in the body): `CUSTOMER_UNKNOWN`, `MERCHANT_UNKNOWN`, `MENU_ITEM_UNKNOWN`, `MENU_ITEM_UNAVAILABLE`, `MENU_ITEM_WRONG_MERCHANT`, `MERCHANT_CLOSED`, `ORDER_TOTAL_TOO_LARGE`, `IDEMPOTENCY_KEY_REUSED`.
 - 500: `INTERNAL_ERROR`.
 - Errors raised by Spring itself (unknown route, wrong method, unsupported media type …) use the HTTP status name as their code, e.g. `NOT_FOUND`, `METHOD_NOT_ALLOWED`.
 
@@ -170,7 +170,7 @@ Goal: merchants can list what they sell.
   - `POST /api/v1/merchants/{id}/menu-items`, `GET /api/v1/menu-items/{id}`, `PATCH /api/v1/menu-items/{id}` (available, name, priceCents).
   - Menu item body: `{id, merchantId, name, priceCents, available}`; name trimmed.
   - `GET /api/v1/merchants/{id}/menu` returns all items with an `available` flag, as a JSON array ordered by id, not paged.
-  - A decimal `priceCents` (e.g. `9.99`) returns 400 `VALIDATION_FAILED` on that field; 0 is allowed.
+  - A decimal `priceCents` (e.g. `9.99`) returns 400 `VALIDATION_FAILED` on that field, and so does a price above 100000000 ($1,000,000); 0 is allowed.
   - A closed merchant can still add and edit items; its menu stays readable.
   - No DELETE.
 - Tests: `MenuItemApiIT` (full app, MockMvc, Testcontainers Postgres, including the price CHECK via plain SQL) and `MenuItemRequestsTest` (request records with a Bean Validation validator).
