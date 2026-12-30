@@ -45,6 +45,8 @@ test('the longest names and address, with no spaces, fit a 320 px screen', async
   await page.getByRole('button', { name: 'Create customer', exact: true }).click();
 
   await page.getByRole('link', { name: 'M'.repeat(200) }).click();
+  // The menu closes when focus moves to a page that has just opened, so the page comes first.
+  await expect(page.getByRole('heading', { level: 1, name: 'M'.repeat(200) })).toBeVisible();
   await page.getByRole('button', { name: /^Customer N/ }).click();
   await expect(page.getByRole('button', { name: /^N{200}$/ })).toBeVisible();
   expect(await sideways()).toBe(0);
