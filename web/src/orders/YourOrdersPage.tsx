@@ -14,11 +14,15 @@ import { GroupedLoadingRows } from '../ui/LoadingRows';
 import { formatCents } from '../ui/money';
 import { PageLinks, PastLastPage } from '../ui/PageLinks';
 import { pageFrom, useFocusOnPageChange } from '../ui/paging';
+import { isFinalStatus } from './liveTracking';
 import { statusText } from './orderStatus';
 import { StatusPill } from './StatusPill';
 
 /** Orders per page: order-service's own default. */
 const PAGE_SIZE = 20;
+
+/** How often the page shown is loaded again while an order on it is still on its way (ms). */
+const FOLLOW_EVERY_MS = 3_000;
 
 /** Placeholder rows while the first page loads: about a phone screen's worth. */
 const PLACEHOLDER_ROWS = 4;
@@ -40,6 +44,8 @@ export function YourOrdersPage() {
             }),
           )
       : skipToken,
+    refetchInterval: ({ state }) =>
+      state.data?.content.some((order) => !isFinalStatus(order.status)) ? FOLLOW_EVERY_MS : false,
     // Pages of one customer carry over while the next loads; another customer's orders never do.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === customer?.id ? previous : undefined),
   });

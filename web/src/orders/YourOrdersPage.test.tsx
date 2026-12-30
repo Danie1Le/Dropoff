@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { merchant, order, orderPage } from '../test/builders';
 import { problem, serveMerchants, serveOrder } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
@@ -361,5 +361,50 @@ describe('Your orders', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Order 1042' })).toBeVisible();
     expect(window.location.pathname).toBe('/orders/1042');
+  });
+});
+
+describe('Your orders while an order is on its way', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('follows the orders by itself until every one is Delivered or Cancelled', async () => {
+    rememberCustomers([{ id: 5, name: 'Alex Jansen' }], 5);
+    const cancelled = order({ id: 1041, status: 'CANCELLED' });
+    const answers = [
+      () => HttpResponse.json(orderPage([order({ id: 1042, status: 'PLACED' }), cancelled])),
+      () => problem(500, 'INTERNAL_ERROR'),
+      () => HttpResponse.json(orderPage([order({ id: 1042, status: 'DELIVERED' }), cancelled])),
+    ];
+    let calls = 0;
+    server.use(
+      http.get('/api/order/v1/customers/:id/orders', () => {
+        calls += 1;
+        return answers[calls - 1]?.() ?? problem(500, 'INTERNAL_ERROR');
+      }),
+    );
+    serveMerchantsById({ 1: 'Pizza Palace' });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    renderApp('/orders');
+    expect(await screen.findByText('Waiting for the merchant')).toBeVisible();
+
+    // A failed load keeps the list as it is, with no loading or error state, and the next one still comes.
+    await pass(3_000);
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
+    expect(screen.getByText('Waiting for the merchant')).toBeVisible();
+    expect(screen.getByRole('list')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await pass(3_000);
+    expect(await screen.findByText('Delivered')).toBeVisible();
+
+    await pass(30_000);
+    expect(calls).toBe(3);
   });
 });

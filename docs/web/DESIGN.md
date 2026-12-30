@@ -218,6 +218,7 @@ Your orders                     Title 1      Your orders                        
 - Built from the Grouped rows pieces: `groupedList` capped at 760 px, a `groupedRow` per order, `rowLink` on the "Order N" link and the `Chevron`.
 - The whole row is the link, and its accessible name is exactly "Order N".
 - No signal color appears on this screen.
+- While an order on the page is not Delivered or Cancelled, the page is loaded again every 3 s and the rows change in place: no loading or error state, and no announcement.
 
 ### Order tracking
 
