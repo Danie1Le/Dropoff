@@ -11,6 +11,10 @@ services:
     ports: !reset []
   order:
     ports: !reset []
+    environment:
+      # Not the default 10 minutes: orders the merchants never got to would be cancelled in batches during the crash test's
+      # drain, which waits for the order statuses to stop changing.
+      DROPOFF_ORDERS_AUTO_CANCEL_AFTER: 1d
   dispatch:
     ports: !reset []
   web:
