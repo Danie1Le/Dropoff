@@ -1,4 +1,6 @@
-# Dropoff build plan (M0–M10)
+# Dropoff build plan (M0–M11)
+
+**Where the project is:** M0 to M10 are done. In M11 everything specified is merged; what is left is under [Still open](#still-open).
 
 This is the build order for Dropoff. Every decision it relies on is settled in a closed ticket on the [wayfinder map](https://github.com/Danie1Le/Dropoff/issues/2) or in an ADR under `docs/adr/`. Domain words follow `GLOSSARY.md`. When this plan and a ticket disagree, the ticket wins; fix the plan in the same PR.
 
@@ -39,6 +41,8 @@ Each PR lists its **scope**, **tests** and **decisions** (`#n` = ticket on the m
 | README | #37 |
 | Gate findings: payloads, error codes, shapes, courier rules, outbox settings, M5 order | #42 |
 | Web frontend (stack, same-origin proxy, live tracking, tests, CI) | #153 (amended by #163), ADR-0009 |
+| Web redesign | #199 |
+| Oldest order first, live tracking you can trust, order again, repeatable measurements | #234 |
 
 ## Shared contracts
 
@@ -641,8 +645,49 @@ The design system is `docs/web/DESIGN.md`; colors, type and radii are tokens in 
 - Tests: none; this is a docs PR. No number is estimated.
 - Decisions: #199.
 
+## M11 — Live demo & reliability
+
+Goal: anyone can try the app in a browser, no order waits forever, and anyone can repeat the measurements.
+
+Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged. One measurement and one question are open.
+
+**Live demo** (#222 to #225, #228).
+- The web app on GitHub Pages, with the three services simulated in the browser, a banner that says so, and a smoke test before each publish.
+
+**Dispatch and events.**
+- A courier who becomes free is offered the order in range that has waited longest (#235).
+- An order is taken back when its courier disappears before pickup, and a courier can ask for their current delivery (#236).
+- Events that Kafka refused are sent again without a restart, with an alert when they wait too long (#237).
+- Processed events are deleted after 14 days (#238).
+- Prices have a limit, so checkout never fails on a huge total (#239).
+
+**Web app and demo.**
+- Live tracking notices a dead connection, and browsers reconnect at different moments (#240).
+- Pages open at the top and take focus (#241); long names wrap and times show their date (#242); small input faults are fixed (#243).
+- Order again, and Your orders follows orders still on their way (#244).
+- The delivery address shows before ordering (#245).
+- The demo answers as the services do, and its links explain themselves (#246); the page has an icon, a description and a link preview (#247).
+
+**CI, tests and measurements.**
+- A shorter smoke test (#248), and the integration tests in their own required job (#272).
+- Tests that repeated other tests are gone (#249).
+- Scripts run the crash test and the live update measurement again (#250).
+
+Decisions: #234.
+
+### Still open
+
+As of 2026-12-31:
+
+| What | State |
+|---|---|
+| Services wait for the real Postgres server on an empty volume (#274) | In review |
+| Crash test: no automatic cancellations during the drain (#275); repeated events are reported, not failed (#276) | In review |
+| Run the crash test again with the corrected script (#278) | Next; waits for #274, #275 and #276 |
+| Find out why order-service restarts slowly when many events are unsent (#279) | Waits for #278 |
+
 ---
 
 ## Out of scope
 
-Authentication and authorization (a known gap noted in the README), payments and refunds, an API gateway service (the web app's nginx is a same-origin proxy for the browser, and each service still owns its port), a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
+Authentication and authorization (a known gap noted in the README; it needs its own spec), payments and refunds, an API gateway service (the web app's nginx is a same-origin proxy for the browser, and each service still owns its port), a maximum delivery distance, widening the dispatch radius, image vulnerability scanning, and the stretch goals (ETA, batching, surge pricing, Kotlin service, hosted deploy, broadcast offers, road-distance routing). See the map's Out of scope section.
