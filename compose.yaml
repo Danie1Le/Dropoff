@@ -52,10 +52,14 @@ services:
       # volume: after a change, `docker compose down -v` and reseed.
       - ./ops/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dropoff -d dropoff"]
+      # Over TCP, as the services connect. On an empty volume the image first runs a temporary server for the init scripts
+      # that listens only on the Unix socket, then restarts it: a check on the socket passes too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dropoff -d dropoff"]
       interval: 5s
       timeout: 3s
       retries: 10
+      # Failures while the volume is being set up do not count.
+      start_period: 30s
 
   redis:
     image: redis:8.10.3-alpine
