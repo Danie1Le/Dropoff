@@ -93,8 +93,8 @@ ops/perf/crash-test.sh --dry-run       # what it would do, and the least that mu
 
 It builds the images (`--no-build` skips that), starts the stack in its own Compose project, `dropoff-crash-test`, with
 empty volumes, and removes it at the end, also after a failure or Ctrl+C. It prints one row per check in
-[Method](#method) and exits non-zero if any of them is above 0, if the events never finish draining, or if a
-topic could not be read in full. The checks themselves are in `ops/perf/crash-test-checks.sql`.
+[Method](#method) and exits non-zero if any `lost` or `applied twice` row is above 0, if the events never finish
+draining, or if a topic could not be read in full. The checks themselves are in `ops/perf/crash-test-checks.sql`.
 
 It also fails when too little happened for the checks to mean anything. A second table sets the least each of these must
 reach beside what it reached: `201` answers, READY orders, courier assignments, pickups and deliveries (all scaled to the
@@ -111,5 +111,6 @@ that run in two ways:
 - k6 runs in its container on the Compose network, not on the host.
 - An order may be accepted a second time after its first courier was unassigned.
 
-As in that run, the same event id on a topic more than once is a failure. It has a row of its own, `sent twice`, apart from
-the `applied twice` rows: the outbox may send an event again after a crash, and the consumer then skips the repeat.
+The run above counted the same event id on a topic more than once as a duplicate, and found none. The script only reports
+that number: the outbox may send an event again after a crash, and the consumer then skips the repeat. An event that is
+applied twice is still a failure.
