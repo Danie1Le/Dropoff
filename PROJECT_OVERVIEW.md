@@ -184,7 +184,7 @@ Everything planned for M0 to M10 is built. `docs/PLAN.md` says what M11 added an
 - [x] Merchant and menu CRUD
 - [x] Order creation and status lifecycle
 - [x] Unit tests for services and status transitions
-- [x] GitHub Actions workflow to build and test on every push
+- [x] GitHub Actions workflow to build and test on every pull request and every push to `main`
 
 ### Dispatch
 - [x] Courier registration, status, and location endpoints

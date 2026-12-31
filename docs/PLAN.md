@@ -649,10 +649,10 @@ The design system is `docs/web/DESIGN.md`; colors, type and radii are tokens in 
 
 Goal: anyone can try the app in a browser, no order waits forever, and anyone can repeat the measurements.
 
-Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged. One measurement and one question are open.
+Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged. Three fixes are in review; after them come one measurement and one question.
 
 **Live demo** (#222 to #225, #228).
-- The web app on GitHub Pages, with the three services simulated in the browser, a banner that says so, and a smoke test before each publish.
+- The web app on GitHub Pages, with the three services simulated in the browser, and a banner that says so. CI runs a smoke test of the demo build on every pull request.
 
 **Dispatch and events.**
 - A courier who becomes free is offered the order in range that has waited longest (#235).
