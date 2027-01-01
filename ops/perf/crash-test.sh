@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Crash test (docs/perf/crash-test.md): places orders while killing the services and the Kafka broker in turn, lets the
-# events drain, then counts the ones lost, sent twice or applied twice. Exits non-zero if any check fails, or if too
-# little happened for the checks to mean anything. Run by hand, never in CI.
+# events drain, then counts the ones lost or applied twice. Exits non-zero if any check fails, or if too little happened
+# for the checks to mean anything. Run by hand, never in CI.
 #
 # Usage: ops/perf/crash-test.sh [--duration 10m] [--rate 10] [--no-build] [--dry-run]
 #   --duration  how long to place orders and kill services (90s, 10m). Use 5m for a trial: a shorter run can
@@ -257,6 +257,6 @@ echo "Logs: $WORK"
 failed=$(sql dropoff -At -c "SELECT count(*) FROM checks WHERE kind <> 'info' AND count > 0")
 short=$(sql dropoff -At -c 'SELECT count(*) FROM floors WHERE actual < at_least')
 $drained || die "FAILED: events were still moving $DRAIN_LIMIT s after the load ended"
-[ "$failed" = 0 ] || die "FAILED: $failed checks found events lost, sent twice or applied twice"
+[ "$failed" = 0 ] || die "FAILED: $failed checks found events lost or applied twice"
 [ "$short" = 0 ] || die "FAILED: too little happened to prove anything: $short of the counts above are too low"
-echo "PASSED: nothing lost, sent twice or applied twice.$KAFKA_NOTE"
+echo "PASSED: nothing lost or applied twice.$KAFKA_NOTE"

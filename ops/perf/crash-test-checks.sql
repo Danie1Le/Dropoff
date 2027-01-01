@@ -102,8 +102,9 @@ INSERT INTO checks (kind, what, count) VALUES
         EXISTS (SELECT FROM dispatch_db.dispatch_orders d
             WHERE d.courier_id = c.id AND d.status IN ('ASSIGNED', 'PICKED_UP'))
         OR EXISTS (SELECT FROM dispatch_db.offers o WHERE o.courier_id = c.id AND o.status = 'OFFERED')))),
--- The consumer skips such a repeat, so it is not applied twice, but the published run had none and counted it as a check.
-('sent twice', 'event ids on a topic more than once', (
+-- Reported, not a failure: delivery is at least once. An event whose send was not yet recorded when its service was
+-- killed is sent again, and the consumer skips the repeat. The `applied twice` rows are there for one it did not skip.
+('info', 'events sent again (repeats on a topic)', (
     SELECT coalesce(sum(times - 1), 0) FROM (
         SELECT count(*) AS times FROM events GROUP BY topic, event_id) r));
 
