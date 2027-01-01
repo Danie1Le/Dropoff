@@ -649,7 +649,7 @@ The design system is `docs/web/DESIGN.md`; colors, type and radii are tokens in 
 
 Goal: anyone can try the app in a browser, no order waits forever, and anyone can repeat the measurements.
 
-Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged. Three fixes are in review; after them come one measurement and one question.
+Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged, and so are the fixes that came after it. One measurement and one question are left.
 
 **Live demo** (#222 to #225, #228).
 - The web app on GitHub Pages, with the three services simulated in the browser, and a banner that says so. CI runs a smoke test of the demo build on every pull request.
@@ -671,19 +671,18 @@ Status: the live demo and all 16 tickets of the spec (#235 to #250) are merged. 
 **CI, tests and measurements.**
 - A shorter smoke test (#248), and the integration tests in their own required job (#272).
 - Tests that repeated other tests are gone (#249).
-- Scripts run the crash test and the live update measurement again (#250).
+- Scripts run the crash test and the live update measurement again (#250). The crash test no longer cancels orders during its drain (#275), and it reports repeated events instead of failing on them (#276).
+- Services wait for the real Postgres server on an empty volume (#274).
 
 Decisions: #234.
 
 ### Still open
 
-As of 2026-12-31:
+As of 2027-01-01:
 
 | What | State |
 |---|---|
-| Services wait for the real Postgres server on an empty volume (#274) | In review |
-| Crash test: no automatic cancellations during the drain (#275); repeated events are reported, not failed (#276) | In review |
-| Run the crash test again with the corrected script (#278) | Next; waits for #274, #275 and #276 |
+| Run the crash test again with the corrected script (#278) | Next |
 | Find out why order-service restarts slowly when many events are unsent (#279) | Waits for #278 |
 
 ---
