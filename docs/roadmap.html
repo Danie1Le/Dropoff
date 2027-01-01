@@ -262,7 +262,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 <!-- ROADMAP -->
 <section id="roadmap">
   <h2>Roadmap</h2>
-  <p class="lede">Planning first, then eleven build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
+  <p class="lede">Planning first, then twelve build milestones. Each milestone ships as several small PRs, with a code review before each one. Chips under a milestone are the planning tickets whose answers it depends on.</p>
   <div class="track" id="track"></div>
   <div class="toolbar">
     <button class="btn" id="reset" type="button">Reset my checkmarks</button>
@@ -475,7 +475,7 @@ footer { padding: 40px 0 48px; color: var(--muted); font-size: 13px; }
 </section>
 
 <footer>
-  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2026-11-29. Update the arrays at the bottom of this file when tickets close or tasks land.
+  Sources: <code>PROJECT_OVERVIEW.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and the <a href="https://github.com/Danie1Le/Dropoff/issues/2">wayfinder map</a>. Data last synced 2027-01-01. Update the arrays at the bottom of this file when tickets close or tasks land.
 </footer>
 </div>
 
@@ -511,8 +511,9 @@ const TICKETS = [
   { n: 38, title: 'Write docs/PLAN.md', type: 'task', state: 'closed', blockedBy: [31, 32, 33, 34, 35, 36, 37], gist: 'docs/PLAN.md written: M0–M8 as about 42 PRs with scope, tests and decisions; three gate passes, the last with no blocking holes.' },
   { n: 42, title: 'Gate findings: holes in the first PLAN.md draft', type: 'grilling', state: 'closed', gist: 'Dispatch-owned dispatch_orders; OrderPickedUp reaches dispatch; M5 in 6 working steps; all event payloads, error codes, response and STOMP shapes, courier rules and outbox settings defined.' },
   { n: 153, title: 'Web frontend decisions', type: 'grilling', state: 'closed', gist: 'Vite + React + TypeScript in web/ with Tailwind, React Router, TanStack Query, STOMP and Leaflet; API types from OpenAPI; nginx serves it same-origin with service-prefixed proxy paths (ADR-0009); no backend changes; customer side only; Vitest + MSW + Playwright; a web CI job.' },
-  { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'open', blockedBy: [153], tracksBuild: true, gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
-  { n: 199, title: 'Spec: web app redesign, compression and README refresh', type: 'task', state: 'open', tracksBuild: true, gist: 'Redesign of the web app to the Human Interface Guidelines, nginx compression for text responses, and a README refresh. Built as M10-1 to M10-8 (#200-#207).' },
+  { n: 163, title: 'Spec: web frontend for ordering and live tracking', type: 'task', state: 'closed', blockedBy: [153], tracksBuild: true, gist: 'Amends #153: demo-area pin, customer switcher, customer cancel, Your orders, stale courier marker fade, finding a courier, actors on the timeline. Built as M9-1 to M9-9 (#164-#172).' },
+  { n: 199, title: 'Spec: web app redesign, compression and README refresh', type: 'task', state: 'closed', tracksBuild: true, gist: 'Redesign of the web app to the Human Interface Guidelines, nginx compression for text responses, and a README refresh. Built as M10-1 to M10-8 (#200-#207).' },
+  { n: 234, title: 'Spec: oldest orders first, trustworthy tracking and a second visit', type: 'task', state: 'closed', tracksBuild: true, gist: 'Freed couriers take the longest-waiting order, vanished couriers lose theirs, unsent events are sent again; live tracking notices a dead connection; order again and the address before ordering; faster CI and scripts for both measurements. Built in M11 (#235-#250).' },
 ];
 
 // Build milestones. GitHub milestone numbers are in `gh`. Set done: true as tasks land.
@@ -643,6 +644,23 @@ const MILESTONES = [
     { t: 'M10-7 Your orders as a grouped list with the time placed', done: true },
     { t: 'M10-8 README: new screenshots and demo video, Lighthouse, first-load size, test counts, CI time and latency measured again', done: true },
   ]},
+  { id: 'M11', name: 'Live demo & reliability', gh: 12, needs: [234], goal: 'Anyone can try the app in a browser, no order waits forever, and anyone can repeat the measurements.', items: [
+    { t: 'Live demo on GitHub Pages: the web app with the three services simulated in the browser, a banner and a smoke test (#222-#225, #228)', done: true },
+    { t: 'A courier who becomes free is offered the longest-waiting order in range (#235)', done: true },
+    { t: 'An order is taken back when its courier disappears before pickup; GET /api/v1/couriers/{id}/deliveries/current (#236)', done: true },
+    { t: 'Unsent events are sent again without a restart, with an alert when they wait too long (#237); processed events are deleted after 14 days (#238)', done: true },
+    { t: 'Price limit of $1,000,000, so checkout never fails on a huge total (#239)', done: true },
+    { t: 'Live tracking notices a dead connection and spreads out reconnects (#240)', done: true },
+    { t: 'Web app: pages open at the top with focus (#241), long names wrap and times show their date (#242), input faults fixed (#243)', done: true },
+    { t: 'Web app: Order again, live Your orders (#244) and the delivery address before ordering (#245)', done: true },
+    { t: 'Demo answers as the services do and explains its links (#246); icon, description and link preview (#247)', done: true },
+    { t: 'CI: shorter smoke test (#248), integration tests in their own job (#272), repeated tests removed (#249)', done: true },
+    { t: 'Scripts for the crash test and the live update measurement (#250)', done: true },
+    { t: 'Services wait for the real Postgres server on an empty volume (#274)', done: true },
+    { t: 'Crash test: no automatic cancellations during the drain (#275); repeated events reported, not failed (#276)', done: true },
+    { t: 'Run the crash test again with the corrected script (#278)', done: false },
+    { t: 'Find out why order-service restarts slowly when many events are unsent (#279)', done: false },
+  ]},
 ];
 
 const FOG = [
@@ -716,6 +734,7 @@ const API = [
   ['GET', '/api/v1/couriers/{id}/offers/current', 'open offer (200) or none (204); courier polls', 'dispatch', 'M3'],
   ['POST', '/api/v1/couriers/{id}/offers/{offerId}/accept', 'accept within 30 s; late → 409 OFFER_CLOSED', 'dispatch', 'M3'],
   ['POST', '/api/v1/couriers/{id}/offers/{offerId}/decline', 'decline; courier back to AVAILABLE', 'dispatch', 'M3'],
+  ['GET', '/api/v1/couriers/{id}/deliveries/current', 'accepted order until it is delivered (200) or none (204)', 'dispatch', 'M11'],
   ['WS', '/ws  →  /topic/orders/{id}', 'live order + courier updates (STOMP)', 'order', 'M4'],
 ];
 

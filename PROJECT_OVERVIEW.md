@@ -52,7 +52,7 @@ Entry-level backend and software engineering roles at delivery and marketplace c
 - [ ] Surge or dynamic delivery fee.
 - [ ] One service rewritten in Kotlin.
 - [x] A simple frontend map view (React and Leaflet): the web app in `web/`, built in M9 and redesigned in M10 to follow Apple's Human Interface Guidelines.
-- [ ] A free hosted deploy, either on an Oracle Always Free VM via GitHub Actions or on the Render free tier.
+- [ ] A free hosted deploy of the services, either on an Oracle Always Free VM via GitHub Actions or on the Render free tier.
 
 ---
 
@@ -175,43 +175,45 @@ WS     /ws  (STOMP)  SUBSCRIBE /topic/orders/{id}   live order + courier updates
 
 ## TODO
 
+Everything planned for M0 to M10 is built. `docs/PLAN.md` says what M11 added and what is still open.
+
 ### Foundation
-- [ ] Gradle and Spring Boot project setup
-- [ ] Docker Compose with Postgres and Redis
-- [ ] Flyway migrations for the schema
-- [ ] Merchant and menu CRUD
-- [ ] Order creation and status lifecycle
-- [ ] Unit tests for services and status transitions
-- [ ] GitHub Actions workflow to build and test on every push
+- [x] Gradle and Spring Boot project setup
+- [x] Docker Compose with Postgres and Redis
+- [x] Flyway migrations for the schema
+- [x] Merchant and menu CRUD
+- [x] Order creation and status lifecycle
+- [x] Unit tests for services and status transitions
+- [x] GitHub Actions workflow to build and test on every pull request and every push to `main`
 
 ### Dispatch
-- [ ] Courier registration, status, and location endpoints
-- [ ] Redis geo index for available couriers
-- [ ] Dispatch to the nearest available courier when an order is `READY`
-- [ ] Reassignment when an offer is declined or goes unanswered, or the courier goes offline before pickup
-- [ ] Integration tests with Testcontainers
+- [x] Courier registration, status, and location endpoints
+- [x] Redis geo index for available couriers
+- [x] Dispatch to the nearest available courier when an order is `READY`
+- [x] Reassignment when an offer is declined or goes unanswered, or the courier goes offline before pickup
+- [x] Integration tests with Testcontainers
 
 ### Events and real-time
-- [ ] Add Kafka to Docker Compose
-- [ ] Publish and consume order and courier events
-- [ ] Retries and a dead-letter topic
-- [ ] Idempotency keys on order creation
-- [ ] WebSocket live tracking
+- [x] Add Kafka to Docker Compose
+- [x] Publish and consume order and courier events
+- [x] Retries and a dead-letter topic
+- [x] Idempotency keys on order creation
+- [x] WebSocket live tracking
 
 ### Ops
-- [ ] Dockerfiles for each service
-- [ ] CI builds and publishes images to GitHub Container Registry
-- [ ] Actuator, Micrometer, and Prometheus metrics
-- [ ] Grafana dashboard (provisioned in Compose)
+- [x] Dockerfiles for each service
+- [x] CI builds and publishes images to GitHub Container Registry
+- [x] Actuator, Micrometer, and Prometheus metrics
+- [x] Grafana dashboard (provisioned in Compose)
 
 ### Performance
-- [ ] k6 load test scripts
-- [ ] Baseline measurements (throughput, p95 latency)
-- [ ] One or two optimizations, measured before and after
-- [ ] Write up the results in the README
+- [x] k6 load test scripts
+- [x] Baseline measurements (throughput, p95 latency)
+- [x] One or two optimizations, measured before and after
+- [x] Write up the results in the README
 
 ### Polish
-- [ ] README with architecture diagram, setup steps, and screenshots
-- [ ] Swagger docs
-- [ ] Short demo video or GIF
-- [ ] Optional: a free hosted deploy
+- [x] README with architecture diagram, setup steps, and screenshots
+- [x] Swagger docs
+- [x] Short demo video or GIF
+- [ ] Optional: a free hosted deploy of the services (the live demo on GitHub Pages runs simulated services in the browser)
