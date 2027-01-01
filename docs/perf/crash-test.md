@@ -106,10 +106,11 @@ of the run above, 6 of each service and 2 of Kafka. Only those counts were recor
 order here is a choice. A run under about 4 minutes has no time for a whole round: it never kills Kafka, and says so.
 
 **It has not had a full run yet.** The numbers on this page all come from the run of 2026-11-13. The script differs from
-that run in two ways:
+that run in three ways:
 
 - k6 runs in its container on the Compose network, not on the host.
 - An order may be accepted a second time after its first courier was unassigned.
+- Orders left PLACED are cancelled after a day instead of 10 minutes, so that the drain can end.
 
 As in that run, the same event id on a topic more than once is a failure. It has a row of its own, `sent twice`, apart from
 the `applied twice` rows: the outbox may send an event again after a crash, and the consumer then skips the repeat.
